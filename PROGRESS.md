@@ -44,6 +44,7 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - Ideas, shots, characters, notes and pictures as nodes, and an idea can become a real scene
   - Titled groups, colours, search, zoom, a small map and several boards
   - **Apply Board Order** shows the new order first, and asks if the connections split or go in a circle
+- **Windows download**, made and tested alongside the Mac one
 
 ## In progress
 
@@ -61,4 +62,4 @@ Built one milestone at a time. Every milestone is tested in the real app before 
 - Final Draft and Fountain have no Audio, On-screen Text or Subheader element of their own. The words are kept, but audio and on-screen text come back as Action.
 - The reference images mentioned in the plan aren't in this repository, so the formatting follows the written measurements
 - Titled boxes do the job of both groups and frames on the node board
-- The app isn't signed with a paid Apple certificate, so macOS asks before opening it the first time. The README has the steps.
+- The app isn't signed with a paid certificate, so macOS and Windows ask before opening it the first time. The README has the steps.

@@ -11,7 +11,7 @@ Screenwriting and pre-production for short films.
 
 ---
 
-## Install it
+## Install it on a Mac
 
 Made for Macs with an Apple chip (M1 or newer), on the latest macOS.
 
@@ -54,6 +54,18 @@ Expect to do this once for each new version. Apple explains it here: [Safely ope
 
 ---
 
+## Install it on Windows
+
+You need Windows 10 or 11.
+
+1. Open the [Releases page](https://github.com/penguinator128/Scripter/releases)
+2. Under the newest version, download the file ending in `Windows-Setup.exe`, then open it
+3. If Windows says it protected your PC, choose **More info**, then **Run anyway**
+   - It says this because the installer isn't signed with a paid certificate
+   - If the PC belongs to a school or workplace and won't allow it, ask the IT team
+
+---
+
 ## Write your first script
 
 1. Choose **New Script** and start typing
@@ -65,16 +77,16 @@ Expect to do this once for each new version. Apple explains it here: [Safely ope
    - After that it saves by itself, a moment after you stop typing
 3. Choose **Export PDF** to see the finished pages, then save them
 
-| To do this | Press |
-|---|---|
-| Choose what the line is | ⌘K |
-| Scene heading, action, character | ⌘1, ⌘2, ⌘3 |
-| Voiceover | ⌘8, or type `(V.O.)` after the name |
-| New row in the same line | Shift+Enter |
-| Two people speaking at once | ⌘D |
-| Cleanup | ⇧⌘L |
-| Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it |
-| Move between the script and the panels | F6 |
+| To do this | Mac | Windows |
+|---|---|---|
+| Choose what the line is | ⌘K | Ctrl+K |
+| Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
+| Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
+| New row in the same line | Shift+Enter | Shift+Enter |
+| Two people speaking at once | ⌘D | Ctrl+D |
+| Cleanup | ⇧⌘L | Ctrl+Shift+L |
+| Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it | Ctrl+Alt+↑ or Ctrl+Alt+↓, or drag it |
+| Move between the script and the panels | F6 | F6 |
 
 Hover over any icon to see its shortcut.
 
@@ -126,7 +138,8 @@ Hover over any icon to see its shortcut.
 - **Your project** is one `.scripter` file, wherever you saved it. You can move it, copy it or back it up like any other file.
 - **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
 - **If the app stops suddenly**, it offers your unsaved work back the next time you open it
-- Backups are in `~/Library/Application Support/scripter`. Deleting that folder deletes the backups, but not your projects.
+- The same `.scripter` file opens on a Mac and on Windows
+- Backups are in `~/Library/Application Support/scripter` on a Mac, and `%APPDATA%\scripter` on Windows. Deleting that folder deletes the backups, but not your projects.
 
 ---
 
@@ -134,7 +147,7 @@ Hover over any icon to see its shortcut.
 
 1. In Scripter, choose **Help → Check for Updates**. This opens the Releases page.
 2. Download the newest version and install it the same way
-3. Choose **Replace** when it asks
+3. On a Mac, choose **Replace** when it asks
 
 Installing a new version only replaces the app itself. Your projects and backups stay where they are.
 
@@ -168,10 +181,10 @@ npm install
 4. On GitHub, open [a new release](https://github.com/penguinator128/Scripter/releases/new?prerelease=1) and fill in:
    - **Tag:** the version, such as `v0.3.0`, then choose to create it
    - **Target:** the branch with your changes
-   - **Set as a pre-release:** ticked, because the download isn't there yet
+   - **Set as a pre-release:** ticked, because the downloads aren't there yet
 5. Click **Publish release**
 
-GitHub then makes the download, opens it on a Mac that didn't build it, and adds it to that page with your release notes. If any check fails, nothing is added and the page stays a pre-release.
+GitHub then makes the Mac and Windows downloads, opens each one on a computer that didn't build it, and adds them to that page with your release notes. If any check fails, nothing is added and the page stays a pre-release.
 
 If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 4 and 5.
 
@@ -189,7 +202,7 @@ If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 
 | Courier Prime | The script font | SIL Open Font License |
 | TypeScript | Catches mistakes in the code | Apache 2.0 |
 | Vite and electron-vite | Turn the code into a working app | MIT |
-| electron-builder | Makes the Mac download | MIT |
+| electron-builder | Makes the Mac and Windows downloads | MIT |
 | Vitest | Tests the logic | MIT |
 | Playwright | Tests the real app | Apache 2.0 |
 | PDF.js | Reads the exported PDFs back, to check them | Apache 2.0 |
