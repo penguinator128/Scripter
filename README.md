@@ -106,17 +106,16 @@ npm install
 
 1. Change `version` in `package.json`, such as `0.1.0`
 2. Add release notes in `release-notes`, named after the version, such as `v0.1.0.md`
-3. Commit both, then push a tag with the same version:
+3. Commit both to GitHub
+4. On GitHub, open [a new release](https://github.com/penguinator128/Scripter/releases/new?prerelease=1) and fill in:
+   - **Tag:** the version, such as `v0.1.0`, then choose to create it
+   - **Target:** the branch with your changes
+   - **Set as a pre-release:** ticked, because the downloads aren't there yet
+5. Click **Publish release**
 
-   ```bash
-   git tag v0.1.0
-   ```
+GitHub then makes the three downloads, opens each one on a computer that didn't build it, and adds them to that page with your release notes. If any check fails, no downloads are added and the page stays a pre-release.
 
-   ```bash
-   git push origin v0.1.0
-   ```
-
-GitHub then makes the three downloads, opens each one on a computer that didn't build it, and publishes them. If any check fails, nothing is published.
+If you use Git in a terminal, pushing a `v0.1.0` tag does the same job as steps 4 and 5.
 
 ### What it's built with
 

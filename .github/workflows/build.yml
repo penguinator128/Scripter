@@ -144,10 +144,16 @@ jobs:
           pattern: download-*
           merge-multiple: true
           path: download
-      - run: |
-          name=$(node -p "require('./package.json').productName")
-          gh release create "$GITHUB_REF_NAME" download/* \
-            --title "$name ${GITHUB_REF_NAME#v}" \
-            --notes-file "release-notes/$GITHUB_REF_NAME.md"
+      - name: Put the downloads on the Releases page
+        run: |
+          title="$(node -p "require('./package.json').productName") ${GITHUB_REF_NAME#v}"
+          notes="release-notes/$GITHUB_REF_NAME.md"
+          if gh release view "$GITHUB_REF_NAME"; then
+            # The version was made with GitHub's release form, so its page is already there.
+            gh release upload "$GITHUB_REF_NAME" download/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file "$notes" --prerelease=false --latest
+          else
+            gh release create "$GITHUB_REF_NAME" download/* --title "$title" --notes-file "$notes"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
