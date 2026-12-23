@@ -1,8 +1,11 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron, type ElectronApplication, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
+import type { Node } from 'prosemirror-model';
+import { decodeProject, encodeProject } from '../../src/main/storage/project-file';
+import { newId, readScript } from '../../src/shared/script/schema';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -11,6 +14,15 @@ const isMac = process.platform === 'darwin';
 
 export const newFolder = () => mkdtempSync(join(tmpdir(), 'app-test-'));
 
+/** Writes a script to a real project file, and gives back where it is. */
+export function makeProject(name: string, doc: Node): string {
+  const path = join(newFolder(), `${name}.scripter`);
+  writeFileSync(path, encodeProject({ id: newId(), script: doc.toJSON() }));
+  return path;
+}
+
+export const readProject = (path: string) => readScript(decodeProject(readFileSync(path)).script);
+
 export interface OpenApp {
   app: ElectronApplication;
   page: Page;
@@ -18,16 +30,54 @@ export interface OpenApp {
   folder: string;
 }
 
-/** Opens the app with its own empty settings folder, so tests never touch real projects. */
-export async function openApp(options: { folder?: string; args?: string[] } = {}): Promise<OpenApp> {
-  const folder = options.folder ?? newFolder();
-  const args = [`--user-data-dir=${folder}`, ...(options.args ?? [])];
-  if (!installedCopy) args.unshift('.');
-  // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked.
-  if (process.platform === 'linux') args.push('--no-sandbox');
-  const app = await _electron.launch({ executablePath: installedCopy, args });
-  return { app, page: await app.firstWindow(), folder };
+interface OpenOptions {
+  folder?: string;
+  args?: string[];
 }
+
+/** Most tests use `openApp` below, which closes everything it opened. */
+export async function start({ folder = newFolder(), args = [] }: OpenOptions): Promise<OpenApp> {
+  const all = [`--user-data-dir=${folder}`, ...args];
+  if (!installedCopy) all.unshift('.');
+  // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked.
+  if (process.platform === 'linux') all.push('--no-sandbox');
+  const app = await _electron.launch({ executablePath: installedCopy, args: all });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(5000);
+  return { app, page, folder };
+}
+
+/** Ends the app at once, the way a crash or a power cut would. Nothing gets a chance to save. */
+export async function stopSuddenly({ app }: OpenApp): Promise<void> {
+  const stopped = app.waitForEvent('close');
+  app.process().kill('SIGKILL');
+  await stopped;
+}
+
+/** Opens the app with its own empty settings folder, so tests never touch real projects. */
+export const test = base.extend<{
+  openApp: (options?: OpenOptions) => Promise<OpenApp>;
+  /** Opens a project file, and waits until it's on the page. */
+  openFile: (path: string, folder?: string) => Promise<OpenApp>;
+}>({
+  openApp: async ({}, use) => {
+    const stillOpen = new Set<OpenApp>();
+    await use(async (options = {}) => {
+      const opened = await start(options);
+      stillOpen.add(opened);
+      opened.app.on('close', () => stillOpen.delete(opened));
+      return opened;
+    });
+    for (const opened of stillOpen) await stopSuddenly(opened);
+  },
+  openFile: async ({ openApp }, use) => {
+    await use(async (path, folder) => {
+      const opened = await openApp({ folder, args: [path] });
+      await opened.page.locator('.line').first().waitFor();
+      return opened;
+    });
+  },
+});
 
 /** Clicks something in the menu bar, such as "File > Save As…". */
 export async function clickMenu({ app }: OpenApp, path: string): Promise<void> {
@@ -67,10 +117,20 @@ const modifier = isMac ? 'Meta' : 'Control';
 export const press = ({ page }: OpenApp, keys: string) =>
   page.keyboard.press(keys.replace('Mod', modifier));
 
-/** Types whole lines, with Enter between them. */
-export async function typeLines({ page }: OpenApp, lines: string[]): Promise<void> {
-  for (const [index, line] of lines.entries()) {
-    if (index > 0) await page.keyboard.press('Enter');
-    await page.keyboard.type(line);
-  }
-}
+/** Moves the cursor to the start or end of the row. A Mac uses Command and an arrow for this. */
+export const goToRowStart = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowLeft' : 'Home');
+export const goToRowEnd = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowRight' : 'End');
+
+/** The words on the page, one entry for each line. */
+export const linesOnPage = ({ page }: OpenApp) =>
+  page.locator('.line').evaluateAll((lines) =>
+    lines.map((line) => {
+      const copy = line.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('.page-break').forEach((pageBreak) => pageBreak.remove());
+      return copy.textContent;
+    }),
+  );
+
+/** Asks the window to close, the way its close button does. */
+export const closeWindow = ({ app }: OpenApp) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());

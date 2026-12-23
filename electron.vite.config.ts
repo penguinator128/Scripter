@@ -1,17 +1,20 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 import { productName } from './package.json';
+import { collectLicences } from './scripts/licences';
 
 // The window can only use files that ship inside the app. Anything from the internet is refused.
 const onlyBundledFiles =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'";
 
 export default defineConfig({
-  main: {},
+  main: { plugins: [collectLicences()] },
   preload: {},
   renderer: {
+    worker: { format: 'es', plugins: () => [collectLicences()] },
     plugins: [
       react(),
+      collectLicences(),
       {
         name: 'window-page',
         transformIndexHtml(html, { server }) {

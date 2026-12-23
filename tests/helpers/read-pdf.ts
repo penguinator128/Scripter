@@ -11,7 +11,7 @@ interface PdfPage {
 
 /** Reads a PDF back with a different library from the one that made it. */
 export async function readPdf(contents: Uint8Array): Promise<{ title: unknown; pages: PdfPage[] }> {
-  const pdf = await getDocument({ data: contents.slice(), verbosity: 0 }).promise;
+  const pdf = await getDocument({ data: new Uint8Array(contents), verbosity: 0 }).promise;
   const pages: PdfPage[] = [];
   for (let number = 1; number <= pdf.numPages; number++) {
     const page = await pdf.getPage(number);

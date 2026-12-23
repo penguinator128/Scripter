@@ -6,7 +6,7 @@ Screenwriting and pre-production for short films.
 
 - Works offline, with no account
 - No AI, and no tracking
-- **Where it's up to:** Phase 0, the install test. It opens a small window that shows the install worked. There's nothing to write in yet.
+- **Where it's up to:** Phase 1. You can write a script, save it and export it as a PDF. Importing, Cleanup and shot lists come later.
 
 ---
 
@@ -72,13 +72,45 @@ You need Windows 10 or 11.
 
 ---
 
+## Write your first script
+
+1. Choose **New Script** and start typing
+   - Type `int.` or `ext.` to start a scene heading
+   - **Enter** moves on to what usually comes next
+   - **Tab** changes what the line is, such as Action to Character
+   - The menu at the top left of the toolbar has every kind of line
+2. Choose **File → Save** to pick where the file goes
+   - After that it saves by itself, a moment after you stop typing
+3. Choose **Export PDF** to see the finished pages, then save them
+
+| To do this | Mac | Windows |
+|---|---|---|
+| Choose what the line is | ⌘K | Ctrl+K |
+| Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
+| Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
+| New row in the same line | Shift+Enter | Shift+Enter |
+| Two people speaking at once | ⌘D | Ctrl+D |
+| Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it | Ctrl+Alt+↑ or Ctrl+Alt+↓, or drag it |
+| Move between the script and the panels | F6 | F6 |
+
+The menus show the rest.
+
+### Where your work is kept
+
+- **Your project** is one `.scripter` file, wherever you saved it. You can move it, copy it or back it up like any other file.
+- **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
+- **If the app stops suddenly**, it offers your unsaved work back the next time you open it
+- Backups are in `~/Library/Application Support/scripter` on a Mac, and `%APPDATA%\scripter` on Windows. Deleting that folder deletes the backups, but not your projects.
+
+---
+
 ## Update it
 
 1. In Scripter, choose **Help → Check for Updates**. This opens the Releases page.
 2. Download the newest version and install it the same way
 3. On a Mac, choose **Replace** when it asks
 
-Installing a new version only replaces the app itself.
+Installing a new version only replaces the app itself. Your projects and backups stay where they are.
 
 ---
 
@@ -94,7 +126,7 @@ npm install
 |---|---|
 | `npm run dev` | Opens the app and updates it as the code changes |
 | `npm test` | Checks the code and its logic |
-| `npm run test:app` | Opens the real app and checks that it works |
+| `npm run test:app` | Opens the real app, writes a 7-page script in it and checks the PDF |
 
 ### Change the app's name
 
@@ -123,8 +155,17 @@ If you use Git in a terminal, pushing a `v0.1.0` tag does the same job as steps 
 |---|---|---|
 | Electron | Runs the app, with its own copy of Chromium | MIT |
 | React | Draws the interface | MIT |
+| ProseMirror | The script page: typing, undo and selections | MIT |
+| pdf-lib, with its fontkit | Makes the PDFs | MIT |
+| fflate | Zips each project into one file | MIT |
+| nspell | Checks spelling, on your computer | MIT |
+| dictionary-en-au | The Australian English word list | MIT and BSD |
+| Courier Prime | The script font | SIL Open Font License |
 | TypeScript | Catches mistakes in the code | Apache 2.0 |
 | Vite and electron-vite | Turn the code into a working app | MIT |
 | electron-builder | Makes the Mac and Windows downloads | MIT |
 | Vitest | Tests the logic | MIT |
 | Playwright | Tests the real app | Apache 2.0 |
+| PDF.js | Reads the exported PDFs back, to check them | Apache 2.0 |
+
+**Help → Open-Source Licences** shows the full licence of everything inside the app. The build collects them by itself.

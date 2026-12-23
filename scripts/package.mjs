@@ -3,6 +3,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { Arch, build, Platform } from 'electron-builder';
 
+const { productName } = JSON.parse(await readFile('package.json', 'utf8'));
+
 const downloads = {
   'mac-apple-silicon': {
     target: Platform.MAC.createTarget('dmg', Arch.arm64),
@@ -44,6 +46,11 @@ await build({
     appId: 'io.github.penguinator128.scripter',
     artifactName: `\${productName}-\${version}-${download.fileName}.\${ext}`,
     files: ['out/**'],
+    // Kept as an ordinary file, so it opens in a text editor.
+    asarUnpack: ['out/licences.txt'],
+    fileAssociations: [
+      { ext: 'scripter', name: `${productName} project`, role: 'Editor', mimeType: 'application/x-scripter' },
+    ],
     // Leaves out about 50 languages the app doesn't use, to save storage.
     electronLanguages: ['en', 'en-GB'],
     mac: {

@@ -10,7 +10,7 @@ import {
   session,
   shell,
 } from 'electron';
-import { homepage } from '../../package.json';
+import { homepage, name as fixedName } from '../../package.json';
 import type { StartInfo } from '../shared/bridge';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { installAdvice } from './install-advice';
@@ -28,6 +28,11 @@ let isQuitting = false;
 let isReadyToClose = false;
 let closingTimer: NodeJS.Timeout | undefined;
 
+// Named after the lower-case name in package.json, which never changes. If the app is renamed one
+// day, it still finds your settings, backups and recovery copies.
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', join(app.getPath('appData'), fixedName));
+}
 const dataFolder = app.getPath('userData');
 const preferences = new PreferenceFile(join(dataFolder, 'settings.json'));
 const projects = new Projects(dataFolder, preferences, () => window);

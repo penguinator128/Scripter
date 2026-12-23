@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useRef } from 'react';
 import { checkFormatting } from '../../shared/script/checks';
 import { formatEighths } from '../../shared/script/layout';
 import type { Scene } from '../../shared/script/scenes';
@@ -149,43 +149,45 @@ function TextBox(props: {
   onChange: (value: string) => void;
 }) {
   const { label, value, placeholder, isShort, session, onChange } = props;
-  const [text, setText] = useState(value);
   const id = useId();
-  const latest = useRef({ text, value, onChange });
-  latest.current = { text, value, onChange };
+  const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const change = useRef(onChange);
+  const passedOn = useRef(value);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  change.current = onChange;
 
-  const finish = useRef(() => {
-    const { text, value, onChange } = latest.current;
-    if (text !== value) onChange(text);
-  }).current;
-
-  // Follows changes made elsewhere, such as Undo.
-  const [lastValue, setLastValue] = useState(value);
-  if (value !== lastValue) {
-    setLastValue(value);
-    setText(value);
-  }
+  // Follows changes made elsewhere, such as Undo, without touching anything you're typing.
+  useEffect(() => {
+    if (value === passedOn.current) return;
+    passedOn.current = value;
+    box.current!.value = value;
+  }, [value]);
 
   useEffect(() => {
+    const element = box.current!;
+    const finish = () => {
+      clearTimeout(timer.current);
+      if (element.value === passedOn.current) return;
+      passedOn.current = element.value;
+      change.current(element.value);
+    };
+    const wait = () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(finish, 700);
+    };
+    element.addEventListener('input', wait);
+    element.addEventListener('blur', finish);
     session.unfinished.add(finish);
     return () => {
+      element.removeEventListener('input', wait);
+      element.removeEventListener('blur', finish);
       session.unfinished.delete(finish);
       finish();
     };
-  }, [session, finish]);
+  }, [session]);
 
-  useEffect(() => {
-    const timer = setTimeout(finish, 700);
-    return () => clearTimeout(timer);
-  }, [text, finish]);
-
-  const shared = {
-    id,
-    value: text,
-    placeholder,
-    onBlur: finish,
-    onChange: (event: { target: { value: string } }) => setText(event.target.value),
-  };
+  // The box keeps its own text, so its own Undo works the way it does everywhere else.
+  const shared = { ref: box, id, placeholder, defaultValue: value };
   return (
     <>
       <label htmlFor={id}>{label}</label>

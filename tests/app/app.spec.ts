@@ -1,10 +1,7 @@
 import { createServer, type AddressInfo } from 'node:net';
-import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { homepage, productName, version } from '../../package.json';
-
-// GitHub sets APP_PATH to test a copy that's been downloaded and installed.
-// Without it, these tests open the version built from this folder.
-const installedCopy = process.env.APP_PATH;
+import { clickMenu, installedCopy, type OpenApp, start, stopSuddenly, test } from '../helpers/app';
 
 const outsideConnections: string[] = [];
 
@@ -17,31 +14,27 @@ const recorder = createServer((socket) => {
   });
 });
 
-let app: ElectronApplication;
-let page: Page;
+// These share one window, so they run in order.
+test.describe.configure({ mode: 'serial' });
+
+let opened: OpenApp;
 
 test.beforeAll(async () => {
   await new Promise<void>((ready) => recorder.listen(0, '127.0.0.1', ready));
   const { port } = recorder.address() as AddressInfo;
-
-  const args = [`--proxy-server=127.0.0.1:${port}`];
-  if (!installedCopy) args.push('.');
-  // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked below.
-  if (process.platform === 'linux') args.push('--no-sandbox');
-
-  app = await _electron.launch({ executablePath: installedCopy, args });
-  page = await app.firstWindow();
+  opened = await start({ args: [`--proxy-server=127.0.0.1:${port}`] });
 });
 
 test.afterAll(async () => {
-  await app?.close();
+  if (opened) await stopSuddenly(opened);
   recorder.close();
 });
 
 test('opens a window that shows the version', async () => {
+  const { app, page } = opened;
   await expect(page).toHaveTitle(productName);
-  await expect(page.getByRole('heading', { name: `${productName} is working` })).toBeVisible();
-  await expect(page.getByText(version, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: productName })).toBeVisible();
+  await expect(page.getByText(`Version ${version}`)).toBeVisible();
   await expect
     .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible()))
     .toBe(true);
@@ -50,14 +43,38 @@ test('opens a window that shows the version', async () => {
 
 test('is the right download for this Mac, opened from Applications', async () => {
   test.skip(!installedCopy || process.platform !== 'darwin', 'Only for an installed Mac copy');
-  const chip = process.arch === 'arm64' ? 'Macs with Apple silicon' : 'Macs with an Intel processor';
-  await expect(page.getByText(chip)).toBeVisible();
-  await expect(page.getByText('Applications folder', { exact: true })).toBeVisible();
+  const copy = await opened.app.evaluate(({ app }) => ({
+    chip: process.arch,
+    isTranslated: app.runningUnderARM64Translation,
+    isInApplicationsFolder: app.isInApplicationsFolder(),
+  }));
+  expect(copy).toEqual({ chip: process.arch, isTranslated: false, isInApplicationsFolder: true });
 });
 
 test('keeps the window locked down', async () => {
-  // Electron refuses to add this bridge unless context isolation is on.
-  expect(await page.evaluate(() => Object.keys(window.bridge))).toEqual(['getInstallFacts']);
+  const { app, page } = opened;
+  // Electron refuses to add this bridge unless context isolation is on. Anything added to it
+  // widens what the window can do, so it's listed here as well.
+  expect((await page.evaluate(() => Object.keys(window.bridge))).sort()).toEqual([
+    'askAboutDraft',
+    'changePreferences',
+    'discardDraft',
+    'finishClosing',
+    'getHome',
+    'listBackups',
+    'newProject',
+    'onCloseRequest',
+    'onCommand',
+    'onOpenFromOutside',
+    'openProject',
+    'readBackup',
+    'save',
+    'saveAs',
+    'savePdf',
+    'setMenu',
+    'setTitle',
+    'start',
+  ]);
   // These only exist when Node integration is on.
   expect(await page.evaluate(() => 'require' in window || 'process' in window)).toBe(false);
 
@@ -70,19 +87,36 @@ test('keeps the window locked down', async () => {
 });
 
 test('Help > Check for Updates opens the Releases page in the browser', async () => {
-  const opened = await app.evaluate(({ Menu, shell }) => {
-    const pages: string[] = [];
+  await opened.app.evaluate(({ shell }) => {
     shell.openExternal = async (page) => {
-      pages.push(page);
+      (globalThis as { openedPage?: string }).openedPage = page;
     };
-    const help = Menu.getApplicationMenu()!.items.find(({ label }) => label === 'Help');
-    help!.submenu!.items.find(({ label }) => label === 'Check for Updates')!.click();
-    return pages;
   });
-  expect(opened).toEqual([`${homepage}/releases`]);
+  await clickMenu(opened, 'Help > Check for Updates');
+  const page = await opened.app.evaluate(() => (globalThis as { openedPage?: string }).openedPage);
+  expect(page).toBe(`${homepage}/releases`);
+});
+
+test('Help > Open-Source Licences opens a file with every licence in it', async () => {
+  const licences = await opened.app.evaluate(async ({ Menu, shell }) => {
+    const path = new Promise<string>((resolve) => {
+      shell.openPath = async (path) => {
+        resolve(path);
+        return '';
+      };
+    });
+    const help = Menu.getApplicationMenu()!.items.find(({ label }) => label === 'Help');
+    help!.submenu!.items.find(({ label }) => label === 'Open-Source Licences')!.click();
+    return process.getBuiltinModule('node:fs').readFileSync(await path, 'utf8');
+  });
+  expect(licences).toContain('SIL OPEN FONT LICENSE');
+  for (const name of ['prosemirror-view', 'pdf-lib', 'react', 'dictionary-en-au', 'fflate']) {
+    expect(licences).toContain(name);
+  }
 });
 
 test('refuses to load anything from the internet', async () => {
+  const { page } = opened;
   const refused = await page.evaluate(() => {
     const refusal = new Promise<string>((resolve) =>
       document.addEventListener('securitypolicyviolation', (event) => resolve(event.blockedURI)),
@@ -93,7 +127,22 @@ test('refuses to load anything from the internet', async () => {
   expect(refused).toBe('https://example.com/');
 });
 
+test('never tries to contact the internet, even while writing and exporting', async () => {
+  const { page } = opened;
+  await page.getByRole('button', { name: 'New Script' }).click();
+  await page.keyboard.type('int. room - day');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('A mispeled word.');
+  await expect(page.locator('.misspelled')).toBeVisible();
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await expect(page.locator('.sheet')).toBeVisible();
+  // Anything Electron does in the background happens just after it opens, so give it time to try.
+  await page.waitForTimeout(5000);
+  expect(outsideConnections).toEqual([]);
+});
+
 test('never turns into a web page', async () => {
+  const { app, page } = opened;
   const ownPage = page.url();
   await page.evaluate(() => {
     window.open('https://example.com/');
@@ -102,10 +151,5 @@ test('never turns into a web page', async () => {
   await page.waitForTimeout(500);
   expect(page.url()).toBe(ownPage);
   expect(app.windows()).toHaveLength(1);
-});
-
-test('never tries to contact the internet by itself', async () => {
-  // Anything Electron does in the background happens just after it opens, so give it time to try.
-  await page.waitForTimeout(5000);
   expect(outsideConnections).toEqual([]);
 });

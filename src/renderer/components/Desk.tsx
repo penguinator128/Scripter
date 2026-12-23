@@ -17,10 +17,6 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   const page = useRef<HTMLDivElement>(null);
   const paper = papers[settings.paper];
 
-  useLayoutEffect(() => {
-    page.current!.append(editor.view.dom);
-  }, [editor]);
-
   // Everything on the page is sized from these, so zooming never changes where lines break.
   useLayoutEffect(() => {
     const { style } = page.current!.parentElement!;
@@ -33,6 +29,12 @@ export function Desk({ app, session }: { app: App; session: Session }) {
     set('--dual-columns', dualColumns(paper));
     set('--end-rows', layout.emptyRowsAtEnd);
   }, [zoom, paper, layout.emptyRowsAtEnd]);
+
+  useLayoutEffect(() => {
+    page.current!.append(editor.view.dom);
+    // Starts at the script, with the title page just above.
+    page.current!.scrollIntoView();
+  }, [editor]);
 
   return (
     <main className="desk-area" aria-label="Script">
@@ -145,53 +147,58 @@ function FindBar({ app, session }: { app: App; session: Session }) {
         if (event.key === 'Escape') close();
       }}
     >
-      <input
-        ref={field}
-        type="text"
-        aria-label="Find"
-        placeholder="Find"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') editor.selectMatch(event.shiftKey ? -1 : 1);
-        }}
-      />
-      <button title="Previous match" aria-label="Previous match" onClick={() => editor.selectMatch(-1)}>
-        ↑
-      </button>
-      <button title="Next match" aria-label="Next match" onClick={() => editor.selectMatch(1)}>
-        ↓
-      </button>
-      <span className="found" role="status">
-        {found}
-      </span>
-      <label className="tick">
-        <input type="checkbox" checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />
-        Match capitals
-      </label>
-      <label className="tick">
-        <input type="checkbox" checked={wholeWords} onChange={(event) => setWholeWords(event.target.checked)} />
-        Whole words
-      </label>
-      <input
-        type="text"
-        aria-label="Replace with"
-        placeholder="Replace with"
-        value={replacement}
-        onChange={(event) => setReplacement(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') replaceOne();
-        }}
-      />
-      <button disabled={matches.length === 0} title="Replace this match" onClick={replaceOne}>
-        Replace
-      </button>
-      <button disabled={matches.length === 0} title="Replace every match" onClick={replaceAll}>
-        Replace All
-      </button>
-      <button title="Close" aria-label="Close find" onClick={close}>
-        ✕
-      </button>
+      <div>
+        <input
+          ref={field}
+          type="text"
+          aria-label="Find"
+          placeholder="Find"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') editor.selectMatch(event.shiftKey ? -1 : 1);
+          }}
+        />
+        <button title="Previous match" aria-label="Previous match" onClick={() => editor.selectMatch(-1)}>
+          ↑
+        </button>
+        <button title="Next match" aria-label="Next match" onClick={() => editor.selectMatch(1)}>
+          ↓
+        </button>
+        <label className="tick">
+          <input type="checkbox" checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />
+          Match capitals
+        </label>
+        <label className="tick">
+          <input type="checkbox" checked={wholeWords} onChange={(event) => setWholeWords(event.target.checked)} />
+          Whole words
+        </label>
+        <span className="found" role="status">
+          {found}
+        </span>
+        <span className="spring" />
+        <button title="Close (Esc)" aria-label="Close find" onClick={close}>
+          ✕
+        </button>
+      </div>
+      <div>
+        <input
+          type="text"
+          aria-label="Replace with"
+          placeholder="Replace with"
+          value={replacement}
+          onChange={(event) => setReplacement(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') replaceOne();
+          }}
+        />
+        <button disabled={matches.length === 0} title="Replace this match" onClick={replaceOne}>
+          Replace
+        </button>
+        <button disabled={matches.length === 0} title="Replace every match" onClick={replaceAll}>
+          Replace All
+        </button>
+      </div>
     </div>
   );
 }

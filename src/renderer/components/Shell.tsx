@@ -34,7 +34,7 @@ function Workspace({ app, session }: { app: App; session: Session }) {
   useEffect(() => session.editor.focus(), [session]);
   return (
     <div className="workspace">
-      <Toolbar app={app} session={session} />
+      {!isFocused && <Toolbar app={app} session={session} />}
       <div className="panels">
         {showScenes && !isFocused && <ScenesPanel app={app} session={session} />}
         <Desk app={app} session={session} />

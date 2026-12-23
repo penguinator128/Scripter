@@ -1,6 +1,6 @@
 import type { Node } from 'prosemirror-model';
-import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { elementChoices, choiceFor } from '../../../shared/script/elements';
 import { continuedCue, type Layout, layOut, more, type PageBreak } from '../../../shared/script/layout';
 import { lineOf, settingsOf, textOf } from '../../../shared/script/schema';
@@ -31,6 +31,7 @@ export function pages(): Plugin[] {
         decorations(state) {
           return this.getState(state)!.decorations;
         },
+        handleKeyDown: (view, event) => event.key === 'ArrowUp' && moveUpOverBreak(view, event),
       },
     }),
     new Plugin<DecorationSet>({
@@ -46,6 +47,24 @@ export function pages(): Plugin[] {
     }),
     new Plugin({ props: { decorations: emptyLineHint } }),
   ];
+}
+
+/**
+ * From the very first character of a page, the browser's own Up key skips a row when the break is
+ * in the middle of a line. This goes to the last row of the page before instead.
+ */
+function moveUpOverBreak(view: EditorView, { shiftKey, altKey, ctrlKey, metaKey }: KeyboardEvent): boolean {
+  if (altKey || ctrlKey || metaKey) return false;
+  const { doc, selection, tr } = view.state;
+  const { head, $head } = selection;
+  if (!layoutOf(view.state).breaks.some(({ pos, inside }) => inside && pos === head)) return false;
+  const line = view.nodeDOM($head.before()) as HTMLElement;
+  const { top, bottom } = view.coordsAtPos(head - 1);
+  const above = view.posAtCoords({ left: line.getBoundingClientRect().left + 1, top: (top + bottom) / 2 });
+  if (!above || above.pos >= head) return false;
+  const anchor = shiftKey ? selection.anchor : above.pos;
+  view.dispatch(tr.setSelection(TextSelection.create(doc, anchor, above.pos)).scrollIntoView());
+  return true;
 }
 
 /** Stops the browser splitting a dash from its word, the same way the layout engine does. */

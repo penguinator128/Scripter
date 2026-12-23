@@ -44,7 +44,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
           })}
           <p className="quiet">Anything you leave blank isn’t printed.</p>
         </div>
-        <div className="preview">
+        <div className="preview whole">
           <SheetView sheet={titleSheet(titlePage, paper)} paper={paper} label="Title page preview" />
         </div>
         <footer>

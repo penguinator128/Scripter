@@ -36,10 +36,12 @@ jobs:
     strategy:
       matrix:
         include:
+          # An Intel Mac can make both downloads, and GitHub has more of those free. Each download is
+          # still opened on the kind of Mac it's for.
           - download: mac-apple-silicon
-            runner: macos-26
+            runner: macos-26-intel
           - download: mac-intel
-            runner: macos-26
+            runner: macos-26-intel
           - download: windows
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
@@ -112,6 +114,7 @@ jobs:
           cp -R "$RUNNER_TEMP/disk/$name.app" /Applications/
           hdiutil detach "$RUNNER_TEMP/disk"
           codesign --verify --deep --strict --verbose=2 "/Applications/$name.app"
+          plutil -extract CFBundleDocumentTypes.0.CFBundleTypeExtensions.0 raw "/Applications/$name.app/Contents/Info.plist" | grep -x scripter
           echo "APP_PATH=/Applications/$name.app/Contents/MacOS/$name" >> "$GITHUB_ENV"
       - name: Install it on this PC
         if: runner.os == 'Windows'
@@ -120,8 +123,11 @@ jobs:
           Start-Process (Get-Item download/*.exe) -ArgumentList /S -Wait
           $app = Get-Item "$env:LOCALAPPDATA/Programs/*/$name.exe"
           "APP_PATH=$($app.FullName)" >> $env:GITHUB_ENV
+          $kind = (Get-Item "HKCU:/Software/Classes/.scripter").GetValue("")
+          $opensWith = (Get-Item "HKCU:/Software/Classes/$kind/shell/open/command").GetValue("")
+          if (-not $opensWith.Contains($app.FullName)) { throw "Projects open with $opensWith" }
       - name: Open it and check it works
-        run: npx playwright test tests/app
+        run: npx playwright test
       - name: Keep a picture of the window
         if: always()
         uses: actions/upload-artifact@v7

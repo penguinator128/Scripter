@@ -8,6 +8,7 @@ import { formatCount, formatTime } from './format';
 export function StatusBar({ app, session }: { app: App; session: Session }) {
   const { doc, layout, page, scene } = useStore(session.editor.snapshot);
   const { zoom } = useStore(app.preferences);
+  const isFocused = useStore(app.isFocused);
   const counts = useMemo(() => count(doc), [doc]);
   return (
     <footer className="status-bar">
@@ -18,6 +19,11 @@ export function StatusBar({ app, session }: { app: App; session: Session }) {
       <span>{formatCount(counts.words, 'word')}</span>
       <span>{formatCount(counts.scenes, 'scene')}</span>
       <span className="spring" />
+      {isFocused && (
+        <button title="Bring back the toolbar and panels" onClick={() => app.run('focus', 'button')}>
+          Leave Focus
+        </button>
+      )}
       <span className="group">
         <button title="Zoom out" aria-label="Zoom out" onClick={() => app.run('zoom-out', 'button')}>
           −

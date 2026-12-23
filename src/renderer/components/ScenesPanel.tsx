@@ -55,7 +55,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
 
   const filter = (name: keyof Filters, label: string, options: [value: string, text: string][]) => (
     <select
-      aria-label={label}
+      aria-label={`Filter by ${label.toLowerCase()}`}
       value={filters![name]}
       onChange={(event) => setFilters({ ...filters!, [name]: event.target.value })}
     >
@@ -93,10 +93,10 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
       />
       {filters && (
         <div className="filters">
-          {filter('character', 'Any character', same(unique(scenes.flatMap(({ characters }) => characters))))}
-          {filter('location', 'Any location', same(unique(scenes.map(({ location }) => location))))}
-          {filter('label', 'Any label', labelColours.map((label) => [label, labelName(label)]))}
-          {filter('status', 'Any status', same([...statuses]))}
+          {filter('character', 'Character', same(unique(scenes.flatMap(({ characters }) => characters))))}
+          {filter('location', 'Location', same(unique(scenes.map(({ location }) => location))))}
+          {filter('label', 'Label', labelColours.map((label) => [label, labelName(label)]))}
+          {filter('status', 'Status', same([...statuses]))}
         </div>
       )}
 

@@ -327,7 +327,10 @@ export class App {
         }
         return editor.focus();
       case 'choose-element':
-        return this.openElementMenu();
+        // The menu is in the toolbar, which Focus hides.
+        this.isFocused.set(false);
+        requestAnimationFrame(() => this.openElementMenu());
+        return;
       case 'find':
         return this.isFinding.set(true);
       case 'find-next':

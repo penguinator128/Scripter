@@ -116,7 +116,7 @@ export class ScriptEditor {
         const html = event.clipboardData?.getData('text/html');
         const text = event.clipboardData?.getData('text/plain');
         if (!html || !text || html.includes('data-pm-slice')) return false;
-        return view.pasteText(text, event);
+        return view.pasteText(text);
       },
       clipboardTextParser: (text, $context) => parsePlainText(text, $context.parent),
       clipboardTextSerializer: (slice) => plainText(slice.content),
@@ -127,7 +127,8 @@ export class ScriptEditor {
           const mistake = place && mistakeAt(view.state, place.pos);
           if (!mistake) return false;
           event.preventDefault();
-          options.onMistakeClick(mistake, event.clientX, event.clientY);
+          const word = view.coordsAtPos(mistake.from);
+          options.onMistakeClick(mistake, word.left, word.bottom + 4);
           return true;
         },
       },
@@ -238,6 +239,8 @@ function describe(state: EditorState, before: ScriptSnapshot | null): ScriptSnap
   const scenes = isSameDoc ? before.scenes : listScenes(doc);
   const layout = layoutOf(state);
   const line = currentLine(state);
+  // An omitted scene is selected as a whole, and its far end already belongs to the next scene.
+  const place = selection instanceof NodeSelection ? selection.from : selection.head;
   const marksHere = state.storedMarks ?? selection.$head.marks();
   const has = (mark: MarkName) =>
     selection.empty
@@ -248,8 +251,8 @@ function describe(state: EditorState, before: ScriptSnapshot | null): ScriptSnap
     settings: settingsOf(doc),
     layout,
     scenes,
-    scene: sceneAt(scenes, selection.head),
-    page: layout.pageAt(selection.head),
+    scene: sceneAt(scenes, place),
+    page: layout.pageAt(place),
     element: line && choiceFor(lineOf(line.node).type, lineOf(line.node).vo),
     marks: { bold: has('bold'), italic: has('italic'), underline: has('underline') },
     suggestions: suggestionsIn(state),

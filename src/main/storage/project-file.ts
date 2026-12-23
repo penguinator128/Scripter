@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { productName } from '../../../package.json';
 import type { Project } from '../../shared/project';
 import { readScript } from '../../shared/script/schema';
 
@@ -28,10 +29,10 @@ export function decodeProject(bytes: Uint8Array): Project {
   try {
     data = JSON.parse(strFromU8(unzipSync(bytes)['project.json']!));
   } catch {
-    throw new ProjectFileError("This file is damaged, or it isn't a Scripter project.");
+    throw new ProjectFileError(`This file is damaged, or it isn't a ${productName} project.`);
   }
   if (data.format !== format || typeof data.version !== 'number' || typeof data.id !== 'string') {
-    throw new ProjectFileError("This isn't a Scripter project.");
+    throw new ProjectFileError(`This isn't a ${productName} project.`);
   }
   if (data.version > fileVersion) {
     throw new ProjectFileError(

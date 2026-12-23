@@ -1,14 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Node } from 'prosemirror-model';
-import { encodeProject } from '../../src/main/storage/project-file';
 import { elementLayouts, elementTypes, voiceoverMark } from '../../src/shared/script/elements';
 import { continued, layOut, margins, more, rowHeight } from '../../src/shared/script/layout';
 import type { ScriptSettings } from '../../src/shared/script/schema';
-import { newId } from '../../src/shared/script/schema';
 import { characterWidth } from '../../src/shared/script/sheets';
-import { newFolder, openApp } from '../helpers/app';
+import { makeProject, newFolder, type OpenApp, test } from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 
 interface PlacedRow {
@@ -82,18 +80,18 @@ async function rowsOnScreen(page: Page, zoom: number): Promise<PlacedRow[]> {
   );
 }
 
-async function showsTheSamePages(lines: TestLine[], settings: Partial<ScriptSettings>, zoom: number) {
+type OpenFile = (path: string, folder: string) => Promise<OpenApp>;
+
+/** Opens a script in the app and compares every row. */
+async function showsTheSamePages(open: OpenFile, lines: TestLine[], settings: Partial<ScriptSettings>, zoom: number) {
   const doc = script([...lines, ['action', 'Mispeled']], settings);
   const folder = newFolder();
   writeFileSync(join(folder, 'settings.json'), JSON.stringify({ zoom }));
-  const path = join(newFolder(), 'Layout.scripter');
-  writeFileSync(path, encodeProject({ id: newId(), script: doc.toJSON() }));
-  const { app, page } = await openApp({ folder, args: [path] });
+  const { page } = await open(makeProject('Layout', doc), folder);
   // Spelling marks arrive last, and mustn't move anything.
   await expect(page.locator('.misspelled').first()).toBeVisible();
   const expected = rowsFromEngine(doc);
   const actual = await rowsOnScreen(page, zoom);
-  await app.evaluate(({ app }) => app.exit());
   expect(expected.at(-1)!.page).toBeGreaterThan(3);
   expect(actual).toEqual(expected);
 }
@@ -133,7 +131,7 @@ const samples = [
   { seed: 4, paper: 'a4', zoom: 0.67 },
 ] as const;
 for (const { seed, paper, zoom } of samples) {
-  test(`the editor and the PDF put every word in the same place (${paper}, zoom ${zoom})`, async () => {
-    await showsTheSamePages(randomLines(seed, 60), { paper, printNotes: true }, zoom);
+  test(`the editor and the PDF put every word in the same place (${paper}, zoom ${zoom})`, async ({ openFile }) => {
+    await showsTheSamePages(openFile, randomLines(seed, 60), { paper, printNotes: true }, zoom);
   });
 }
