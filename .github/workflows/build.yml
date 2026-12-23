@@ -126,6 +126,58 @@ jobs:
           name: window-${{ matrix.download }}-${{ matrix.runner }}
           path: test-results/*.png
 
+  # TEMPORARY: records what a Mac says the first time someone opens a downloaded copy,
+  # so the README can describe it correctly. Removed once that's known.
+  first-open:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { download: mac-apple-silicon, runner: macos-15 }
+          - { download: mac-apple-silicon, runner: macos-26 }
+          - { download: mac-intel, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.download }}
+          path: download
+      - name: Open it like a browser download
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          app=/Applications/Scripter.app
+          echo "== this Mac"; sw_vers; spctl --status || true
+          hdiutil attach download/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/disk" >/dev/null
+          cp -R "$RUNNER_TEMP/disk/Scripter.app" /Applications/
+          # Mark it the way Safari marks a download. This makes macOS stricter, not looser.
+          xattr -r -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
+          echo "== signature"; codesign -dv "$app" 2>&1 | grep -E "Signature|TeamIdentifier|flags" || true
+          echo "== Gatekeeper's verdict"; spctl --assess --type execute --verbose=4 "$app" 2>&1 || true
+          open "$app" || true
+          sleep 12
+          screencapture -x shots/first-open.png || true
+          echo "== what the message says"
+          osascript -e 'tell application "System Events"
+            set out to ""
+            repeat with p in (every process whose name is "CoreServicesUIAgent" or name is "UserNotificationCenter")
+              repeat with w in (every window of p)
+                set out to out & (name of p) & " TEXT: " & (value of every static text of w as text) & " BUTTONS: " & (name of every button of w as text) & linefeed
+              end repeat
+            end repeat
+            return out
+          end tell' || true
+          echo "== is Scripter running?"; pgrep -fl "$app/Contents/MacOS" || echo "no"
+          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true
+          sleep 8
+          screencapture -x shots/settings.png || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-open-${{ matrix.runner }}
+          path: shots
+
   release:
     name: Publish the release
     if: github.ref_type == 'tag'
