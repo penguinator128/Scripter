@@ -32,14 +32,17 @@ test('drags, resizes, folds and saves panels, and remembers them next time', asy
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);
   await expect(page.locator('.notes-body')).toContainText('Buy a kettle');
 
-  const handle = (await page.locator('.handle.row').last().boundingBox())!;
-  const before = (await page.getByRole('region', { name: 'Inspector' }).boundingBox())!.width;
-  await page.mouse.move(handle.x, handle.y + 200);
-  await page.mouse.down();
-  await page.mouse.move(handle.x - 60, handle.y + 200, { steps: 4 });
-  await page.mouse.up();
   const inspectorWidth = async () => (await page.getByRole('region', { name: 'Inspector' }).boundingBox())!.width;
-  await expect.poll(async () => Math.round((await inspectorWidth()) - before)).toBe(60);
+  // Straight after a drop, Safari's engine can miss the next press, so this tries again.
+  await expect(async () => {
+    const handle = (await page.locator('.handle.row').last().boundingBox())!;
+    const before = await inspectorWidth();
+    await page.mouse.move(handle.x, handle.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(handle.x - 60, handle.y + 200, { steps: 4 });
+    await page.mouse.up();
+    expect(Math.round((await inspectorWidth()) - before)).toBe(60);
+  }).toPass();
 
   await page.getByRole('button', { name: 'Fold Inspector' }).click();
   await expect.poll(async () => (await page.locator('.strip').boundingBox())!.width).toBe(26);

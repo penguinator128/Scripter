@@ -70,7 +70,7 @@ test('every question can be skipped, and names can be filled in later', async ({
   await page.getByLabel('Change “note: maybe rain here”').uncheck();
   await page.getByLabel('Type of “SAM: You came back.”').selectOption('action');
   await page.getByRole('button', { name: 'Apply' }).click();
-  expect(await linesOnPage(opened)).toEqual([
+  await expect.poll(() => linesOnPage(opened)).toEqual([
     'INT. HALL - NIGHT', 'quote, gold text on black', '', 'I kept waiting for the knock.', 'note: maybe rain here', 'SAM: You came back.', '', 'And then it came.',
   ]);
   await expect(page.locator('[data-unassigned]')).toHaveCount(2);
