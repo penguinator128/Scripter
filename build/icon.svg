@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="#2b2d31"/>
+    <!-- A script page: scene heading, action, character, dialogue -->
+    <rect x="262" y="236" width="500" height="760" rx="16" fill="#f3f3f0"/>
+    <rect x="326" y="322" width="270" height="56" rx="8" fill="#3d8580"/>
+    <rect x="326" y="446" width="372" height="36" rx="8" fill="#b9bcc0"/>
+    <rect x="422" y="574" width="180" height="50" rx="8" fill="#3a3d42"/>
+    <rect x="377" y="672" width="270" height="36" rx="8" fill="#b9bcc0"/>
+    <rect x="377" y="748" width="208" height="36" rx="8" fill="#b9bcc0"/>
+  </g>
+</svg>

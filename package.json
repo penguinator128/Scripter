@@ -1,0 +1,39 @@
+{
+  "name": "scripter",
+  "productName": "Scripter",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Screenwriting and pre-production for short films",
+  "author": "penguinator128",
+  "license": "UNLICENSED",
+  "homepage": "https://github.com/penguinator128/Scripter",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/penguinator128/Scripter.git"
+  },
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "test": "tsc && vitest run tests/unit",
+    "test:app": "electron-vite build && playwright test tests/app",
+    "package": "electron-vite build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1",
+    "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

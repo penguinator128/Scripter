@@ -1,0 +1,11 @@
+# Downloaded libraries
+node_modules/
+
+# Built files: made fresh each time, never edited by hand
+out/
+dist/
+
+# Test screenshots and reports
+test-results/
+
+.DS_Store

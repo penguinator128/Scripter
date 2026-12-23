@@ -1,0 +1,149 @@
+# Every push:    checks the code, makes the three downloads, and opens each one on a computer
+#                that didn't build it.
+# A version tag: does the same, then publishes the downloads on the Releases page.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the code
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check the tag matches the app's version and has release notes
+        if: github.ref_type == 'tag'
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test -f "release-notes/$GITHUB_REF_NAME.md"
+
+  package:
+    name: Make ${{ matrix.download }}
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - download: mac-apple-silicon
+            runner: macos-26
+          - download: mac-intel
+            runner: macos-26
+          - download: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Make the Mac download
+        if: runner.os == 'macOS'
+        run: npm run package -- ${{ matrix.download }}
+        env:
+          # These are blank for now, so the Mac app gets an ad-hoc signature.
+          # After joining the Apple Developer Program, add them on GitHub under
+          # Settings > Secrets and variables > Actions, and the app is signed and notarised.
+          CSC_LINK: ${{ secrets.CSC_LINK }} # "Developer ID Application" certificate (.p12) as base64
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }} # the password set when exporting it
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Make the Windows download
+        if: runner.os == 'Windows'
+        run: npm run package -- ${{ matrix.download }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.download }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
+          if-no-files-found: error
+
+  open:
+    name: Open ${{ matrix.download }} on ${{ matrix.runner }}
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - download: mac-apple-silicon
+            runner: macos-15
+          - download: mac-apple-silicon
+            runner: macos-26
+          - download: mac-intel
+            runner: macos-15-intel
+          - download: mac-intel
+            runner: macos-26-intel
+          - download: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.download }}
+          path: download
+      - name: Install it on this Mac
+        if: runner.os == 'macOS'
+        run: |
+          name=$(node -p "require('./package.json').productName")
+          hdiutil attach download/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/disk"
+          cp -R "$RUNNER_TEMP/disk/$name.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          codesign --verify --deep --strict --verbose=2 "/Applications/$name.app"
+          echo "APP_PATH=/Applications/$name.app/Contents/MacOS/$name" >> "$GITHUB_ENV"
+      - name: Install it on this PC
+        if: runner.os == 'Windows'
+        run: |
+          $name = node -p "require('./package.json').productName"
+          Start-Process (Get-Item download/*.exe) -ArgumentList /S -Wait
+          $app = Get-Item "$env:LOCALAPPDATA/Programs/*/$name.exe"
+          "APP_PATH=$($app.FullName)" >> $env:GITHUB_ENV
+      - name: Open it and check it works
+        run: npx playwright test tests/app
+      - name: Keep a picture of the window
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-${{ matrix.download }}-${{ matrix.runner }}
+          path: test-results/*.png
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: open
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '{mac-*,windows}'
+          merge-multiple: true
+          path: download
+      - run: |
+          name=$(node -p "require('./package.json').productName")
+          gh release create "$GITHUB_REF_NAME" download/* \
+            --title "$name ${GITHUB_REF_NAME#v}" \
+            --notes-file "release-notes/$GITHUB_REF_NAME.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
