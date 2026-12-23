@@ -1,8 +1,536 @@
 # Progress
 
-Built one milestone at a time. Every milestone is tested in the real app before it's pushed.
+## Version 0.3
 
-## Done
+Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, **Partly done**, **Not started** or **Not possible**, with a note when there's something to know.
+
+<!-- table -->
+| Stage | Done | Still to do |
+|---|---|---|
+| Stage 1: Autosave and everyday basics | 0 of 14 | 14 not started |
+| Stage 2: Set up the website version | 0 of 7 | 7 not started |
+| Stage 3: Settings | 0 of 26 | 26 not started |
+| Stage 4: Home screen and film pages | 0 of 15 | 15 not started |
+| Stage 5: The Inspector and smart formatting | 0 of 32 | 32 not started |
+| Stage 6: Elements | 0 of 13 | 13 not started |
+| Stage 7: Shot list, storyboard and script markings | 0 of 30 | 30 not started |
+| Stage 8: Characters and locations | 0 of 24 | 24 not started |
+| Stage 9: Node board, beats and outline | 0 of 27 | 27 not started |
+| Stage 10: Side by side, comparing and PDF import | 0 of 16 | 16 not started |
+| Stage 11: Notes and markup around the page | 0 of 13 | 13 not started |
+| Stage 12: Exporting and watermarks | 0 of 20 | 20 not started |
+| Stage 13: Google Drive | 0 of 14 | 14 not started |
+| Stage 14: Finish the website | 0 of 12 | 12 not started |
+| Stage 15: Updates | 0 of 9 | 9 not started |
+| Stage 16: Goals and stats | 0 of 6 | 6 not started |
+| Stage 17: Final clean-up | 0 of 5 | 5 not started |
+| The big test | 0 of 12 | 12 not started |
+<!-- /table -->
+
+## Decisions for Josh
+
+Things I chose while you were asleep. Any of them can be changed.
+
+- Nothing yet
+
+## Checklist for 0.3
+
+### Stage 1: Autosave and everyday basics
+
+**Autosave**
+
+- [ ] Not started · Autosave while I write, including new scripts I haven't named yet
+- [ ] Not started · A clear status: Saving, Saved at 5:42 pm, or Couldn't save
+- [ ] Not started · New projects are saved into my projects folder straight away, so I never have to remember to save
+- [ ] Not started · Recover my work after a crash or flat battery. Test this by force-quitting mid-sentence.
+
+**Top bar**
+
+- [ ] Not started · When I hover over an icon, a neat label pops up quickly with its name, what it does and its shortcut
+- [ ] Not started · I can choose which icons are in my top bar, such as the ones I use often
+- [ ] Not started · Drag to reorder them, and reset to the default
+- [ ] Not started · All the icons live together in one spot, not spread around
+- [ ] Not started · Add a text size control
+  - It changes the size on screen only. Exported scripts stay at the standard 12 pt.
+- [ ] Not started · Keep the back button easy to find on every screen. I missed it at first.
+- [ ] Not started · Keep Dark Page and Focus mode as they are. I like both.
+
+**Typing**
+
+- [ ] Not started · Autocomplete character names and locations, so typing "nar" offers NARRATOR
+- [ ] Not started · Enter or Tab accepts it, and Escape ignores it
+- [ ] Not started · Only suggest names and places already in the project
+
+### Stage 2: Set up the website version
+
+- [ ] Not started · One shared codebase for the desktop app and website, never two separate apps
+- [ ] Not started · Put saving, files, menus and updates behind one interface, with a desktop version and a browser version
+- [ ] Not started · The website opens, writes, autosaves and exports, with everything already in 0.2.1
+- [ ] Not started · Autosave in the browser, plus Open and Download for `.scripter` files
+  - Say clearly that work is only on that device until Google Drive is connected
+  - Suggest downloading a copy now and then, as clearing browser data can delete it
+- [ ] Not started · The same `.scripter` file opens in both versions
+- [ ] Not started · Add a website build and tests in Chrome and Safari's engine (WebKit)
+- [ ] Not started · The desktop app must stay as fast and reliable as it is now. If the two ever clash, the desktop app comes first.
+
+### Stage 3: Settings
+
+**Appearance**
+
+- [ ] Not started · Dark mode with a darkness slider, all the way to completely black
+- [ ] Not started · Light mode with a lightness slider
+- [ ] Not started · Match my computer **(extra)**
+- [ ] Not started · A set of tasteful themes
+- [ ] Not started · Choose the accent colour
+- [ ] Not started · Choose the colour of the area around the page. It doesn't have to be grey.
+- [ ] Not started · Interface size and text size
+- [ ] Not started · Text always stays readable, whatever I choose
+
+**Page and writing**
+
+- [ ] Not started · A4 or US Letter
+- [ ] Not started · Default scene numbers, bold headings and page view
+- [ ] Not started · Spellcheck, my dictionary and autocomplete
+- [ ] Not started · How much Scripter detects by itself: Off, Ask me, or Automatic when sure
+
+**Files and saving**
+
+- [ ] Not started · Main projects folder ("root directory"): choose, change and open it
+- [ ] Not started · Autosave timing
+- [ ] Not started · Backups: how many, how much space, where they are, and restore one
+- [ ] Not started · Default export folder and file names **(extra)**
+
+**Everything else**
+
+- [ ] Not started · Top bar icons and workspaces
+- [ ] Not started · Keyboard shortcuts: search, change, warn about clashes, reset
+- [ ] Not started · Shot list, element and watermark defaults
+- [ ] Not started · Account: Google Drive sign-in and sync (Stage 13)
+- [ ] Not started · Updates (Stage 15)
+- [ ] Not started · Goals and stats (Stage 16)
+- [ ] Not started · About: version, licences and help **(extra)**
+- [ ] Not started · Search inside Settings **(extra)**
+- [ ] Not started · Changes apply instantly, each section can be reset, and it's clear whether a setting is for the app or just this project
+- [ ] Not started · Add other settings a professional writing app would have, for how it works as well as how it looks. Every setting must really do something.
+
+### Stage 4: Home screen and film pages
+
+**Scripter home screen**
+
+- [ ] Not started · A real home screen with the Scripter name and version
+- [ ] Not started · All my projects, as cards or a list, with title, picture, last edited and page count
+- [ ] Not started · Search, sort, pin, rename, duplicate and archive
+- [ ] Not started · New Film, Open, Import and Settings
+- [ ] Not started · Continue Writing, which opens my latest script where I left off **(extra)**
+- [ ] Not started · Anything else useful on a home screen, without clutter
+
+**A page for each film**
+
+- [ ] Not started · Title, picture, synopsis, description and notes
+- [ ] Not started · Other handy details: logline, genre, length, deadline, status and crew **(extra)**
+- [ ] Not started · All the scripts I've made for that film
+- [ ] Not started · Pin scripts to the top
+- [ ] Not started · All my revisions, with colour, name and date
+- [ ] Not started · Open any two scripts or revisions side by side from here
+- [ ] Not started · A tidy drop-down for reference scripts, holding:
+  - scripts I've imported
+  - other scripts I've made in Scripter
+- [ ] Not started · Quick links to the shot list, characters, elements and node board
+- [ ] Not started · A clear Back button: script → film page → home
+
+### Stage 5: The Inspector and smart formatting
+
+**Paste plain text and it formats itself**
+
+- [ ] Not started · When I paste flat text, Scripter works out what each part is and formats it
+- [ ] Not started · It shows a preview, using the existing Cleanup window
+- [ ] Not started · It works on text that's already in the script too
+- [ ] Not started · I can fix any line with one click, and undo the lot in one go
+
+**Recognise voiceover and dialogue**
+
+- [ ] Not started · Example 1 from the plan: two linked sentences about a memory, with no label, are recognised as spoken words and not action
+- [ ] Not started · Example 2 from the plan: a memory told to someone as “you” is recognised as voiceover too
+- [ ] Not started · Clues can include: I, we, you and my; past tense; a reflective sentence; and voiceover lines nearby
+- [ ] Not started · Group neighbouring lines, so I'm asked once and not for every sentence
+- [ ] Not started · If it's unsure whether it's VO, dialogue or action, ask. If the speaker isn't clear, ask who it is.
+
+**Pauses and directions**
+
+- [ ] Not started · Recognise bracketed directions such as `(pause)`
+- [ ] Not started · **Default:** inside someone's speech it's a parenthetical, and on its own between sections it's an action line at the far left
+- [ ] Not started · One click switches between the two
+
+**Recognise shots**
+
+- [ ] Not started · Notice movement, such as "slow pan", and offer to fill in Movement
+- [ ] Not started · Turn "mid shot", "mid-shot" or "medium shot" into **MS** in the Size box
+  - Do the same for the other standard sizes
+  - The words in my script don't change
+- [ ] Not started · If MS might mean something else, such as "Ms Jones", show a small pop-up asking if it's a shot type
+- [ ] Not started · Select a word and right-click for **Shot Type** and **Tag Element**
+
+**What the Inspector shows**
+
+- [ ] Not started · **Line:** its type, what Scripter thinks it is and why, plus quick fixes
+- [ ] Not started · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
+- [ ] Not started · **Shot:** every shot detail, with its picture and linked dialogue
+- [ ] Not started · **Character:** details and picture, with lines in this scene
+- [ ] Not started · **Element, note, node or connection:** its own details
+- [ ] Not started · **Nothing selected:** an overview of the script
+
+**Checks**
+
+- [ ] Not started · Spellcheck, with corrections and Add to Dictionary
+- [ ] Not started · Formatting problems, with a one-click fix
+- [ ] Not started · Missing information, such as a voiceover with no speaker
+- [ ] Not started · Names that might be the same person, such as SAM and SAMM. Ask, and never merge them by itself. **(extra)**
+- [ ] Not started · Characters or locations used only once, in case it's a typo **(extra)**
+- [ ] Not started · Shots or dialogue that aren't linked to anything **(extra)**
+- [ ] Not started · Time of day jumping between linked scenes **(extra)**
+- [ ] Not started · Long speeches or action blocks, as a gentle heads-up **(extra)**
+- [ ] Not started · Every check can be ignored once, ignored always or turned off
+- [ ] Not started · Friendly wording. It's there to help, not to mark my writing.
+
+### Stage 6: Elements
+
+- [ ] Not started · Select words, right-click and choose **Tag Element**
+- [ ] Not started · Categories: Props, Wardrobe, Makeup, Set Dressing, Cast, Extras, Vehicles, Animals, Sound, Music, Effects, Equipment
+- [ ] Not started · Add my own categories and colours
+- [ ] Not started · Tagged words get a subtle colour in the script, which I can hide
+- [ ] Not started · A separate **Elements** window with everything I need for the script
+- [ ] Not started · Group by category or scene, and search and filter
+- [ ] Not started · Each element has: picture, description, quantity, notes and scenes. Clicking a scene jumps to it.
+- [ ] Not started · Status: Need, Have, Packed or Returned **(extra)**
+- [ ] Not started · Who's bringing it, where it's from and what it costs **(extra)**
+- [ ] Not started · After I tag something once, offer to tag the others **(extra)**
+- [ ] Not started · A packing checklist for chosen scenes **(extra)**
+- [ ] Not started · Breakdown sheet for each scene **(extra)**
+- [ ] Not started · Export as an A4 PDF or CSV
+
+### Stage 7: Shot list, storyboard and script markings
+
+**A table I can fully customise**
+
+- [ ] Not started · A small **+** button to add a column, and an easy way to remove one
+- [ ] Not started · Rename, reorder, resize and hide columns
+- [ ] Not started · Add my own custom columns: text, number, drop-down, tick box, time or picture
+- [ ] Not started · Left-click to edit. Right-click for add, duplicate, move and delete.
+- [ ] Not started · Add shots above, below or between others
+- [ ] Not started · Save a column layout to use again **(extra)**
+
+**Details for every shot**
+
+- [ ] Not started · Scene, description, size, angle, movement, audio, notes, lens, equipment, location, cast, time, status and reference
+- [ ] Not started · Which camera: A, B, C, D or my own
+- [ ] Not started · Setup time, filming time and total time, added up automatically
+- [ ] Not started · More choices I can switch on: shot type, camera support, frame rate, lighting, crew such as 1st AC, props, take count and priority
+
+**Drop-downs**
+
+- [ ] Not started · Size, angle and movement are drop-downs
+- [ ] Not started · So are camera, equipment and status, where it helps
+- [ ] Not started · **Every drop-down has Custom**, and remembers what I add
+- [ ] Not started · Audio and notes are plain text
+
+**Shots shown in the script**
+
+- [ ] Not started · When I add a shot to the shot list, I can place it where it happens in the script
+  - It starts beside the line I last clicked, and I can drag it
+  - If I haven't placed it yet, list it under **Not placed**
+- [ ] Not started · A coloured marker beside the script shows exactly which lines the shot covers
+- [ ] Not started · Drag either end of the marker to cover more or fewer lines
+- [ ] Not started · Overlapping shots sit neatly side by side
+- [ ] Not started · Click a marker to open the shot, or a shot to jump to the script
+- [ ] Not started · The markings don't change the text or page breaks
+
+**Shots and dialogue grouped together**
+
+- [ ] Not started · A **Dialogue** box on each shot
+- [ ] Not started · Link a shot with one or more pieces of dialogue, to show they happen **at the same time**
+- [ ] Not started · Select words in the script and choose **Link to Shot**, or drag them onto a shot
+- [ ] Not started · The shot and its dialogue share a colour in the script and shot list
+- [ ] Not started · One line can be covered by several shots, and one shot can cover several lines
+- [ ] Not started · It's a live link, so if I edit the dialogue in the script it updates in the shot list
+
+**Storyboard**
+
+- [ ] Not started · A Storyboard view with a card for each shot
+- [ ] Not started · Add a storyboard picture, photo or sketch to any shot
+- [ ] Not started · A simple sketch pad: pen, eraser, colours, undo and frame shape
+- [ ] Not started · Choose the frame shape, such as 16:9, 2.39:1 or 9:16 **(extra)**
+
+### Stage 8: Characters and locations
+
+**Character view**
+
+- [ ] Not started · A small button that shows the characters in this scene
+- [ ] Not started · Click one to open their page
+- [ ] Not started · Picture, description, age, personality, ideas and notes
+- [ ] Not started · Actor and voice actor
+- [ ] Not started · Story arc, goal, fear and relationships
+- [ ] Not started · Every scene and line they have. Click one to jump to it.
+- [ ] Not started · Add my own fields
+- [ ] Not started · Characters can be added to the node board, with everything linked
+
+**Voiceover characters**
+
+- [ ] Not started · A voice such as `NARRATOR (V.O.)` counts as a proper character
+- [ ] Not started · Marking someone as voice-only hides the physical description, and shows voice, tone, accent, pace, volume and recording notes
+  - Hidden details are kept, in case I switch back
+- [ ] Not started · Someone who appears on screen and in voiceover can have both
+
+**Tone through the script**
+
+- [ ] Not started · Click a character's name or speech to open a small box for changing the tone at that moment
+- [ ] Not started · It appears as a **tiny light grey bracket**, with a few words about how it changes
+  - Smaller than the script text, but still comfortable to read
+- [ ] Not started · I can put it **above or below** the line it's about, or use both
+  - For example, one above for how it starts and one below for how it changes
+- [ ] Not started · It can go beside any part of a speech, not just the start, so the tone can shift partway through
+- [ ] Not started · It looks the same in the PDF: tiny, light grey and in brackets. Make sure it still prints clearly.
+- [ ] Not started · When exporting, I can also choose normal parentheticals or no tone notes
+- [ ] Not started · Final Draft and Fountain can't hold tiny grey text, so use normal parentheticals there
+- [ ] Not started · Tone notes don't change the page breaks. If there isn't room, tuck them neatly into the space beside the line.
+- [ ] Not started · See how a character's tone changes across the whole script
+
+**Character map**
+
+- [ ] Not started · A visual map of the characters and how they're connected
+- [ ] Not started · Label each relationship, such as “sisters” or “old neighbours”
+
+**Locations**
+
+- [ ] Not started · A page for each location, with photos, address, notes and scenes
+- [ ] Not started · Interior or exterior, plus power, sound, light and permission notes **(extra)**
+
+### Stage 9: Node board, beats and outline
+
+**Node board**
+
+- [ ] Not started · Make it really easy to add several nodes in a row. It took me a while to work out how to add more than one.
+  - A clear Add button that stays on, a hint on an empty board, and quick keys
+- [ ] Not started · Add pictures to ideas and other nodes
+- [ ] Not started · Make it nicer to look at: clean cards, clear types and good spacing
+- [ ] Not started · Several connections can go into one node, and several can leave it
+- [ ] Not started · Shot → idea → shot → idea should be quick to build
+
+**Connections that go around things**
+
+- [ ] Not started · Lines never run through nodes. They find a path around and in.
+- [ ] Not started · Where two lines have to cross, show a small break or bridge in the lower one, so it's clear which passes over
+- [ ] Not started · Lines update smoothly while I drag
+
+**Tidy button**
+
+- [ ] Not started · A small button in the corner that fixes anything making lines clash
+- [ ] Not started · Move nodes only slightly, and as few as possible
+- [ ] Not started · Don't move anything clearly placed on purpose, such as nodes inside an area or ones I've locked
+- [ ] Not started · One Undo puts it all back
+
+**Areas**
+
+- [ ] Not started · Big coloured areas, such as one around everything in Scene 1
+- [ ] Not started · Drag to make a rectangle or circle
+- [ ] Not started · Draw my own shape, and it snaps into a clean, smooth vector
+- [ ] Not started · Name, colour, resize and reshape areas
+- [ ] Not started · Moving an area moves what's inside
+- [ ] Not started · The Tidy button never changes anything inside an area
+
+**Beat board**
+
+- [ ] Not started · Beat cards with a title, description, colour, picture and page goal
+- [ ] Not started · Send a beat to the script as a new scene, with my notes attached
+- [ ] Not started · See the same cards as connected nodes or a list
+
+**Storylines**
+
+- [ ] Not started · Give each storyline a colour, such as one for each main character
+- [ ] Not started · Follow it across the node board, outline and script
+
+**Outline editor and structure lines**
+
+- [ ] Not started · An outline above the script, showing acts, scenes and beats by length
+- [ ] Not started · Several lanes, which I can name and colour
+- [ ] Not started · Drag to rearrange, with a preview before the script order changes
+- [ ] Not started · Structure lines beside the page, to follow the story arcs as I write
+
+### Stage 10: Side by side, comparing and PDF import
+
+**Side by side**
+
+- [ ] Not started · Two scripts next to each other, such as mine and one I'm using for inspiration or formatting
+- [ ] Not started · Use another Scripter script, an older revision or an imported file
+- [ ] Not started · Reference scripts are read-only, so I can't change one by accident
+- [ ] Not started · Scroll separately or together
+- [ ] Not started · Save it as a workspace
+- [ ] Not started · Swap sides and resize
+
+**Compare changes**
+
+- [ ] Not started · Like GitHub: added lines in green, deleted lines in red, and changed words highlighted
+- [ ] Not started · Use + and − signs too, not only colour
+- [ ] Not started · Compare revisions, such as Blue and Gold, and recognise them as the same script
+- [ ] Not started · Jump to the next or previous change
+- [ ] Not started · Show moved scenes as moved, not deleted and added again **(extra)**
+- [ ] Not started · Bring back an old line or scene **(extra)**
+
+**Import a PDF**
+
+- [ ] Not started · **Open for reference:** shows the real pages, ideal for side by side
+- [ ] Not started · **Turn into a script:** works out the elements, with a Cleanup preview
+- [ ] Not started · If a PDF is only scanned pictures, say so, and offer reference mode
+- [ ] Not started · Also import Word documents and plain text
+
+### Stage 11: Notes and markup around the page
+
+**Sticky notes**
+
+- [ ] Not started · Drag an area in the space around the page to make a sticky note
+- [ ] Not started · They should look really nice: clean, readable and a few good colours
+- [ ] Not started · Move, resize, recolour, fold and delete them
+- [ ] Not started · They stay beside the right part of the script as the text moves
+
+**Highlights**
+
+- [ ] Not started · Highlight parts of the script in different colours
+
+**Arrows**
+
+- [ ] Not started · Draw arrows from a note to the script. One note can have several.
+- [ ] Not started · While dragging the tip:
+  - close to a word: a small blue box shows the exact word
+  - a little further out: it selects the whole line instead
+- [ ] Not started · Let go, and it snaps neatly into place
+- [ ] Not started · Choose how many lines to include, shown with a tidy square bracket
+- [ ] Not started · The arrow stays on the same words when the script changes
+- [ ] Not started · If those words are deleted, keep the note and mark it as unattached
+
+**Managing notes**
+
+- [ ] Not started · A list of all notes. Click one to jump to it.
+- [ ] Not started · Mark a note as done, and hide or show them all **(extra)**
+
+### Stage 12: Exporting and watermarks
+
+**One export window**
+
+- [ ] Not started · Choose any of these, together or as separate files:
+  - script, shot list, storyboard, characters, locations, elements, node board, outline and notes
+- [ ] Not started · Everything is made to print: A4 or US Letter, with a live preview
+- [ ] Not started · The node board prints on white, without the solid black background, and splits across pages if it's big
+- [ ] Not started · Shot list tables stay readable, with repeated headings and nothing cut off
+- [ ] Not started · Keep Final Draft and Fountain export
+
+**With or without notes**
+
+- [ ] Not started · Choose to include notes or leave them out
+- [ ] Not started · With notes, shrink the script page slightly to make space around it
+- [ ] Not started · Fit each note to **its words, not its size on screen**. A giant note that only says "fix spelling" becomes a small one.
+- [ ] Not started · Arrows still point to the same words, lines or brackets
+- [ ] Not started · If the notes don't fit, continue them on an extra page with matching numbers
+- [ ] Not started · Never cut a note off, or make it too small to read
+
+**Watermarks**
+
+- [ ] Not started · Several lines, such as a company name with one word above the other
+- [ ] Not started · A different size for each line, so the first word can be bigger than the second
+- [ ] Not started · Font, weight, colour, opacity, angle, spacing and position
+- [ ] Not started · Single or repeated across the page
+- [ ] Not started · Use my logo **(extra)**
+- [ ] Not started · One PDF per person, with their name on it
+- [ ] Not started · Save presets
+- [ ] Not started · The script underneath always stays easy to read
+- [ ] Not started · What I see in the preview is exactly what I get
+
+### Stage 13: Google Drive
+
+- [ ] Not started · **Sign in with Google**, using my normal web browser
+- [ ] Not started · Save my films to a Scripter folder in my own Google Drive
+- [ ] Not started · The same films open on my Mac, PC and the website
+- [ ] Not started · Ask Google only for access to files Scripter makes or I choose (`drive.file`)
+- [ ] Not started · Always keep a full copy on my computer, so everything works offline
+- [ ] Not started · Show: Synced, Syncing, Offline or Needs attention
+- [ ] Not started · Account settings: who's signed in, sync now, last synced, sign out
+- [ ] Not started · Signing out never deletes a film
+- [ ] Not started · If a film changed in both places, back up both, show them side by side and let me choose, or keep both
+- [ ] Not started · Films can also just live in a normal folder or on an SSD
+
+**Building it before there is a Google sign-in ID**
+
+- [ ] Not started · I haven't made a Google sign-in ID yet. Build it with a stand-in for testing, and keep the button hidden until an ID is added.
+- [ ] Not started · Use Google's current sign-in method for each version: desktop apps (with PKCE) and websites
+- [ ] Not started · On the desktop, keep sign-in tokens in the computer's secure storage. On the website, use the safest option Google recommends. Never put them in the repo or a film file.
+- [ ] Not started · Write a beginner's guide called `GOOGLE-SETUP.md`, with every click I need to make
+
+### Stage 14: Finish the website
+
+- [ ] Not started · Go through every feature and check it matches the desktop app
+- [ ] Not started · **iPad:** the full app, with touch-sized controls, Apple Pencil for sketches, and keyboard shortcuts
+- [ ] Not started · **Phone:** one panel at a time, for reading, quick edits, notes and ticking off shots
+- [ ] Not started · Works offline after the first visit, and can be added to the Home Screen
+- [ ] Not started · With Google Drive connected, films sync with the desktop app
+- [ ] Not started · The website updates itself, without ever refreshing while I'm writing
+- [ ] Not started · Scripts stay on my device and in my own Google Drive. They're never sent to or stored on the website's server.
+- [ ] Not started · A plain list of anything a browser can't do, such as using every font on my computer, and what it does instead
+
+**Getting it onto Vercel for free**
+
+- [ ] Not started · Set it up for Vercel's free Hobby plan, as a simple website with no paid extras, database or server
+- [ ] Not started · Test the finished website build on your side first
+- [ ] Not started · Write `WEBSITE-SETUP.md`, a beginner's guide with every click for:
+  1. connecting the Scripter repo to Vercel
+  2. choosing the right settings
+  3. adding the web address to the Google sign-in setup
+- [ ] Not started · Don't deploy it yourself. I'll connect it in the morning.
+
+### Stage 15: Updates
+
+- [ ] Not started · An Updates section in Settings, showing **Update available** when there's a new version
+- [ ] Not started · Show what's new in plain English
+- [ ] Not started · Make a backup of my films and settings before updating
+- [ ] Not started · After updating, carry on where I left off
+- [ ] Not started · An easy way to bring back that backup if something goes wrong
+- [ ] Not started · Windows: update inside the app if it can be done safely
+- [ ] Not started · Mac: the app isn't signed with a paid Apple certificate, so automatic installing won't work. Download the right file, make the backup and show me how to finish.
+- [ ] Not started · Never update without asking, or get around computer security
+- [ ] Not started · Checking uses my public GitHub Releases, and can be turned off
+
+### Stage 16: Goals and stats
+
+- [ ] Not started · Goals for words, pages or minutes, each day or week
+- [ ] Not started · Choose which stats I want to see
+- [ ] Not started · Charts for the week, month, 6 months and year
+- [ ] Not started · Scene, dialogue, character and location stats
+- [ ] Not started · Kept on my computer
+- [ ] Not started · Encouraging, with no guilt if I miss a day. No broken-streak messages.
+
+### Stage 17: Final clean-up
+
+- [ ] Not started · Check spacing, icons, panels, menus and pop-ups all match
+- [ ] Not started · Try every screen at small and large sizes, in black, dark and light
+- [ ] Not started · Long scripts stay fast: 120 pages, 300 shots and 200 nodes
+- [ ] Not started · Everything can be reached with a keyboard
+- [ ] Not started · Get the release notes and Mac and Windows downloads ready, but don't publish
+
+### The big test
+
+- [ ] Not started · Paste messy plain text with voiceover, `(pause)`, a mid shot and a slow pan
+- [ ] Not started · Let Scripter format it, and answer its questions
+- [ ] Not started · Fill in the narrator, and change the tone partway through
+- [ ] Not started · Tag two props
+- [ ] Not started · Add a shot, place it in the script and link it with dialogue
+- [ ] Not started · Add a sketch to that shot
+- [ ] Not started · Connect five nodes and an area, then press Tidy
+- [ ] Not started · Add a sticky note with an arrow to one word, and another with a bracket around three lines
+- [ ] Not started · Make Blue and Gold revisions, and compare them
+- [ ] Not started · Export everything with notes and a two-line watermark
+- [ ] Not started · Force-quit, reopen, and check it's all there
+- [ ] Not started · Open the same film in the website version, and check it all matches
+
+---
+
+## Before 0.3
 
 - **Phases 0 and 1:** the app itself, writing, saving, backups, crash recovery and PDF export
 - **Milestone A: screenplay formatting**
@@ -46,16 +574,9 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - **Apply Board Order** shows the new order first, and asks if the connections split or go in a circle
 - **Windows download**, made and tested alongside the Mac one
 
-## In progress
+## Maybe later
 
-- Nothing at the moment
-
-## Next
-
-- **Compare drafts:** see what changed between two versions
-- **Locked scene numbers:** so a new scene between 12 and 13 becomes 12A
-- **Breakdown:** tag props, wardrobe, sound and so on, with a list for each
-- **Shot list export:** as a PDF or spreadsheet. For now it stays in the app.
+- **Locked scene numbers:** so a new scene between 12 and 13 becomes 12A. This was on the list before 0.3 and isn't part of it.
 
 ## Known issues
 
