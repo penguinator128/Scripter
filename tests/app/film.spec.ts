@@ -54,6 +54,17 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   await expect(page.locator('.status-bar')).toContainText('Page 7 of 7');
   await expect(page.locator('.status-bar')).toContainText(`${scenes} scenes`);
   await expect(page.locator('.scene')).toHaveCount(scenes);
+  // Scene numbers from 10 up need to stay on one row, on both sides of the page.
+  const numberHeights = await page.locator('[data-number]').evaluateAll((headings) =>
+    headings.flatMap((heading) =>
+      ['::before', '::after'].map((side) => {
+        const { height, lineHeight } = getComputedStyle(heading, side);
+        return parseFloat(height) / parseFloat(lineHeight);
+      }),
+    ),
+  );
+  expect(numberHeights).toHaveLength(scenes * 2);
+  for (const rows of numberHeights) expect(rows).toBeCloseTo(1, 1);
 
   await page.getByRole('button', { name: 'Title Page' }).click();
   await page.getByLabel('Title', { exact: true }).fill('My Film');

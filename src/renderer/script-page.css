@@ -183,6 +183,7 @@
   content: attr(data-number);
   position: absolute;
   top: 0;
+  white-space: pre;
 }
 [data-number]::before {
   left: calc(-54 * var(--pt));
