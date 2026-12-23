@@ -1,8 +1,11 @@
 import type { Home, OpenSource, StartInfo } from '../shared/bridge';
 import type { Command, MenuState } from '../shared/commands';
-import type { Preferences } from '../shared/preferences';
+import { closePanel, type Dock, groupWith, openPanel, readDock, showTab } from '../shared/dock';
+import { type PanelName, panelNames } from '../shared/panels';
+import { defaultPreferences, type Preferences } from '../shared/preferences';
 import type { ElementChoice, Extension } from '../shared/script/elements';
-import { readScript, settingsOf } from '../shared/script/schema';
+import { newId, readScript, settingsOf } from '../shared/script/schema';
+import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
   addScene,
   deleteScene,
@@ -19,10 +22,9 @@ export type Dialog =
   | { kind: 'title-page' }
   | { kind: 'export-pdf' }
   | { kind: 'restore-backup' }
+  | { kind: 'save-workspace' }
   | { kind: 'message'; title: string; text: string }
   | { kind: 'save-problem'; text: string; answer: (choice: 'save-as' | 'leave' | 'stay') => void };
-
-export type SideTab = 'details' | 'formatting';
 
 /** Holding these down does them again and again. */
 const repeatable = new Set<Command>(['undo', 'redo', 'find-next', 'find-previous', 'zoom-in', 'zoom-out']);
@@ -38,7 +40,6 @@ export class App {
   readonly notice = new Store<string | null>(null);
   readonly isFinding = new Store(false);
   readonly isFocused = new Store(false);
-  readonly sideTab = new Store<SideTab>('details');
   /** Set by the toolbar, so the shortcut can open its element menu. */
   openElementMenu = () => {};
 
@@ -52,7 +53,9 @@ export class App {
   #isLeaving = false;
 
   constructor(readonly info: StartInfo) {
-    this.preferences = new Store(info.preferences);
+    const { preferences } = info;
+    this.preferences = new Store({ ...preferences, dock: readDock(preferences.dock) ?? defaultPreferences.dock });
+    this.#showTheme();
     const { bridge } = window;
     bridge.onCommand((command) => this.run(command, 'menu'));
     bridge.onOpenFromOutside(() => void this.open({ from: 'outside' }));
@@ -236,6 +239,74 @@ export class App {
     void window.bridge.changePreferences(change);
   }
 
+  #showTheme(): void {
+    const { theme } = this.preferences.value;
+    document.documentElement.dataset.theme = theme;
+    window.bridge.setTheme(theme);
+  }
+
+  // Panels and workspaces
+
+  get workspaces(): Workspace[] {
+    return allWorkspaces(this.preferences.value.workspaces);
+  }
+
+  changeDock(change: (dock: Dock) => Dock): void {
+    const { dock } = this.preferences.value;
+    const next = change(dock);
+    if (next !== dock) this.changePreferences({ dock: next });
+  }
+
+  /** Shows a layout without saving it yet, while a divider is being dragged. */
+  previewDock(dock: Dock): void {
+    this.preferences.set({ ...this.preferences.value, dock });
+  }
+
+  /** Opens a panel, or closes it if you can already see it. */
+  togglePanel(name: PanelName): void {
+    const { dock } = this.preferences.value;
+    const place = groupWith(dock, name);
+    const isShown = place && place.active === name && !place.isCollapsed && !this.isFocused.value;
+    this.isFocused.set(false);
+    this.changeDock((now) => (isShown ? closePanel(now, name) : openPanel(now, name, newId())));
+  }
+
+  useWorkspace(name: string): void {
+    const workspace = this.workspaces.find((one) => one.name === name);
+    if (!workspace) return;
+    this.isFocused.set(false);
+    this.changePreferences({ workspace: name, dock: readDock(workspace.dock) ?? defaultPreferences.dock });
+  }
+
+  saveWorkspace(name: string): void {
+    const { workspaces, dock } = this.preferences.value;
+    const others = workspaces.filter((one) => one.name !== name);
+    this.changePreferences({ workspace: name, workspaces: [...others, { name, dock }] });
+    this.say(`Saved the “${name}” workspace.`);
+  }
+
+  /** Forgets a workspace you saved. If it had replaced a built-in one, that comes back. */
+  deleteWorkspace(name: string): void {
+    const workspaces = this.preferences.value.workspaces.filter((one) => one.name !== name);
+    this.changePreferences({ workspaces });
+    this.useWorkspace(this.workspaces.some((one) => one.name === name) ? name : this.workspaces[0]!.name);
+  }
+
+  /** Shows a scene in the script, wherever the click came from. */
+  goToScene(id: string): void {
+    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
+    const editor = this.session.value?.editor;
+    editor?.showScene(id);
+    editor?.focus();
+  }
+
+  goToLine(id: string): void {
+    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
+    const editor = this.session.value?.editor;
+    editor?.showLine(id);
+    editor?.focus();
+  }
+
   zoom(direction: 1 | -1 | 0): void {
     const { zoom } = this.preferences.value;
     const next =
@@ -294,6 +365,12 @@ export class App {
       return;
     }
 
+    if (command.startsWith('panel-')) return this.togglePanel(command.slice(6) as PanelName);
+    if (command.startsWith('workspace-')) {
+      const workspace = this.workspaces[Number(command.slice(10))];
+      return workspace && this.useWorkspace(workspace.name);
+    }
+
     if (command.startsWith('extension-')) {
       if (!editor.toggleExtension(command.slice(10) as Extension)) {
         this.say('Put the cursor in a character name, or in what they say, first.');
@@ -343,8 +420,9 @@ export class App {
         }
         return editor.focus();
       case 'choose-element':
-        // The menu is in the toolbar, which Focus hides.
+        // The menu is on the Home tab, which Focus hides.
         this.isFocused.set(false);
+        this.changePreferences({ ribbonTab: 'Home' });
         requestAnimationFrame(() => this.openElementMenu());
         return;
       case 'find':
@@ -378,17 +456,13 @@ export class App {
         editor.apply(moveScene(editor.state, scene.id, scenes[target]?.id ?? null));
         return;
       }
-      case 'show-scenes':
-      case 'show-details': {
-        // In Focus both are hidden, so choosing one always means you want to see it.
-        const name = command === 'show-scenes' ? 'showScenes' : 'showDetails';
-        this.changePreferences({ [name]: this.isFocused.value || !preferences[name] });
-        return this.isFocused.set(false);
-      }
-      case 'formatting-check':
-        this.isFocused.set(false);
-        this.sideTab.set('formatting');
-        return this.changePreferences({ showDetails: true });
+      case 'save-workspace':
+        return this.dialog.set({ kind: command });
+      case 'reset-workspace':
+        return this.useWorkspace(preferences.workspace);
+      case 'light-theme':
+        this.changePreferences({ theme: preferences.theme === 'light' ? 'dark' : 'light' });
+        return this.#showTheme();
       case 'next-panel':
         return movePanel(1);
       case 'previous-panel':
@@ -425,8 +499,15 @@ export class App {
       ['print-notes', settings?.printNotes],
       ['lock-pages', Boolean(settings?.lockedPages)],
       ['spellcheck', preferences.spellcheck],
-      ['show-scenes', preferences.showScenes && !isFocused],
-      ['show-details', preferences.showDetails && !isFocused],
+      ...panelNames.map((name): [Command, boolean] => [
+        `panel-${name}`,
+        !isFocused && groupWith(preferences.dock, name) !== undefined,
+      ]),
+      ...this.workspaces.map(({ name }, index): [Command, boolean] => [
+        `workspace-${index}`,
+        name === preferences.workspace,
+      ]),
+      ['light-theme', preferences.theme === 'light'],
       ['focus', isFocused],
       ['page-view', preferences.pageView],
       ['typewriter', preferences.typewriter],
@@ -436,6 +517,7 @@ export class App {
       isProjectOpen: session !== null,
       canEdit: session !== null && this.dialog.value === null,
       ticked: ticks.filter(([, isTicked]) => isTicked).map(([command]) => command),
+      workspaces: this.workspaces.map(({ name }) => name),
       recent: this.home.value?.recent.map(({ name }) => name) ?? [],
     };
     const text = JSON.stringify(state);
@@ -447,7 +529,7 @@ export class App {
 
 /** Moves the keyboard from one part of the window to the next, because Tab belongs to the script. */
 function movePanel(step: 1 | -1): void {
-  const panels = [...document.querySelectorAll<HTMLElement>('.toolbar, .panel, .desk-area, .status-bar')];
+  const panels = [...document.querySelectorAll<HTMLElement>('.ribbon, .dock-group, .status-bar')];
   const current = panels.findIndex((panel) => panel.contains(document.activeElement));
   const next = panels[(Math.max(0, current) + step + panels.length) % panels.length]!;
   const target =

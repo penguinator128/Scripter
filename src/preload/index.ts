@@ -20,6 +20,7 @@ const bridge: Bridge = {
   changePreferences: (change) => ipcRenderer.invoke('change-preferences', change),
   setMenu: (state) => ipcRenderer.send('set-menu', state),
   setTitle: (title) => ipcRenderer.send('set-title', title),
+  setTheme: (theme) => ipcRenderer.send('set-theme', theme),
   finishClosing: (answer) => ipcRenderer.send('finish-closing', answer),
   onCommand: listen('command'),
   onOpenFromOutside: listen('open-from-outside'),

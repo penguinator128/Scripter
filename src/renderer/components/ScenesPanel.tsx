@@ -7,7 +7,9 @@ import type { App } from '../app';
 import { moveScene } from '../editor/scene-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { CommandButton } from './controls';
 import { formatCount } from './format';
+import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
 
 const noFilters = { character: '', location: '', label: '', status: '' };
@@ -70,27 +72,26 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
   const same = (values: string[]) => values.map((value): [string, string] => [value, value]);
 
   return (
-    <section className="panel scenes" aria-label="Scenes">
+    <div className="scenes">
       <header>
-        <h2>Scenes</h2>
+        <input
+          type="search"
+          placeholder="Search scenes"
+          aria-label="Search scenes"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
         <button
+          className="tool"
+          aria-label="Filter"
           aria-pressed={filters !== null}
           title="Show only some scenes"
           onClick={() => setFilters(filters ? null : noFilters)}
         >
-          Filter
+          <Icon name="filter" />
         </button>
-        <button title="Add a scene after this one" onClick={() => app.run('add-scene', 'button')}>
-          Add
-        </button>
+        <CommandButton app={app} command="add-scene" name="Add" hint="Add a scene after this one" icon="add" />
       </header>
-      <input
-        type="search"
-        placeholder="Search scenes"
-        aria-label="Search scenes"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
       {filters && (
         <div className="filters">
           {filter('character', 'Character', same(unique(scenes.flatMap(({ characters }) => characters))))}
@@ -129,10 +130,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
             isCurrent={scene.id === current?.id}
             isDragged={scene.id === dragged}
             isTarget={scene.id === target}
-            onOpen={() => {
-              editor.showScene(scene.id);
-              editor.focus();
-            }}
+            onOpen={() => app.goToScene(scene.id)}
             onMenu={(x, y) => {
               editor.showScene(scene.id);
               setMenu({ x, y });
@@ -172,7 +170,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           }))}
         />
       )}
-    </section>
+    </div>
   );
 }
 

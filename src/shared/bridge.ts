@@ -66,6 +66,7 @@ export interface Bridge {
   changePreferences(change: Partial<Preferences>): Promise<void>;
   setMenu(state: MenuState): void;
   setTitle(title: string): void;
+  setTheme(theme: Preferences['theme']): void;
   /** Answers a request to close, once everything is saved. "wait" means you're being asked about it. */
   finishClosing(answer: 'close' | 'stay' | 'wait'): void;
 

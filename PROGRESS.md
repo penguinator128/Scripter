@@ -15,14 +15,18 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - A white page on a grey canvas
 - **Milestone B: icon toolbar**
   - One row of line icons. The one for the line you're on is lit, and each shows its shortcut.
+- **Milestone C: layout**
+  - A slim ribbon with Home, Insert, Layout, Review and View tabs
+  - Panels you can drag, resize, stack as tabs, fold and close
+  - Writing, Planning and Review workspaces, plus any you save yourself. The app reopens the way you left it.
+  - A neutral dark grey window, with a light one under **View**
 
 ## In progress
 
-- **Milestone C:** ribbon, dockable panels, saved workspaces
+- **Milestone D:** title page, credits, watermark, revisions, Final Draft and Fountain files
 
 ## Next
 
-- **D:** title page, credits, watermark, revisions, Final Draft and Fountain files
 - **E:** scene navigator, tags and tracker
 - **F:** Cleanup and shot list
 - **G:** scene nodes

@@ -1,0 +1,45 @@
+import { type Dock, group, split } from './dock';
+
+export interface Workspace {
+  name: string;
+  dock: Dock;
+}
+
+/** The ones that come with the app. */
+export const builtInWorkspaces: Workspace[] = [
+  {
+    name: 'Writing',
+    dock: split(
+      'row',
+      [group('left', 'scenes'), 0.165],
+      [group('main', 'script'), 0.665],
+      [group('right', 'details', 'notes'), 0.17],
+    ),
+  },
+  {
+    name: 'Planning',
+    dock: split(
+      'row',
+      [split('column', [group('left', 'scenes'), 0.6], [group('left-2', 'details'), 0.4]), 0.27],
+      [group('main', 'script'), 0.53],
+      [group('right', 'notes'), 0.2],
+    ),
+  },
+  {
+    name: 'Review',
+    dock: split(
+      'row',
+      [group('main', 'script'), 0.72],
+      [split('column', [group('right', 'checks'), 0.5], [group('right-2', 'notes', 'details'), 0.5]), 0.28],
+    ),
+  },
+];
+
+/** The built-in ones, with any you've changed, then your own. */
+export function allWorkspaces(saved: Workspace[]): Workspace[] {
+  const isBuiltIn = (name: string) => builtInWorkspaces.some((one) => one.name === name);
+  return [
+    ...builtInWorkspaces.map((one) => saved.find(({ name }) => name === one.name) ?? one),
+    ...saved.filter(({ name }) => !isBuiltIn(name)),
+  ];
+}

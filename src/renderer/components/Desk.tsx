@@ -37,7 +37,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   }, [editor]);
 
   return (
-    <main className="desk-area" aria-label="Script">
+    <div className="desk-area">
       {isFinding && <FindBar app={app} session={session} />}
       <div className="desk" data-typewriter={typewriter || undefined}>
         <div className={['pages', pageView ? 'paged' : 'continuous', darkPage && 'dark'].filter(Boolean).join(' ')}>
@@ -63,7 +63,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
         </div>
       </div>
       <SuggestionList session={session} />
-    </main>
+    </div>
   );
 }
 

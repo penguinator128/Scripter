@@ -3,16 +3,15 @@ import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { BackupsDialog } from './BackupsDialog';
-import { Desk } from './Desk';
 import { MessageDialog, SaveProblemDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
+import { DockView } from './DockView';
 import { HomeScreen } from './HomeScreen';
-import { ScenesPanel } from './ScenesPanel';
-import { SidePanel } from './SidePanel';
+import { Ribbon } from './Ribbon';
 import { SpellingMenu } from './SpellingMenu';
 import { StatusBar } from './StatusBar';
 import { TitlePageDialog } from './TitlePageDialog';
-import { Toolbar } from './Toolbar';
+import { WorkspaceDialog } from './WorkspaceDialog';
 
 export function Shell({ app }: { app: App }) {
   const session = useStore(app.session);
@@ -29,17 +28,12 @@ export function Shell({ app }: { app: App }) {
 }
 
 function Workspace({ app, session }: { app: App; session: Session }) {
-  const { showScenes, showDetails } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
   useEffect(() => session.editor.focus(), [session]);
   return (
     <div className="workspace">
-      {!isFocused && <Toolbar app={app} session={session} />}
-      <div className="panels">
-        {showScenes && !isFocused && <ScenesPanel app={app} session={session} />}
-        <Desk app={app} session={session} />
-        {showDetails && !isFocused && <SidePanel app={app} session={session} />}
-      </div>
+      {!isFocused && <Ribbon app={app} session={session} />}
+      <DockView app={app} session={session} />
       <StatusBar app={app} session={session} />
       <SpellingMenu app={app} session={session} />
     </div>
@@ -62,6 +56,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <TitlePageDialog session={session} onClose={close} />;
     case 'export-pdf':
       return session && <ExportDialog app={app} session={session} onClose={close} />;
+    case 'save-workspace':
+      return <WorkspaceDialog app={app} onClose={close} />;
     case 'restore-backup':
       return session && <BackupsDialog app={app} session={session} onClose={close} />;
     default:

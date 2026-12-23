@@ -97,7 +97,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 480,
     show: false, // Shown once it's drawn, so there's no white flash.
-    backgroundColor: '#1e1f21',
+    backgroundColor: preferences.current.theme === 'light' ? '#e9e9e9' : '#1c1c1c',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -190,7 +190,7 @@ function projectIn(commandLine: string[]): string | undefined {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  nativeTheme.themeSource = 'dark';
+  nativeTheme.themeSource = preferences.current.theme;
 
   app.on('second-instance', (_event, commandLine) => {
     if (!window) createWindow();
@@ -224,6 +224,10 @@ if (!app.requestSingleInstanceLock()) {
       clearTimeout(closingTimer);
       if (answer === 'close' && window) close(window);
       if (answer === 'stay') isQuitting = false;
+    });
+    // The title bar and the system's own menus follow the window.
+    ipcMain.on('set-theme', (_event, theme: 'dark' | 'light') => {
+      nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
     });
     projects.listen();
 

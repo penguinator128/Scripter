@@ -1,5 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import { type Command, type MenuState, shortcuts } from '../shared/commands';
+import { panelNames, panels } from '../shared/panels';
 import { elementChoices, extensions } from '../shared/script/elements';
 
 interface MenuOptions {
@@ -104,7 +105,6 @@ export function menuTemplate(options: MenuOptions): Item[] {
         enabled: state.canEdit,
         submenu: extensions.map((extension) => item(extension, `extension-${extension}`)),
       },
-      item('Formatting Check', 'formatting-check'),
     ],
   };
 
@@ -128,8 +128,24 @@ export function menuTemplate(options: MenuOptions): Item[] {
   const view: Item = {
     label: 'View',
     submenu: [
-      tick('Scenes', 'show-scenes'),
-      tick('Details', 'show-details'),
+      {
+        label: 'Panels',
+        enabled: state.canEdit,
+        submenu: panelNames
+          .filter((name) => name !== 'script')
+          .map((name) => tick(panels[name].title, `panel-${name}`)),
+      },
+      {
+        label: 'Workspace',
+        enabled: state.canEdit,
+        submenu: [
+          ...state.workspaces.map((name, index) => choice(name, `workspace-${index}`)),
+          separator,
+          item('Save Workspace…', 'save-workspace'),
+          item('Reset Workspace', 'reset-workspace'),
+        ],
+      },
+      separator,
       tick('Focus', 'focus'),
       item('Next Panel', 'next-panel'),
       item('Previous Panel', 'previous-panel'),
@@ -137,6 +153,7 @@ export function menuTemplate(options: MenuOptions): Item[] {
       tick('Page View', 'page-view'),
       tick('Typewriter Mode', 'typewriter'),
       tick('Dark Page', 'dark-page'),
+      tick('Light Window', 'light-theme'),
       separator,
       item('Zoom In', 'zoom-in'),
       item('Zoom Out', 'zoom-out'),

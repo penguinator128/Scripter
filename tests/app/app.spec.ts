@@ -72,6 +72,7 @@ test('keeps the window locked down', async () => {
     'saveAs',
     'savePdf',
     'setMenu',
+    'setTheme',
     'setTitle',
     'start',
   ]);

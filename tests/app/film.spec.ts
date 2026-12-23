@@ -66,6 +66,7 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   expect(numberHeights).toHaveLength(scenes * 2);
   for (const rows of numberHeights) expect(rows).toBeCloseTo(1, 1);
 
+  await page.getByRole('tab', { name: 'Insert' }).click();
   await page.getByRole('button', { name: 'Title Page' }).click();
   await page.getByLabel('Title', { exact: true }).fill('My Film');
   await page.getByLabel('Author').fill('A Writer');

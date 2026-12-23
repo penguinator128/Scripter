@@ -1,3 +1,4 @@
+import type { PanelName } from './panels';
 import { type ElementChoice, elementChoices, type Extension } from './script/elements';
 import type { Paper } from './script/schema';
 
@@ -34,15 +35,17 @@ export type Command =
   | 'move-scene-down'
   | 'scene-numbers'
   | 'print-notes'
-  | 'show-scenes'
-  | 'show-details'
+  | `panel-${PanelName}`
+  | `workspace-${number}`
+  | 'save-workspace'
+  | 'reset-workspace'
+  | 'light-theme'
   | 'focus'
   | 'next-panel'
   | 'previous-panel'
   | 'page-view'
   | 'typewriter'
   | 'dark-page'
-  | 'formatting-check'
   | 'zoom-in'
   | 'zoom-out'
   | 'zoom-reset';
@@ -86,6 +89,7 @@ export interface MenuState {
   /** False while a dialog is open, so shortcuts can't change the script behind it. */
   canEdit: boolean;
   ticked: Command[];
+  workspaces: string[];
   recent: string[];
 }
 
@@ -93,5 +97,6 @@ export const startingMenu: MenuState = {
   isProjectOpen: false,
   canEdit: false,
   ticked: [],
+  workspaces: [],
   recent: [],
 };
