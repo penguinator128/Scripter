@@ -93,6 +93,17 @@ test('refuses to load anything from the internet', async () => {
   expect(refused).toBe('https://example.com/');
 });
 
+test('never turns into a web page', async () => {
+  const ownPage = page.url();
+  await page.evaluate(() => {
+    window.open('https://example.com/');
+    location.href = 'https://example.com/';
+  });
+  await page.waitForTimeout(500);
+  expect(page.url()).toBe(ownPage);
+  expect(app.windows()).toHaveLength(1);
+});
+
 test('never tries to contact the internet by itself', async () => {
   // Anything Electron does in the background happens just after it opens, so give it time to try.
   await page.waitForTimeout(5000);

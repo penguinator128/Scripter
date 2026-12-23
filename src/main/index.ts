@@ -59,7 +59,10 @@ function createWindow(): void {
 
   // The window only ever shows the app itself, never a web page.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  window.webContents.on('will-navigate', (event) => {
+    const isRefresh = event.url === window.webContents.getURL();
+    if (!isRefresh) event.preventDefault();
+  });
 
   const developmentPage = process.env.ELECTRON_RENDERER_URL;
   if (developmentPage && !app.isPackaged) {
