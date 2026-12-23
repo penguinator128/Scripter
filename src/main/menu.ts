@@ -1,78 +1,186 @@
 import type { MenuItemConstructorOptions } from 'electron';
+import { type Command, type MenuState, shortcuts } from '../shared/commands';
+import { elementChoices } from '../shared/script/elements';
 
 interface MenuOptions {
   appName: string;
   isMac: boolean;
+  state: MenuState;
+  run: (command: Command) => void;
   checkForUpdates: () => void;
+  showLicences: () => void;
 }
 
-const separator: MenuItemConstructorOptions = { type: 'separator' };
+type Item = MenuItemConstructorOptions;
+const separator: Item = { type: 'separator' };
 
 /** The menu bar. Only add an item here once it does something. */
-export function menuTemplate({
-  appName,
-  isMac,
-  checkForUpdates,
-}: MenuOptions): MenuItemConstructorOptions[] {
-  const about: MenuItemConstructorOptions = { role: 'about', label: `About ${appName}` };
+export function menuTemplate(options: MenuOptions): Item[] {
+  const { appName, isMac, state, run, checkForUpdates, showLicences } = options;
 
-  const edit: MenuItemConstructorOptions = {
-    label: 'Edit',
-    submenu: [{ role: 'copy' }, { role: 'selectAll' }],
-  };
+  const always = (label: string, command: Command): Item => ({
+    label,
+    accelerator: shortcuts[command],
+    click: () => run(command),
+  });
+  /** Only available while you're working on a script. */
+  const item = (label: string, command: Command): Item => ({
+    ...always(label, command),
+    enabled: state.canEdit,
+  });
+  const tick = (label: string, command: Command): Item => ({
+    ...item(label, command),
+    type: 'checkbox',
+    checked: state.ticked.includes(command),
+  });
+  const choice = (label: string, command: Command): Item => ({
+    ...tick(label, command),
+    type: 'radio',
+  });
 
-  const view: MenuItemConstructorOptions = {
-    label: 'View',
+  const about: Item = { role: 'about', label: `About ${appName}` };
+
+  const file: Item = {
+    label: 'File',
     submenu: [
-      { role: 'resetZoom' },
-      { role: 'zoomIn' },
-      { role: 'zoomOut' },
+      always('New Script', 'new'),
+      always('Open…', 'open'),
+      {
+        label: 'Open Recent',
+        enabled: state.recent.length > 0,
+        submenu: state.recent.map((name, index) => always(name, `open-recent-${index}`)),
+      },
       separator,
-      { role: 'togglefullscreen' },
+      item('Save', 'save'),
+      item('Save As…', 'save-as'),
+      item('Restore Backup…', 'restore-backup'),
+      separator,
+      item('Title Page…', 'title-page'),
+      {
+        label: 'Page Size',
+        enabled: state.canEdit,
+        submenu: [choice('A4', 'paper-a4'), choice('US Letter', 'paper-letter')],
+      },
+      separator,
+      item('Export PDF…', 'export-pdf'),
+      separator,
+      isMac ? { role: 'close' } : { role: 'quit', label: 'Exit' },
     ],
   };
 
-  const updates: MenuItemConstructorOptions = {
-    label: 'Check for Updates',
-    toolTip: 'Opens the Releases page in your browser',
-    click: checkForUpdates,
+  const edit: Item = {
+    label: 'Edit',
+    submenu: [
+      always('Undo', 'undo'),
+      always('Redo', 'redo'),
+      separator,
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      { role: 'pasteAndMatchStyle', label: 'Paste Without Formatting' },
+      { role: 'selectAll' },
+      separator,
+      item('Find and Replace…', 'find'),
+      item('Find Next', 'find-next'),
+      item('Find Previous', 'find-previous'),
+      separator,
+      tick('Check Spelling', 'spellcheck'),
+    ],
   };
 
-  if (!isMac) {
-    return [
-      { label: 'File', submenu: [{ role: 'quit', label: 'Exit' }] },
-      edit,
-      view,
-      { role: 'help', label: 'Help', submenu: [updates, separator, about] },
-    ];
-  }
+  const format: Item = {
+    label: 'Format',
+    submenu: [
+      item('Choose Element…', 'choose-element'),
+      ...elementChoices.map(({ choice, name }) => item(name, `element-${choice}`)),
+      separator,
+      item('Bold', 'bold'),
+      item('Italic', 'italic'),
+      item('Underline', 'underline'),
+      separator,
+      item('Dual Dialogue', 'dual'),
+      item('Formatting Check', 'formatting-check'),
+    ],
+  };
 
-  return [
-    {
-      label: appName,
-      submenu: [
-        about,
-        separator,
-        { role: 'hide', label: `Hide ${appName}` },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
-        separator,
-        { role: 'quit', label: `Quit ${appName}` },
-      ],
-    },
-    { label: 'File', submenu: [{ role: 'close' }] },
-    edit,
-    view,
-    {
-      role: 'window',
-      label: 'Window',
-      submenu: [
-        { role: 'minimize', label: 'Minimise' },
-        { role: 'zoom' },
-        separator,
-        { role: 'front' },
-      ],
-    },
-    { role: 'help', label: 'Help', submenu: [updates] },
-  ];
+  const scene: Item = {
+    label: 'Scene',
+    submenu: [
+      item('Add Scene', 'add-scene'),
+      item('Duplicate Scene', 'duplicate-scene'),
+      item('Omit or Restore Scene', 'omit-scene'),
+      item('Delete Scene', 'delete-scene'),
+      separator,
+      item('Move Scene Up', 'move-scene-up'),
+      item('Move Scene Down', 'move-scene-down'),
+      separator,
+      tick('Show Scene Numbers', 'scene-numbers'),
+      tick('Print Notes', 'print-notes'),
+    ],
+  };
+
+  const view: Item = {
+    label: 'View',
+    submenu: [
+      tick('Scenes', 'show-scenes'),
+      tick('Details', 'show-details'),
+      tick('Focus', 'focus'),
+      item('Next Panel', 'next-panel'),
+      item('Previous Panel', 'previous-panel'),
+      separator,
+      tick('Page View', 'page-view'),
+      tick('Typewriter Mode', 'typewriter'),
+      tick('Dark Page', 'dark-page'),
+      separator,
+      item('Zoom In', 'zoom-in'),
+      item('Zoom Out', 'zoom-out'),
+      item('Actual Size', 'zoom-reset'),
+      separator,
+      { role: 'togglefullscreen', label: 'Full Screen' },
+    ],
+  };
+
+  const help: Item = {
+    role: 'help',
+    label: 'Help',
+    submenu: [
+      {
+        label: 'Check for Updates',
+        toolTip: 'Opens the Releases page in your browser',
+        click: checkForUpdates,
+      },
+      {
+        label: 'Open-Source Licences',
+        toolTip: 'Shows the licences of the free software this app is built with',
+        click: showLicences,
+      },
+      ...(isMac ? [] : [separator, about]),
+    ],
+  };
+
+  if (!isMac) return [file, edit, format, scene, view, help];
+
+  const app: Item = {
+    label: appName,
+    submenu: [
+      about,
+      separator,
+      { role: 'hide', label: `Hide ${appName}` },
+      { role: 'hideOthers' },
+      { role: 'unhide' },
+      separator,
+      { role: 'quit', label: `Quit ${appName}` },
+    ],
+  };
+  const window: Item = {
+    role: 'window',
+    label: 'Window',
+    submenu: [
+      { role: 'minimize', label: 'Minimise' },
+      { role: 'zoom' },
+      separator,
+      { role: 'front' },
+    ],
+  };
+  return [app, file, edit, format, scene, view, window, help];
 }

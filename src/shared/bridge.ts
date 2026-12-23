@@ -1,19 +1,77 @@
-/** What the app knows about this copy of itself and the computer it's running on. */
-export interface InstallFacts {
-  version: string;
-  platform: NodeJS.Platform;
-  /** The chip this copy was made for, which isn't always the chip it's running on. */
-  arch: string;
-  osVersion: string;
-  /** True when the Intel version is running on an Apple silicon Mac. */
-  isTranslated: boolean;
-  /** Null where it doesn't apply: on Windows, and while developing. */
-  isInApplicationsFolder: boolean | null;
+import type { Command, MenuState } from './commands';
+import type { Preferences } from './preferences';
+import type { Project } from './project';
+
+export interface RecentProject {
+  name: string;
+  folder: string;
 }
+
+export interface CopyInfo {
+  key: string;
+  projectId: string;
+  projectName: string;
+  savedAt: number;
+  size: number;
+}
+
+export interface StartInfo {
+  version: string;
+  isMac: boolean;
+  preferences: Preferences;
+  /** Something about this copy that's worth fixing, or null. */
+  advice: string | null;
+}
+
+export interface Home {
+  recent: RecentProject[];
+  /** Work that was still open when the app stopped unexpectedly. */
+  recoverable: CopyInfo[];
+}
+
+/** The window never sends a path. It picks from things the app has offered it. */
+export type OpenSource =
+  | { from: 'dialog' }
+  | { from: 'recent'; index: number }
+  /** A project double-clicked in Finder or File Explorer. */
+  | { from: 'outside' }
+  | { from: 'recovery'; key: string }
+  | { from: 'backup'; key: string };
+
+export type OpenResult =
+  | { kind: 'opened'; project: Project; name: string; isDraft: boolean }
+  | { kind: 'cancelled' }
+  | { kind: 'problem'; message: string };
+
+export type SaveResult =
+  | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean }
+  | { kind: 'draft'; at: number }
+  | { kind: 'problem'; reason: 'missing' | 'failed'; message: string; isSafe: boolean };
 
 /** Everything the window is allowed to ask the app for. Keep this list short. */
 export interface Bridge {
-  getInstallFacts(): Promise<InstallFacts>;
+  start(): Promise<StartInfo>;
+  getHome(): Promise<Home>;
+  newProject(): Promise<void>;
+  openProject(source: OpenSource): Promise<OpenResult>;
+  save(project: Project): Promise<SaveResult>;
+  /** Asks where to save. Null means you changed your mind. */
+  saveAs(project: Project, suggestedName: string): Promise<SaveResult | null>;
+  askAboutDraft(): Promise<'save' | 'discard' | 'cancel'>;
+  discardDraft(projectId: string): Promise<void>;
+  listBackups(): Promise<CopyInfo[]>;
+  /** Reads an older version, after keeping a copy of the version you have now. */
+  readBackup(key: string, current: Project): Promise<OpenResult>;
+  savePdf(contents: Uint8Array, suggestedName: string): Promise<SaveResult | null>;
+  changePreferences(change: Partial<Preferences>): Promise<void>;
+  setMenu(state: MenuState): void;
+  setTitle(title: string): void;
+  /** Answers a request to close, once everything is saved. "wait" means you're being asked about it. */
+  finishClosing(answer: 'close' | 'stay' | 'wait'): void;
+
+  onCommand(listener: (command: Command) => void): void;
+  onOpenFromOutside(listener: () => void): void;
+  onCloseRequest(listener: () => void): void;
 }
 
 declare global {

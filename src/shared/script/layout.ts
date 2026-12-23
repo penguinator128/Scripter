@@ -1,0 +1,499 @@
+import type { Node } from 'prosemirror-model';
+import {
+  capitals,
+  dualLayouts,
+  elementLayouts,
+  type ElementType,
+  isSpeech,
+  voiceoverMark,
+} from './elements';
+import { cueText } from './scenes';
+import { lineOf, type Paper, settingsOf, textOf } from './schema';
+import { columns, wrap } from './wrap';
+
+/**
+ * The one place that decides what goes on each page. The editor, the export preview and the PDF
+ * all use it, so their page breaks always match.
+ *
+ * Everything is measured in rows and characters: 12 point Courier Prime fits 6 rows to an inch
+ * and 10 characters to an inch.
+ */
+
+export interface PaperSize {
+  /** In points, 72 to an inch. */
+  width: number;
+  height: number;
+  /** How many characters fit between the margins. */
+  columns: number;
+  rows: number;
+}
+
+export const papers: Record<Paper, PaperSize> = {
+  a4: { width: 595.28, height: 841.89, columns: 57, rows: 58 },
+  letter: { width: 612, height: 792, columns: 60, rows: 54 },
+};
+
+/** In points. 1.5 inches on the left and 1 inch everywhere else. */
+export const margins = { left: 108, right: 72, top: 72, bottom: 72 };
+export const rowHeight = 12;
+export const more = '(MORE)';
+export const continued = " (CONT'D)";
+
+const dualGap = 3;
+export const dualColumns = (paper: PaperSize) => Math.floor((paper.columns - dualGap) / 2);
+
+export interface Span {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+}
+
+/** One printed row. */
+export interface Row {
+  y: number;
+  column: number;
+  spans: Span[];
+  sceneNumber?: string;
+}
+
+/** Where a page ends in the script, and what the editor draws there. */
+export interface PageBreak {
+  pos: number;
+  /** True when the break falls inside a line instead of between two. */
+  inside: boolean;
+  /** Blank rows left at the bottom of the page. */
+  emptyRows: number;
+  /** The cue repeated at the top of the next page, when a speech carries over. */
+  speaker: string | null;
+  /** Whether there was room for (MORE) under the speech. */
+  hasMore: boolean;
+  /** The page that starts here. */
+  page: number;
+}
+
+export interface SceneLength {
+  page: number;
+  /** In eighths of a page. */
+  eighths: number;
+}
+
+export interface Layout {
+  paper: PaperSize;
+  pageCount: number;
+  /** Blank rows at the bottom of the last page. */
+  emptyRowsAtEnd: number;
+  breaks: PageBreak[];
+  scenes: Map<string, SceneLength>;
+  /** Scene numbers, by the ID of the scene. */
+  numbers: Map<string, string>;
+  /** Dual dialogue too tall for one page, so it's printed one speech after the other. */
+  stacked: number[];
+  pageAt(pos: number): number;
+  rowsOn(page: number): Row[];
+}
+
+interface Block {
+  pos: number;
+  node: Node;
+  kind: 'line' | 'dual' | 'omitted';
+  type: ElementType | null;
+  /** Where each wrapped row starts in the text. */
+  starts: number[];
+  height: number;
+  space: number;
+  /** Who's speaking, when this is part of a speech. */
+  speaker: string | null;
+  sceneNumber?: string;
+}
+
+/** A run of rows from one block that landed on one page. */
+interface Piece {
+  block: Block;
+  from: number;
+  to: number;
+  y: number;
+}
+
+interface PageContents {
+  pieces: Piece[];
+  /** The cue repeated at the top. */
+  speaker: string | null;
+  /** The row (MORE) is on. */
+  moreRow: number | null;
+  startPos: number;
+}
+
+interface Place {
+  index: number;
+  row: number;
+  /** Rows filled on the page before this point. */
+  used: number;
+}
+
+const wraps = new WeakMap<Node, Map<number, number[]>>();
+
+/** Lines that haven't changed keep their wrapping, which keeps typing quick in a long script. */
+function wrapLine(node: Node, width: number): number[] {
+  let byWidth = wraps.get(node);
+  if (!byWidth) wraps.set(node, (byWidth = new Map()));
+  let starts = byWidth.get(width);
+  if (!starts) byWidth.set(width, (starts = wrap(printedText(node), width)));
+  return starts;
+}
+
+function printedText(node: Node): string {
+  const { type } = lineOf(node);
+  if (type === 'character') return cueText(node);
+  return elementLayouts[type].capitals ? capitals(textOf(node)) : textOf(node);
+}
+
+function widthOf(type: ElementType, paper: PaperSize): number {
+  const { indent, width } = elementLayouts[type];
+  return width ?? paper.columns - indent;
+}
+
+function dualWidth(type: ElementType, paper: PaperSize): number {
+  const { indent, trim } = dualLayouts[type] ?? { indent: 0, trim: 0 };
+  return dualColumns(paper) - indent - trim;
+}
+
+function dualHeight(side: Node, paper: PaperSize): number {
+  let height = 0;
+  side.forEach((line) => {
+    height += wrapLine(line, dualWidth(lineOf(line).type, paper)).length;
+  });
+  return height;
+}
+
+function toBlocks(
+  doc: Node,
+  paper: PaperSize,
+  sceneNumbers: Map<string, string> | undefined,
+  stacked: number[],
+): Block[] {
+  const { printNotes } = settingsOf(doc);
+  const blocks: Block[] = [];
+  let sceneCount = 0;
+  let speaker: string | null = null;
+
+  const numberFor = (id: string) => sceneNumbers?.get(id) ?? String(++sceneCount);
+
+  const addLine = (node: Node, pos: number) => {
+    const { id, type } = lineOf(node);
+    if (type === 'note' && !printNotes) return;
+    if (type === 'character') speaker = cueText(node);
+    else if (!isSpeech(type)) speaker = null;
+
+    const previous = blocks.at(-1)?.type ?? undefined;
+    const followsSpeech = isSpeech(type) && (previous === 'character' || isSpeech(previous));
+    const starts = wrapLine(node, widthOf(type, paper));
+    blocks.push({
+      pos,
+      node,
+      kind: 'line',
+      type,
+      starts,
+      height: starts.length,
+      space: followsSpeech ? 0 : elementLayouts[type].space,
+      speaker: isSpeech(type) ? speaker : null,
+      sceneNumber: type === 'scene' ? numberFor(id) : undefined,
+    });
+  };
+
+  doc.forEach((node, pos) => {
+    if (node.type.name === 'line') return addLine(node, pos);
+    speaker = null;
+    if (node.type.name === 'omitted') {
+      blocks.push({
+        pos,
+        node,
+        kind: 'omitted',
+        type: null,
+        starts: [0],
+        height: 1,
+        space: elementLayouts.scene.space,
+        speaker: null,
+        sceneNumber: numberFor(node.attrs.id),
+      });
+      return;
+    }
+    const height = Math.max(dualHeight(node.child(0), paper), dualHeight(node.child(1), paper));
+    if (height > paper.rows) {
+      stacked.push(pos);
+      node.forEach((side, sideOffset) =>
+        side.forEach((line, offset) => addLine(line, pos + sideOffset + offset + 2)),
+      );
+      return;
+    }
+    blocks.push({ pos, node, kind: 'dual', type: null, starts: [0], height, space: 1, speaker: null });
+  });
+  return blocks;
+}
+
+/** Whether a new page can start at this row without stranding a heading, a cue or a single row. */
+function canBreakAt(blocks: Block[], index: number, row: number): boolean {
+  const block = blocks[index]!;
+  if (row > 0) {
+    const canSplit =
+      block.kind === 'line' &&
+      block.type !== 'scene' &&
+      block.type !== 'character' &&
+      block.type !== 'parenthetical' &&
+      block.type !== 'transition';
+    return canSplit && row >= 2 && block.height - row >= 2;
+  }
+  const previous = blocks[index - 1];
+  if (!previous || block.type === 'transition') return false;
+  return (
+    previous.type !== 'scene' && previous.type !== 'character' && previous.type !== 'parenthetical'
+  );
+}
+
+/** Whether a break here is partway through what someone's saying. */
+function speakerAt(blocks: Block[], index: number, row: number): string | null {
+  const block = blocks[index]!;
+  if (row > 0) return block.speaker;
+  return block.speaker && blocks[index - 1]?.speaker === block.speaker && block.space === 0
+    ? block.speaker
+    : null;
+}
+
+export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {}): Layout {
+  const settings = settingsOf(doc);
+  const paper = papers[settings.paper];
+  const stacked: number[] = [];
+  const blocks = toBlocks(doc, paper, options.numbers, stacked);
+
+  const pages: PageContents[] = [];
+  const breaks: PageBreak[] = [];
+
+  let index = 0;
+  let row = 0;
+  let speaker: string | null = null;
+  let emptyRowsAtEnd = 0;
+
+  do {
+    const startIndex = index;
+    const startRow = row;
+    const top: number = speaker ? 1 : 0;
+    let used: number = top;
+    let best: Place | null = null;
+    let isFull = false;
+
+    while (index < blocks.length && !isFull) {
+      const block = blocks[index]!;
+      while (row < block.height) {
+        const isTop = used === top;
+        if (!isTop && canBreakAt(blocks, index, row)) {
+          const needed = speakerAt(blocks, index, row) ? 1 : 0;
+          if (used + needed <= paper.rows) best = { index, row, used };
+        }
+        const space = row === 0 && !isTop ? block.space : 0;
+        if (used + space + 1 > paper.rows) {
+          isFull = true;
+          break;
+        }
+        used += space + 1;
+        row++;
+      }
+      if (!isFull) {
+        index++;
+        row = 0;
+      }
+    }
+
+    // Something taller than a whole page has nowhere good to break, so it breaks where it's full.
+    const end: Place = isFull ? (best ?? { index, row, used }) : { index: blocks.length, row: 0, used };
+    const nextSpeaker: string | null = isFull ? speakerAt(blocks, end.index, end.row) : null;
+    const hasMore = nextSpeaker !== null && end.used < paper.rows;
+    pages.push({
+      pieces: placePieces(blocks, startIndex, startRow, end, top),
+      speaker,
+      moreRow: hasMore ? end.used : null,
+      startPos: blocks[startIndex] ? positionOf(blocks[startIndex], startRow) : 0,
+    });
+    if (isFull) {
+      breaks.push({
+        pos: positionOf(blocks[end.index]!, end.row),
+        inside: end.row > 0,
+        emptyRows: paper.rows - end.used - (hasMore ? 1 : 0),
+        speaker: nextSpeaker,
+        hasMore,
+        page: pages.length + 1,
+      });
+    }
+    ({ index, row } = end);
+    speaker = nextSpeaker;
+    emptyRowsAtEnd = paper.rows - end.used;
+  } while (index < blocks.length);
+
+  pages[0]!.startPos = 0;
+
+  const pageAt = (pos: number) => {
+    let low = 0;
+    let high = pages.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (pages[middle]!.startPos <= pos) low = middle;
+      else high = middle - 1;
+    }
+    return low + 1;
+  };
+
+  return {
+    paper,
+    pageCount: pages.length,
+    emptyRowsAtEnd,
+    breaks,
+    scenes: measureScenes(blocks, paper, pageAt),
+    numbers: new Map(
+      blocks.flatMap(({ node, sceneNumber }) => (sceneNumber ? [[node.attrs.id, sceneNumber]] : [])),
+    ),
+    stacked,
+    pageAt,
+    rowsOn: (page) => drawPage(pages[page - 1]!, paper, settings.sceneNumbers),
+  };
+}
+
+function positionOf(block: Block, row: number): number {
+  return row === 0 ? block.pos : block.pos + 1 + Math.min(block.starts[row]!, block.node.content.size);
+}
+
+function placePieces(
+  blocks: Block[],
+  startIndex: number,
+  startRow: number,
+  end: { index: number; row: number },
+  top: number,
+): Piece[] {
+  const pieces: Piece[] = [];
+  let y = top;
+  for (let index = startIndex; index <= end.index && index < blocks.length; index++) {
+    const block = blocks[index]!;
+    const from = index === startIndex ? startRow : 0;
+    const to = index === end.index ? end.row : block.height;
+    if (to <= from) continue;
+    if (y > top && from === 0) y += block.space;
+    pieces.push({ block, from, to, y });
+    y += to - from;
+  }
+  return pieces;
+}
+
+function measureScenes(
+  blocks: Block[],
+  paper: PaperSize,
+  pageAt: (pos: number) => number,
+): Map<string, SceneLength> {
+  const scenes = new Map<string, SceneLength>();
+  let current: { id: string; page: number; rows: number } | null = null;
+  const finish = () => {
+    if (!current) return;
+    const eighths = Math.max(1, Math.round((current.rows / paper.rows) * 8));
+    scenes.set(current.id, { page: current.page, eighths });
+  };
+  for (const block of blocks) {
+    if (block.sceneNumber !== undefined) {
+      finish();
+      current = { id: block.node.attrs.id, page: pageAt(block.pos), rows: 0 };
+    }
+    if (current) current.rows += block.height + block.space;
+  }
+  finish();
+  return scenes;
+}
+
+/** "1 3/8", the way page lengths are written on set. */
+export function formatEighths(eighths: number): string {
+  const whole = Math.floor(eighths / 8);
+  const rest = eighths % 8;
+  return [whole || '', rest ? `${rest}/8` : ''].filter(Boolean).join(' ');
+}
+
+/** The cue at the top of the page a speech carries on to. A very long name is shortened to fit. */
+export function continuedCue(speaker: string, paper: PaperSize): string {
+  const room = paper.columns - elementLayouts.character.indent - continued.length;
+  return speaker.slice(0, room).trimEnd() + continued;
+}
+
+const plain = (text: string): Span => ({ text, bold: false, italic: false, underline: false });
+
+function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolean): Row[] {
+  const rows: Row[] = [];
+  const cueColumn = elementLayouts.character.indent;
+  if (page.speaker) {
+    const text = continuedCue(page.speaker, paper);
+    rows.push({ y: 0, column: cueColumn, spans: [plain(text)] });
+  }
+
+  for (const { block, from, to, y } of page.pieces) {
+    const sceneNumber = showSceneNumbers ? block.sceneNumber : undefined;
+    if (block.kind === 'omitted') {
+      rows.push({ y, column: 0, spans: [plain('OMITTED')], sceneNumber });
+    } else if (block.kind === 'dual') {
+      block.node.forEach((side, _offset, sideIndex) => {
+        const left = sideIndex * (paper.columns - dualColumns(paper));
+        let sideY = y;
+        side.forEach((line) => {
+          const { type } = lineOf(line);
+          const starts = wrapLine(line, dualWidth(type, paper));
+          const column = left + (dualLayouts[type]?.indent ?? 0);
+          starts.forEach((_start, row) => {
+            rows.push({ y: sideY++, column, spans: spansOf(line, starts, row) });
+          });
+        });
+      });
+    } else {
+      const { indent, right, label } = elementLayouts[block.type!];
+      if (label && from === 0) rows.push({ y, column: 0, spans: [plain(label)] });
+      for (let row = from; row < to; row++) {
+        const spans = spansOf(block.node, block.starts, row);
+        const width = spans.reduce((total, { text }) => total + columns(text), 0);
+        rows.push({
+          y: y + row - from,
+          column: right ? Math.max(0, paper.columns - width) : indent,
+          spans,
+          sceneNumber: row === 0 ? sceneNumber : undefined,
+        });
+      }
+    }
+  }
+  if (page.moreRow !== null) rows.push({ y: page.moreRow, column: cueColumn, spans: [plain(more)] });
+  return rows;
+}
+
+/** The words on one wrapped row, split wherever the bold, italic or underline changes. */
+function spansOf(line: Node, starts: number[], row: number): Span[] {
+  const from = starts[row]!;
+  const to = starts[row + 1] ?? Infinity;
+  const { type, vo } = lineOf(line);
+  const spans: Span[] = [];
+
+  line.forEach((node, offset) => {
+    const text = (node.text ?? '').slice(Math.max(0, from - offset), Math.max(0, to - offset));
+    if (!text) return;
+    const has = (mark: string) => node.marks.some(({ type }) => type.name === mark);
+    spans.push({
+      text: elementLayouts[type].capitals ? capitals(text) : text,
+      bold: has('bold'),
+      italic: has('italic'),
+      underline: has('underline'),
+    });
+  });
+
+  if (type === 'character' && vo) {
+    const size = line.content.size;
+    const mark = voiceoverMark.slice(Math.max(0, from - size), Math.max(0, to - size));
+    if (mark) spans.push(plain(mark));
+  }
+
+  // Spaces at the end of a row aren't printed.
+  while (spans.length > 0) {
+    const last = spans.at(-1)!;
+    last.text = last.text.trimEnd();
+    if (last.text) break;
+    spans.pop();
+  }
+  return spans;
+}

@@ -1,0 +1,336 @@
+/*
+ * The script page. Sizes come from --pt (one point at the current zoom) and from ch, which is the
+ * width of one Courier Prime character. src/shared/script/layout.ts decides where lines and pages
+ * break, and these numbers have to match its own. A test compares the two.
+ */
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('../../node_modules/@expo-google-fonts/courier-prime/400Regular/CourierPrime_400Regular.ttf');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-weight: 700;
+  src: url('../../node_modules/@expo-google-fonts/courier-prime/700Bold/CourierPrime_700Bold.ttf');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: italic;
+  src: url('../../node_modules/@expo-google-fonts/courier-prime/400Regular_Italic/CourierPrime_400Regular_Italic.ttf');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-weight: 700;
+  font-style: italic;
+  src: url('../../node_modules/@expo-google-fonts/courier-prime/700Bold_Italic/CourierPrime_700Bold_Italic.ttf');
+}
+
+.pages,
+.sheet {
+  --page: #fdfdfb;
+  --ink: #1b1c1e;
+  --quiet-ink: #6d7076;
+  --mark: #c9e3e0;
+  --current-mark: #ffd98a;
+  --note: #f3f0e2;
+  --mistake: #b8433b;
+}
+
+.pages.dark {
+  --page: #2b2d30;
+  --ink: #dfe0e2;
+  --quiet-ink: #999ca3;
+  --mark: #3c5a58;
+  --current-mark: #7a5f24;
+  --note: #36352d;
+  --mistake: #e58880;
+}
+
+.pages {
+  --pt: calc(var(--zoom) * 4px / 3);
+  --row: calc(12 * var(--pt));
+  --indent: 0;
+
+  width: calc(var(--paper-width) * var(--pt));
+  margin: 0 auto;
+}
+
+.page {
+  box-sizing: border-box;
+  min-height: calc(var(--paper-height) * var(--pt));
+  padding: calc(72 * var(--pt)) 0 calc(72 * var(--pt)) calc(108 * var(--pt));
+  background: var(--page);
+  color: var(--ink);
+  cursor: text;
+}
+
+.paged .page {
+  padding-bottom: calc(72 * var(--pt) + var(--end-rows) * var(--row));
+}
+
+.page > .ProseMirror {
+  position: relative;
+  width: calc(var(--columns) * 1ch);
+  outline: none;
+  caret-color: var(--ink);
+  font: calc(12 * var(--pt)) / var(--row) 'Courier Prime', monospace;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  text-rendering: geometricPrecision;
+  white-space: pre-wrap;
+}
+
+[data-typewriter] .page {
+  padding-bottom: 60vh;
+}
+
+/* Elements */
+
+.line {
+  --width: calc(var(--columns) - var(--indent));
+
+  position: relative;
+  /* A sliver of extra room, so rounding never pushes the last character onto a new line. */
+  width: calc((var(--width) + 0.3) * 1ch);
+  min-height: var(--row);
+  margin: var(--row) 0 0 calc(var(--indent) * 1ch);
+}
+
+.line[data-type='scene'] {
+  margin-top: calc(2 * var(--row));
+  text-transform: uppercase;
+}
+
+.line[data-type='character'] {
+  --indent: 22;
+
+  text-transform: uppercase;
+}
+
+.line[data-type='parenthetical'] {
+  --indent: 16;
+  --width: 25;
+}
+
+.line[data-type='dialogue'] {
+  --indent: 10;
+  --width: 35;
+}
+
+.line[data-type='transition'] {
+  margin-left: -0.3ch;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.line:is([data-type='shot'], [data-type='audio'], [data-type='text'], [data-type='quote'], [data-type='note']) {
+  --indent: 9;
+}
+
+/* Speech sits directly under the name, or under more of the same speech. */
+.line:is([data-type='character'], [data-type='parenthetical'], [data-type='dialogue'])
+  + .line:is([data-type='parenthetical'], [data-type='dialogue']),
+.dual-stacked + .line:is([data-type='parenthetical'], [data-type='dialogue']) {
+  margin-top: 0;
+}
+
+.ProseMirror > :first-child,
+.paged .page-break + * {
+  margin-top: 0;
+}
+
+.line::before,
+.line::after,
+.omitted::before,
+.omitted::after {
+  font-style: normal;
+  font-weight: 400;
+  text-transform: none;
+}
+
+.line[data-type='shot']::before {
+  content: '[SHOT]';
+}
+.line[data-type='audio']::before {
+  content: '[SFX]';
+}
+.line[data-type='text']::before {
+  content: '[TEXT]';
+}
+.line[data-type='quote']::before {
+  content: '[QUOTE]';
+}
+.line[data-type='note']::before {
+  content: '[NOTE]';
+}
+.line:is([data-type='shot'], [data-type='audio'], [data-type='text'], [data-type='quote'], [data-type='note'])::before {
+  position: absolute;
+  left: -9ch;
+}
+
+.line[data-vo]::after {
+  content: ' (V.O.)';
+}
+
+/* Notes are for you, so they're tinted. They don't take up room on the page unless they're printed. */
+.line[data-type='note'] {
+  background: var(--note);
+  box-shadow: -9ch 0 0 var(--note);
+}
+
+[data-number]::before,
+[data-number]::after {
+  content: attr(data-number);
+  position: absolute;
+  top: 0;
+}
+[data-number]::before {
+  left: calc(-54 * var(--pt));
+}
+[data-number]::after {
+  left: calc(var(--columns) * 1ch + 18 * var(--pt));
+}
+
+.line[data-hint]:not([data-vo])::after {
+  content: attr(data-hint);
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--quiet-ink);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.line[data-type='transition'][data-hint]::after {
+  right: 1.3ch;
+  left: auto;
+}
+
+/* Dual dialogue */
+
+.dual {
+  display: grid;
+  grid-template-columns: repeat(2, calc(var(--dual-columns) * 1ch));
+  justify-content: space-between;
+  margin-top: var(--row);
+}
+
+.dual:not(.dual-stacked) .line {
+  --indent: 0;
+  --width: calc(var(--dual-columns) - var(--indent));
+
+  margin-top: 0;
+}
+.dual:not(.dual-stacked) .line[data-type='character'] {
+  --indent: 7;
+}
+.dual:not(.dual-stacked) .line[data-type='parenthetical'] {
+  --indent: 3;
+  --width: calc(var(--dual-columns) - 6);
+}
+
+.dual-stacked {
+  display: block;
+  margin-top: 0;
+}
+
+/* Omitted scenes */
+
+.omitted {
+  position: relative;
+  margin-top: calc(2 * var(--row));
+  color: var(--quiet-ink);
+  cursor: default;
+}
+.ProseMirror-selectednode {
+  outline: 2px solid var(--quiet-ink);
+  outline-offset: 2px;
+}
+
+/* Page breaks */
+
+.page-break {
+  user-select: none;
+  cursor: default;
+  font-style: normal;
+  font-weight: 400;
+  text-align: left;
+  text-transform: none;
+}
+
+.page-break > :not(.page-break-cue) {
+  box-sizing: border-box;
+  width: calc(var(--paper-width) * var(--pt));
+  margin-left: calc(-108 * var(--pt) - var(--indent) * 1ch);
+}
+.page-break-cue {
+  width: max-content;
+  margin-left: calc((22 - var(--indent)) * 1ch);
+  color: var(--quiet-ink);
+  white-space: pre;
+}
+.page-break-bottom {
+  height: calc(var(--empty-rows) * var(--row) + 72 * var(--pt));
+}
+.page-break-gap {
+  height: 20px;
+  background: var(--desk);
+}
+.page-break-top {
+  height: calc(72 * var(--pt));
+  padding: calc(36 * var(--pt)) calc(72 * var(--pt)) 0 0;
+  color: var(--quiet-ink);
+  text-align: right;
+}
+
+.continuous .page-break > :not(.page-break-gap) {
+  display: none;
+}
+.continuous .page-break-gap {
+  height: 0;
+  border-top: 1px dashed var(--quiet-ink);
+  background: none;
+  opacity: 0.5;
+}
+
+/* Marks the app draws over your words */
+
+.keep-together {
+  white-space: pre;
+}
+.misspelled {
+  text-decoration: underline wavy var(--mistake) 1px;
+  text-underline-offset: 2px;
+}
+.match {
+  background: var(--mark);
+}
+.match.current {
+  background: var(--current-mark);
+}
+.page ::selection {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: inherit;
+}
+
+/* Finished pages, in the export preview and the title page */
+
+.sheet {
+  display: block;
+  width: 100%;
+  background: var(--page);
+  fill: var(--ink);
+  font: 12px 'Courier Prime', monospace;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
+  white-space: pre;
+}
+
+.title-sheet {
+  display: block;
+  width: 100%;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}

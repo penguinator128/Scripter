@@ -1,7 +1,9 @@
 import { createRoot } from 'react-dom/client';
-import { InstallTest } from './InstallTest';
+import { App } from './app';
+import { Shell } from './components/Shell';
 import './styles.css';
+import './script-page.css';
 
-const facts = await window.bridge.getInstallFacts();
-
-createRoot(document.getElementById('root')!).render(<InstallTest facts={facts} />);
+const app = new App(await window.bridge.start());
+createRoot(document.getElementById('root')!).render(<Shell app={app} />);
+await app.start();
