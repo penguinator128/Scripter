@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import type { Question } from '../app';
 
 interface DialogProps {
   title: string;
@@ -42,19 +43,21 @@ export function MessageDialog(props: { title: string; text: string; onClose: () 
   );
 }
 
-export function SaveProblemDialog(props: {
-  text: string;
-  onAnswer: (choice: 'save-as' | 'leave' | 'stay') => void;
-}) {
+/** Asks you to choose. The last button is the usual answer. */
+export function QuestionDialog({ question }: { question: Question }) {
+  const { title, text, choices, onCancel, answer } = question;
   return (
-    <Dialog title="Your project couldn’t be saved" className="small" onClose={() => props.onAnswer('stay')}>
-      <p>{props.text}</p>
+    <Dialog title={title} className="small" onClose={() => answer(onCancel)}>
+      <p>{text}</p>
       <footer>
-        <button onClick={() => props.onAnswer('leave')}>Close Anyway</button>
-        <button onClick={() => props.onAnswer('stay')}>Go Back</button>
-        <button className="main" onClick={() => props.onAnswer('save-as')} autoFocus>
-          Save As…
-        </button>
+        {choices.map(([value, name], index) => {
+          const isUsual = index === choices.length - 1;
+          return (
+            <button key={value} className={isUsual ? 'main' : undefined} onClick={() => answer(value)} autoFocus={isUsual}>
+              {name}
+            </button>
+          );
+        })}
       </footer>
     </Dialog>
   );

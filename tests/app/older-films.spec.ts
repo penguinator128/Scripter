@@ -1,9 +1,9 @@
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
-import { unpackFilm } from '../../src/shared/film/file';
+import { picturesIn } from '../../src/shared/film/parts';
 import { settingsOf } from '../../src/shared/script/schema';
-import { clickMenu, goToRowEnd, linesOnPage, newFolder, press, readProject, test } from '../helpers/app';
+import { clickMenu, goToRowEnd, linesOnPage, newFolder, press, readProject, savedScript, test } from '../helpers/app';
 
 /** A copy, because opening and saving one turns it into the newest kind of project. */
 function madeIn(version: string): string {
@@ -40,12 +40,12 @@ for (const version of ['0.1', '0.2']) {
     await goToRowEnd(opened);
     await page.keyboard.type('!');
     await expect(page.locator('.save-state')).toContainText(/^Saved at/);
-    const after = readProject(path);
+    const after = await savedScript(opened);
     expect(after.attrs).toEqual({ ...before.attrs, ...picturesOf(after) });
     expect(after.childCount).toBe(before.childCount);
     expect(settingsOf(after).titlePage.title).toBe('The Paper Boat');
     if (version === '0.2') {
-      expect(Object.keys(unpackFilm(readFileSync(path))).filter((name) => name.startsWith('pictures/'))).toHaveLength(1);
+      expect(picturesIn(JSON.stringify(after.attrs))).toHaveLength(1);
     }
     await press(opened, 'Mod+Z');
     expect(await linesOnPage(opened)).toEqual(lines);

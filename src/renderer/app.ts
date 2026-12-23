@@ -1,12 +1,13 @@
 import type { Node } from 'prosemirror-model';
-import { productName } from '../../package.json';
+import { description, productName } from '../../package.json';
 import type { Home, OpenSource, StartInfo } from '../shared/bridge';
-import type { Command, MenuState } from '../shared/commands';
+import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
 import { closePanel, type Dock, groupWith, openPanel, readDock, showTab } from '../shared/dock';
 import { filmWith } from '../shared/film/film';
 import type { Parts } from '../shared/film/parts';
 import { type PanelName, panelNames } from '../shared/panels';
+import { isWebsite } from '../shared/platform';
 import { defaultPreferences, type Preferences } from '../shared/preferences';
 import type { ElementChoice, Extension } from '../shared/script/elements';
 import { newId } from '../shared/id';
@@ -20,6 +21,7 @@ import {
   omitScene,
   restoreScene,
 } from './editor/scene-commands';
+import { formatDay } from './components/format';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { commandFor } from './keys';
 import { forgetPictures } from './pictures';
@@ -33,7 +35,17 @@ export type Dialog =
   | { kind: 'save-workspace' }
   | { kind: 'cleanup' }
   | { kind: 'message'; title: string; text: string }
-  | { kind: 'save-problem'; text: string; answer: (choice: 'save-as' | 'leave' | 'stay') => void };
+  | ({ kind: 'question' } & Question);
+
+export interface Question {
+  title: string;
+  text: string;
+  /** What each button answers and says, from left to right. The last one is the usual choice. */
+  choices: [value: string, name: string][];
+  /** The answer when you press Escape. */
+  onCancel: string;
+  answer: (value: string) => void;
+}
 
 /** Holding these down does them again and again. */
 const repeatable = new Set<Command>(['undo', 'redo', 'find-next', 'find-previous', 'zoom-in', 'zoom-out']);
@@ -54,6 +66,10 @@ export class App {
   /** Where the list of elements is open, or null when it isn't. */
   readonly elementMenu = new Store<{ x: number; y: number } | null>(null);
   readonly isChoosingTools = new Store(false);
+  /** What the menus are showing, for the ones the website draws itself. */
+  readonly menu = new Store<MenuState>(startingMenu);
+  /** On the website, when it's time to suggest downloading a copy. */
+  readonly copyReminder = new Store<{ since: number | null } | null>(null);
   /** A film that was open when the app stopped, and didn't open by itself this time. */
   readonly interrupted: Store<string | null>;
 
@@ -75,6 +91,14 @@ export class App {
     bridge.onCommand((command) => this.run(command, 'menu'));
     bridge.onOpenFromOutside(() => void this.open({ from: 'outside' }));
     bridge.onCloseRequest(() => void this.#close());
+    bridge.onHide(() => {
+      const session = this.session.value;
+      const change = session?.unsavedChange();
+      if (!session || !change) return null;
+      // Straight after this change has been noted down.
+      queueMicrotask(() => void session.save());
+      return { film: session.film, change };
+    });
     document.addEventListener('keydown', (event) => {
       const command = event.isComposing ? null : commandFor(event, info.isMac);
       if (!command) return;
@@ -144,7 +168,7 @@ export class App {
     session.finishTyping();
     const contents = new TextEncoder().encode(exportScript(session.editor.doc, format));
     const result = await window.bridge.saveExport(contents, session.name.value, format, session.film);
-    if (result?.kind === 'saved') this.say(`Saved ${result.name}`);
+    if (result?.kind === 'saved') this.say(savedText(result.name));
     if (result?.kind === 'problem') {
       this.dialog.set({ kind: 'message', title: "The script wasn't exported", text: result.message });
     }
@@ -155,7 +179,18 @@ export class App {
     this.#isOpening = true;
     try {
       if (!(await this.#canLeave())) return;
-      const result = await window.bridge.openFilm(source);
+      let result = await window.bridge.openFilm(source);
+      if (result.kind === 'newer-here') {
+        const { name, savedAt } = result;
+        const as = await this.ask({
+          title: `“${name}” is already here`,
+          text: `This browser has the same film, with changes that aren’t in the file. It was saved here on ${formatDay(savedAt)}.`,
+          choices: [['cancel', 'Cancel'], ['separate', 'Open the File as a Separate Film'], ['here', 'Open the One Here']],
+          onCancel: 'cancel',
+        });
+        if (as === 'cancel') return;
+        result = await window.bridge.openFilm({ from: 'chosen-file', as: as as 'here' | 'separate' });
+      }
       if (result.kind === 'problem') this.#explainOpening(result.message);
       if (result.kind !== 'opened') return;
       const { film, parts, name, isRecovered } = result;
@@ -167,6 +202,7 @@ export class App {
         return this.#explainOpening('Part of this project is damaged, so it can’t be opened safely.');
       }
       await this.#show(session);
+      if (result.note) this.say(result.note);
       if (!isRecovered) return;
       // Puts anything that only reached the safety copy back into the film's own file.
       session.keepSafe();
@@ -194,6 +230,10 @@ export class App {
     const stops = [session.editor.snapshot.watch(() => this.#updateMenu()), session.name.watch(updateTitle)];
     this.#stopWatchingScript = () => stops.forEach((stop) => stop());
     session.editor.focus();
+    this.copyReminder.set(null);
+    void window.bridge.needsCopy(session.film).then((reminder) => {
+      if (this.session.value === session) this.copyReminder.set(reminder);
+    });
     await before?.close();
   }
 
@@ -249,11 +289,20 @@ export class App {
     const safety = result.isSafe
       ? 'Your latest words are safe in a recovery copy, which the app will offer you next time.'
       : "Your latest words aren't saved anywhere yet.";
-    const choice = await new Promise<'save-as' | 'leave' | 'stay'>((answer) =>
-      this.dialog.set({ kind: 'save-problem', text: `${result.message} ${safety}`, answer }),
-    );
-    this.dialog.set(null);
+    const choice = await this.ask({
+      title: 'Your project couldn’t be saved',
+      text: `${result.message} ${safety}`,
+      choices: [['leave', 'Close Anyway'], ['stay', 'Go Back'], ['save-as', isWebsite ? 'Download a Copy' : 'Save As…']],
+      onCancel: 'stay',
+    });
     return choice === 'save-as' ? this.saveAs() : choice === 'leave';
+  }
+
+  /** Asks you something, and waits for your answer. */
+  async ask(question: Omit<Question, 'answer'>): Promise<string> {
+    const answer = await new Promise<string>((answer) => this.dialog.set({ kind: 'question', ...question, answer }));
+    this.dialog.set(null);
+    return answer;
   }
 
   async saveNow(): Promise<void> {
@@ -262,7 +311,8 @@ export class App {
     if (result?.kind === 'problem') return void (await this.saveAs());
     // Someone reaching for Save on a new film may be wondering where it went.
     if (session && /^Untitled( \d+)?$/.test(session.name.value)) {
-      this.say('Saved in your projects folder. Click its name at the top to call it something else.');
+      const place = isWebsite ? 'this browser' : 'your projects folder';
+      this.say(`Saved in ${place}. Click its name at the top to call it something else.`);
     }
   }
 
@@ -271,10 +321,32 @@ export class App {
     if (!session) return false;
     const result = await session.saveAs(session.name.value);
     if (result?.kind === 'problem') {
-      this.dialog.set({ kind: 'message', title: "The project wasn't saved there", text: result.message });
+      this.dialog.set({ kind: 'message', title: 'It still isn’t saved', text: result.message });
+    }
+    if (result?.kind === 'saved' && isWebsite) {
+      this.copyReminder.set(null);
+      this.say(`Downloaded a copy of “${result.name}”. Keep it somewhere safe.`);
     }
     await this.#refreshHome();
     return result?.kind === 'saved';
+  }
+
+  /** Leaves the reminder to download a copy for a few days. */
+  remindLater(): void {
+    this.copyReminder.set(null);
+    this.changePreferences({ remindAfter: Date.now() + 3 * 24 * 60 * 60 * 1000 });
+  }
+
+  async checkForUpdates(): Promise<void> {
+    const answer = await window.bridge.checkForUpdates();
+    const message = (title: string, text: string) => this.dialog.set({ kind: 'message', title, text });
+    if (answer.kind === 'newest') message('You’re up to date', `This is the newest version of ${productName}, ${this.info.version}.`);
+    if (answer.kind === 'ready') message('There’s a newer version', 'Reload this page to get it. Your films stay just as they are.');
+    if (answer.kind === 'problem') message('That didn’t work', answer.message);
+  }
+
+  about(): void {
+    this.dialog.set({ kind: 'message', title: `${productName} ${this.info.version}`, text: description });
   }
 
   async rename(name: string): Promise<void> {
@@ -651,9 +723,13 @@ export class App {
     const text = JSON.stringify(state);
     if (text === this.#lastMenu) return;
     this.#lastMenu = text;
+    this.menu.set(state);
     window.bridge.setMenu(state);
   }
 }
+
+/** Says where an export went. On the website it's always your browser's Downloads folder. */
+export const savedText = (name: string) => (isWebsite ? `Downloaded ${name}` : `Saved ${name}`);
 
 /** Moves the keyboard from one part of the window to the next, because Tab belongs to the script. */
 function movePanel(step: 1 | -1): void {

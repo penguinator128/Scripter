@@ -13,3 +13,16 @@ export function importScript(text: string, format: ScriptFormat): Node | null {
   doc?.check();
   return doc;
 }
+
+export const biggestImport = 50e6;
+
+/** The words in a file from another app, and what kind of file it is. */
+export function readImportFile(fileName: string, bytes: Uint8Array): { name: string; format: ScriptFormat; text: string } {
+  const [, name = fileName, ending = ''] = /^(.*?)(\.[^.]*)?$/.exec(fileName) ?? [];
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8';
+  return {
+    name,
+    format: ending.toLowerCase() === '.fdx' ? 'fdx' : 'fountain',
+    text: new TextDecoder(encoding).decode(bytes),
+  };
+}

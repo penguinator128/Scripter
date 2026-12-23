@@ -1,6 +1,7 @@
 import type { ScriptFormat } from './convert';
 import { type PanelName, panelNames, panels } from './panels';
 import { type ElementChoice, elementChoices, type Extension, extensions } from './script/elements';
+import { isWebsite } from './platform';
 import type { Paper } from './script/schema';
 
 export const commandGroups = ['Film', 'Text', 'Elements', 'Scenes', 'Page', 'Review', 'Panels', 'View'] as const;
@@ -74,6 +75,14 @@ const simple = {
   'all-tools': { group: 'View', name: 'All Tools', hint: 'Every tool in one place. Choose which ones are in your top bar.', shortcut: 'CmdOrCtrl+Shift+K' },
 } as const satisfies Record<string, CommandInfo>;
 
+/** The website does some of these another way, and browsers keep a few shortcuts for themselves. */
+const onTheWebsite: Partial<Record<SimpleCommand, Partial<CommandInfo>>> = {
+  new: { hint: 'Start a new script. It’s saved in this browser straight away.', shortcut: 'CmdOrCtrl+Alt+N' },
+  open: { hint: 'Open a .scripter file from this device' },
+  'save-as': { name: 'Download a Copy', hint: 'Keep a .scripter file, to back this film up or move it somewhere else' },
+  'add-scene': { shortcut: 'CmdOrCtrl+Shift+Enter' },
+};
+
 type SimpleCommand = keyof typeof simple;
 type KnownCommand =
   | SimpleCommand
@@ -107,6 +116,10 @@ const elementHints: Partial<Record<ElementChoice, string>> = {
 
 export const commandList = {
   ...simple,
+  ...(isWebsite &&
+    Object.fromEntries(
+      Object.entries(onTheWebsite).map(([command, changes]) => [command, { ...simple[command as SimpleCommand], ...changes }]),
+    )),
   ...Object.fromEntries(
     elementChoices.map(({ choice, name, shortcut }) => [
       `element-${choice}`,

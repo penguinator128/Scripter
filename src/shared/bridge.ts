@@ -41,11 +41,15 @@ export type OpenSource =
   /** The film that was open when the app stopped suddenly. */
   | { from: 'interrupted' }
   | { from: 'recovery'; key: string }
-  | { from: 'backup'; key: string };
+  | { from: 'backup'; key: string }
+  /** On the website, your answer when the film in a file is here already. */
+  | { from: 'chosen-file'; as: 'here' | 'separate' };
 
 export type OpenResult =
-  | { kind: 'opened'; film: number; parts: Parts; name: string; isRecovered: boolean }
+  | { kind: 'opened'; film: number; parts: Parts; name: string; isRecovered: boolean; note?: string }
   | { kind: 'cancelled' }
+  /** On the website, the film in the file is here already, with newer changes. */
+  | { kind: 'newer-here'; name: string; savedAt: number }
   | { kind: 'problem'; message: string };
 
 export type ImportResult =
@@ -61,7 +65,18 @@ export type SaveResult =
   | { kind: 'kept'; at: number }
   | { kind: 'problem'; reason: 'no-file' | 'missing' | 'failed'; message: string; isSafe: boolean };
 
-/** Everything the window is allowed to ask the app for. Keep this list short. */
+export type UpdateAnswer =
+  /** The page with new versions has opened, outside the app. */
+  | { kind: 'opened' }
+  | { kind: 'newest' }
+  | { kind: 'ready' }
+  | { kind: 'problem'; message: string };
+
+/**
+ * Everything the window is allowed to ask for: saving, files, menus and updates. There's one version
+ * for the desktop app (src/preload and src/main) and one for the website (src/website). Everything
+ * else is shared, so the two work the same way.
+ */
 export interface Bridge {
   start(): Promise<StartInfo>;
   getHome(): Promise<Home>;
@@ -88,10 +103,16 @@ export interface Bridge {
   setTheme(theme: Preferences['theme']): void;
   /** Answers a request to close, once everything is saved. "wait" means you're being asked about it. */
   finishClosing(answer: 'close' | 'stay' | 'wait'): void;
+  checkForUpdates(): Promise<UpdateAnswer>;
+  showLicences(): void;
+  /** When this film was last kept somewhere else, if it's time for a reminder. Only on the website. */
+  needsCopy(film: number): Promise<{ since: number | null } | null>;
 
   onCommand(listener: (command: Command) => void): void;
   onOpenFromOutside(listener: () => void): void;
   onCloseRequest(listener: () => void): void;
+  /** The page might be about to go, with no time to wait. Hands over anything unsaved. Only on the website. */
+  onHide(listener: () => { film: number; change: FilmChange } | null): void;
 }
 
 declare global {

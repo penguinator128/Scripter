@@ -163,9 +163,17 @@ npm install
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Opens the app and updates it as the code changes |
+| `npm run dev` | Opens the desktop app and updates it as the code changes |
+| `npm run dev:website` | Does the same for the website, in your browser |
 | `npm test` | Checks the code and its logic |
 | `npm run test:app` | Opens the real app, writes a 7-page script in it and checks the PDF |
+| `npm run test:website` | Runs the same tests on the website. The first time, run `npx playwright install chromium webkit` |
+
+The desktop app and the website are the same code:
+
+- `src/renderer` and `src/shared` are everything you see and use, shared by both
+- `src/main` and `src/preload` are only for the desktop app: its window, menus and files
+- `src/website` is only for the website: saving in the browser, opening files and downloading them
 
 ### Change the app's name
 

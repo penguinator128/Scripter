@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { settingsOf } from '../../src/shared/script/schema';
-import { answerSaveDialog, clickMenu, linesOnPage, makeProject, newFolder, projectsFolder, readProject, test } from '../helpers/app';
+import { chooseFile, clickMenu, linesOnPage, makeProject, newFolder, savedFilms, savedScript, savedText, saveTo, test } from '../helpers/app';
 import { readPdf } from '../helpers/read-pdf';
 import { script } from '../helpers/script';
 
@@ -12,21 +12,21 @@ test('exports to Final Draft and Fountain, and imports them again', async ({ ope
   const before = await linesOnPage(opened);
   for (const [name, ending] of [['Final Draft', 'fdx'], ['Fountain', 'fountain']]) {
     const path = join(newFolder(), `Swap.${ending}`);
-    await answerSaveDialog(opened, path);
-    await clickMenu(opened, `File > Export ${name}…`);
-    await expect(opened.page.getByText(`Saved Swap.${ending}`)).toBeVisible();
+    // Every film in the browser has a name of its own, so the website's is "Swap 2" the second time.
+    const film = opened.isWebsite ? await opened.page.locator('.project-name').textContent() : 'Swap';
+    await saveTo(opened, path, () => clickMenu(opened, `File > Export ${name}…`));
+    await expect(opened.page.getByText(savedText(opened, `${film}.${ending}`))).toBeVisible();
     expect(readFileSync(path, 'utf8')).toContain('INT. HALL - DAY');
-    await opened.app.evaluate(({ dialog }, path) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) as never;
-    }, path);
-    await clickMenu(opened, 'File > Import Final Draft or Fountain…');
-    // An imported script becomes a project of its own, with a file straight away.
-    const saved = join(projectsFolder(opened), ending === 'fdx' ? 'Swap.scripter' : 'Swap 2.scripter');
-    await expect.poll(() => existsSync(saved)).toBe(true);
-    await expect(opened.page.locator('.project-name')).toHaveText(basename(saved, '.scripter'));
+
+    const films = await savedFilms(opened);
+    await chooseFile(opened, path, () => clickMenu(opened, 'File > Import Final Draft or Fountain…'));
+    // An imported script becomes a project of its own, saved straight away.
+    await expect.poll(async () => (await savedFilms(opened)).length).toBe(films.length + 1);
+    const added = (await savedFilms(opened)).find((film) => !films.includes(film))!;
+    await expect(opened.page.locator('.project-name')).toHaveText(added);
     await expect(opened.page.locator('.save-state')).toContainText('Saved');
     expect(await linesOnPage(opened)).toEqual(before);
-    expect(settingsOf(readProject(saved)).paper).toBe('a4');
+    expect(settingsOf(await savedScript(opened, added)).paper).toBe('a4');
   }
 });
 
@@ -34,10 +34,7 @@ test('says so when a file isn’t a script', async ({ openFile }) => {
   const opened = await openFile(makeProject('Swap', script([['action', 'Mine.']])));
   const path = join(newFolder(), 'Odd.fdx');
   writeFileSync(path, 'not a script');
-  await opened.app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) as never;
-  }, path);
-  await clickMenu(opened, 'File > Import Final Draft or Fountain…');
+  await chooseFile(opened, path, () => clickMenu(opened, 'File > Import Final Draft or Fountain…'));
   await expect(opened.page.getByText('couldn’t be read as a script')).toBeVisible();
   expect(await linesOnPage(opened)).toEqual(['Mine.']);
 });
@@ -61,9 +58,8 @@ test('prints the watermark, header, footer and revision on script pages only', a
   await page.getByLabel('Header').fill('Top words');
   await page.getByLabel('Footer').fill('Bottom words');
   const path = join(newFolder(), 'Hall.pdf');
-  await answerSaveDialog(opened, path);
-  await page.getByRole('button', { name: 'Save PDF…' }).click();
-  await expect(page.getByText('Saved Hall.pdf')).toBeVisible();
+  await saveTo(opened, path, () => page.getByRole('button', { name: 'Save PDF…' }).click());
+  await expect(page.getByText(savedText(opened, 'Hall.pdf'))).toBeVisible();
   const { pages } = await readPdf(readFileSync(path));
   expect(pages[0]!.rows).toEqual(['HALL']);
   const words = pages[1]!.rows.join('\n');

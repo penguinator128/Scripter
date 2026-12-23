@@ -1,13 +1,12 @@
 import { readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { timeBetweenBackups } from '../../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../../shared/film/file';
 import { readIndex } from '../../shared/film/film';
+import { extension, filmName, safeFileName } from '../../shared/film/names';
 import { applyChange, type FilmChange, type Parts } from '../../shared/film/parts';
 import { type CameFrom, CopyFolder } from './copies';
 import { safeWrite } from './safe-write';
-
-export const extension = 'scripter';
-const timeBetweenBackups = 5 * 60 * 1000;
 
 export type SaveOutcome =
   | { kind: 'saved'; at: number; changedElsewhere: boolean }
@@ -39,17 +38,8 @@ export interface Opened {
   name: string;
 }
 
-export function filmName(path: string): string {
-  return basename(path).replace(new RegExp(`\\.${extension}$`, 'i'), '');
-}
-
-/** A name every kind of computer accepts for a file. */
-export function safeFileName(name: string): string {
-  const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
-  // Windows keeps these names for itself.
-  const isReserved = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe);
-  return (isReserved ? `${safe} film` : safe).slice(0, 100) || 'Untitled';
-}
+/** The name of the film in a file. */
+export const nameOf = (path: string) => filmName(basename(path));
 
 /**
  * Looks after the films that are open: where their files are, their backups, and their safety copies.
@@ -76,12 +66,12 @@ export class FilmStore {
   async open(path: string): Promise<Opened> {
     const lastSeen = await fingerprint(path);
     const parts = unpackFilm(await readFile(path));
-    return this.#add({ name: filmName(path), path, parts, inFile: parts, lastSeen });
+    return this.#add({ name: nameOf(path), path, parts, inFile: parts, lastSeen });
   }
 
   /** Reads a film without opening it, so it can't be changed. */
   async look(path: string): Promise<{ parts: Parts; name: string }> {
-    return { parts: unpackFilm(await readFile(path)), name: filmName(path) };
+    return { parts: unpackFilm(await readFile(path)), name: nameOf(path) };
   }
 
   /** Makes a new film in a folder, with a file of its own from the start. */
@@ -92,7 +82,7 @@ export class FilmStore {
     try {
       const path = await freePath(folder, wanted);
       await safeWrite(path, packFilm(parts));
-      Object.assign(made, { path, name: filmName(path), inFile: parts, lastSeen: await fingerprint(path), isNew });
+      Object.assign(made, { path, name: nameOf(path), inFile: parts, lastSeen: await fingerprint(path), isNew });
       return { film, outcome: { kind: 'saved', at: Date.now(), changedElsewhere: false } };
     } catch (error) {
       return { film, outcome: await this.#problem(made, 'failed', explain(error)) };
@@ -105,7 +95,7 @@ export class FilmStore {
     const isThere = from !== null && (await fingerprint(from.path).catch(() => null)) !== null;
     const inFile = isThere ? await this.look(from.path).then(({ parts }) => parts, () => null) : null;
     return this.#add({
-      name: isThere ? filmName(from.path) : copy.projectName,
+      name: isThere ? nameOf(from.path) : copy.projectName,
       path: isThere ? from.path : null,
       parts,
       inFile,
@@ -134,10 +124,10 @@ export class FilmStore {
       try {
         // Saving over another project keeps a copy of what was there.
         const existing = await readFile(path).catch(() => null);
-        if (existing) await this.backups.addFile(idIn(existing) ?? open.id, filmName(path), existing);
+        if (existing) await this.backups.addFile(idIn(existing) ?? open.id, nameOf(path), existing);
         await safeWrite(path, packFilm(open.parts));
         const lastSeen = await fingerprint(path);
-        Object.assign(open, { path, name: filmName(path), inFile: open.parts, lastSeen, isNew: false });
+        Object.assign(open, { path, name: nameOf(path), inFile: open.parts, lastSeen, isNew: false });
         await this.#clearRecovery(open.id);
         return { kind: 'saved', at: Date.now(), changedElsewhere: false };
       } catch (error) {

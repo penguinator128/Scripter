@@ -33,11 +33,18 @@ export function unpackFilm(bytes: Uint8Array): Parts {
       'This project was saved by a newer version of the app. Update the app, then open it again.',
     );
   }
-  return data.version < 3 ? fromOneScript(data) : parts;
+  return data.version < 3 ? fromOneScript(data, `old${summaryOf(parts[indexPart]!)}`) : parts;
+}
+
+/** A short number that's different for different files, and the same each time for the same one. */
+function summaryOf(bytes: Uint8Array): string {
+  let sum = 0x811c9dc5;
+  for (const byte of bytes) sum = Math.imul(sum ^ byte, 0x01000193) >>> 0;
+  return `${sum.toString(36)}${bytes.length.toString(36)}`;
 }
 
 /** Before 0.3, a project was one script, with its pictures written inside it as text. */
-function fromOneScript(data: Record<string, unknown>): Parts {
+function fromOneScript(data: Record<string, unknown>, revision: string): Parts {
   const parts: Parts = {};
   const pictures = new Map<string, string>();
   const takeOut = (address: string): string => {
@@ -65,7 +72,7 @@ function fromOneScript(data: Record<string, unknown>): Parts {
     attrs.titlePage = upgradeTitlePage(attrs.titlePage as Record<string, string>, newId);
   }
   const entry = { ...newScriptEntry('Script 1'), createdAt: 0, editedAt: 0 };
-  parts[indexPart] = writeIndex({ id: data.id as string, scripts: [entry], open: entry.id });
+  parts[indexPart] = writeIndex({ id: data.id as string, scripts: [entry], open: entry.id, revision });
   parts[scriptPart(entry.id)] = writeJson({ ...script, attrs: withoutPictures(attrs) });
   return parts;
 }

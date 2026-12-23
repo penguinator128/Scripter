@@ -1,4 +1,5 @@
 import { productName } from '../../../package.json';
+import { isWebsite } from '../../shared/platform';
 import type { App } from '../app';
 import { useStore } from '../store';
 import { commandTip } from './controls';
@@ -45,6 +46,14 @@ export function HomeScreen({ app }: { app: App }) {
           Import…
         </button>
       </div>
+
+      {isWebsite && (
+        <p>
+          Your films are saved in this browser, on this device only. Clearing your browser’s data would delete them, and
+          some browsers do that by themselves if you don’t visit for a while. Download a copy now and then to keep them
+          safe.
+        </p>
+      )}
 
       <section>
         <h2>Recent</h2>

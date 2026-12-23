@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import type { SaveResult } from '../shared/bridge';
+import { newId } from '../shared/id';
 import { type FilmIndex, readIndex, scriptIn, writeIndex, writeScript } from '../shared/film/film';
 import { type FilmChange, indexPart, isPicture, type Parts, picturesIn, scriptPart } from '../shared/film/parts';
 import type { Preferences } from '../shared/preferences';
@@ -94,6 +95,12 @@ export class Session {
     for (const finish of [...this.unfinished]) finish();
   }
 
+  /** Anything that isn't saved yet, for when the page might be about to go. */
+  unsavedChange(): FilmChange | null {
+    this.finishTyping();
+    return this.#isClosed || this.editor.doc === this.#savedDoc ? null : this.change();
+  }
+
   /** Saves again even though nothing's been typed, such as after opening a safety copy. */
   keepSafe(): void {
     this.#savedDoc = null;
@@ -153,7 +160,7 @@ export class Session {
     const scripts = this.#index.scripts.map((entry) =>
       entry.id === this.#index.open ? { ...entry, ...details, createdAt: entry.createdAt || Date.now() } : entry,
     );
-    this.#index = { ...this.#index, scripts };
+    this.#index = { ...this.#index, scripts, revision: newId() };
   }
 
   /** Saves anything new to the film's file, and waits for it to be on the disk. */

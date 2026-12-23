@@ -1,5 +1,5 @@
-# Every push:    checks the code, makes the Mac and Windows downloads, and opens each one on a computer
-#                that didn't build it.
+# Every push:    checks the code, tests the website in the engines inside Chrome and Safari, makes the
+#                Mac and Windows downloads, and opens each one on a computer that didn't build it.
 # A version tag: does the same, then publishes the downloads on the Releases page.
 name: Build
 
@@ -29,6 +29,37 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
           test -f "release-notes/$GITHUB_REF_NAME.md"
+
+  website:
+    name: Test the website in ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: Chrome
+            project: chrome
+            engine: chromium
+          - browser: Safari
+            project: safari
+            engine: webkit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npm run build:website
+      - run: npx playwright test --config playwright.website.config.ts --project=${{ matrix.project }}
+      - name: Keep the details of anything that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: website-${{ matrix.project }}
+          path: test-results
 
   package:
     name: Make ${{ matrix.download }}
@@ -132,7 +163,7 @@ jobs:
   release:
     name: Publish the release
     if: github.ref_type == 'tag'
-    needs: open
+    needs: [open, website]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

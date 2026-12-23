@@ -1,5 +1,6 @@
 import { Fragment, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Command } from '../../shared/commands';
+import { isWebsite } from '../../shared/platform';
 import { startingTopBar } from '../../shared/preferences';
 import { elementChoices } from '../../shared/script/elements';
 import { builtInWorkspaces } from '../../shared/workspaces';
@@ -70,13 +71,20 @@ function FilmName({ app, session }: Props) {
       autoFocus
       onBlur={(event) => finish(event.target.value)}
       onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        // Otherwise the same key press would go on to add a line to the script.
+        event.preventDefault();
         if (event.key === 'Escape') finish(null);
-        if (event.key === 'Enter') event.currentTarget.blur();
-        if (event.key === 'Enter' || event.key === 'Escape') session.editor.focus();
+        else event.currentTarget.blur();
+        session.editor.focus();
       }}
     />
   );
 }
+
+const saveHint = isWebsite
+  ? 'It saves by itself as you write, in this browser only. Download a copy now and then to keep it safe.'
+  : 'It saves by itself as you write';
 
 /** Says plainly whether your words are saved. */
 export function SaveState({ app, session }: Props) {
@@ -85,15 +93,16 @@ export function SaveState({ app, session }: Props) {
     return (
       <button className="save-state problem" onClick={() => void app.saveAs()} {...tip('Couldn’t save', status.message)}>
         <Icon name="warning" />
-        Couldn’t save. Choose where…
+        {isWebsite ? 'Couldn’t save. Download a copy' : 'Couldn’t save. Choose where…'}
       </button>
     );
   }
   const isSaved = status === null || status.kind === 'saved';
   return (
-    <span className="save-state" {...tip(isSaved ? 'Saved' : 'Saving', 'Scripter saves by itself as you write')}>
+    <span className="save-state" {...tip(isSaved ? 'Saved' : 'Saving', saveHint)}>
       {isSaved && <Icon name="tick" />}
       {status === null ? 'Saved' : status.kind === 'saved' ? `Saved at ${formatTime(status.at)}` : 'Saving…'}
+      {isSaved && isWebsite && ' on this device only'}
     </span>
   );
 }
@@ -315,7 +324,9 @@ function ElementMenu({ app, session }: Props) {
       disabled={!element}
       onChange={(event) => app.run(`element-${event.target.value}` as Command, 'button')}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' || event.key === 'Enter') session.editor.focus();
+        if (event.key !== 'Escape' && event.key !== 'Enter') return;
+        event.preventDefault();
+        session.editor.focus();
       }}
       {...commandTip(app, 'choose-element', 'Element', 'What kind of line this is')}
     >

@@ -9,7 +9,7 @@ import {
   newScript,
   type OpenApp,
   press,
-  readProject,
+  savedScript,
   stopSuddenly,
   test,
 } from '../helpers/app';
@@ -70,8 +70,7 @@ test('omits, restores, duplicates and filters scenes', async ({ openFile }) => {
 });
 
 test('keeps scene details with the scene', async ({ openFile }) => {
-  const path = makeProject('Film', script(threeScenes));
-  const opened = await openFile(path);
+  const opened = await openFile(makeProject('Film', script(threeScenes)));
   const { page } = opened;
   await page.locator('.scene').nth(1).click();
   await page.getByLabel('Synopsis').fill('Sam speaks.');
@@ -86,7 +85,7 @@ test('keeps scene details with the scene', async ({ openFile }) => {
   await press(opened, 'Mod+Alt+ArrowUp');
   await expect(page.locator('.scene').nth(0)).toContainText('Sam speaks.');
   await expect(page.locator('.save-state')).toContainText(/^Saved at/);
-  expect(readProject(path).child(0).attrs.scene).toMatchObject({ synopsis: 'Sam speaks.', label: 'blue' });
+  expect((await savedScript(opened)).child(0).attrs.scene).toMatchObject({ synopsis: 'Sam speaks.', label: 'blue' });
 });
 
 test('the cursor crosses a page break in the middle of a speech', async ({ openFile }) => {
@@ -155,7 +154,7 @@ test('checks spelling without the internet, and remembers your own words', async
   await stopSuddenly(first);
 
   const other = makeProject('Other', script([['action', 'Zibbo and Zabbo.']]));
-  const second = await openFile(other, first.folder);
+  const second = await openFile(other, { folder: first.folder });
   await expect(second.page.locator('.misspelled')).toHaveText(['Zabbo']);
 });
 

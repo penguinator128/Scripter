@@ -1,12 +1,10 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import type { Node } from 'prosemirror-model';
 import { elementLayouts, elementTypes, voiceoverMark } from '../../src/shared/script/elements';
 import { continued, layOut, margins, more, rowHeight } from '../../src/shared/script/layout';
 import type { ScriptSettings } from '../../src/shared/script/schema';
 import { characterWidth } from '../../src/shared/script/sheets';
-import { makeProject, newFolder, type OpenApp, test } from '../helpers/app';
+import { makeProject, type OpenApp, type OpenOptions, test } from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 
 interface PlacedRow {
@@ -81,14 +79,12 @@ async function rowsOnScreen(page: Page, zoom: number): Promise<PlacedRow[]> {
   );
 }
 
-type OpenFile = (path: string, folder: string) => Promise<OpenApp>;
+type OpenFile = (path: string, options: OpenOptions) => Promise<OpenApp>;
 
 /** Opens a script in the app and compares every row. */
 async function showsTheSamePages(open: OpenFile, lines: TestLine[], settings: Partial<ScriptSettings>, zoom: number) {
   const doc = script([...lines, ['action', 'Mispeled']], settings);
-  const folder = newFolder();
-  writeFileSync(join(folder, 'settings.json'), JSON.stringify({ zoom }));
-  const { page } = await open(makeProject('Layout', doc), folder);
+  const { page } = await open(makeProject('Layout', doc), { preferences: { zoom } });
   // Spelling marks arrive last, and mustn't move anything.
   await expect(page.locator('.misspelled').first()).toBeVisible();
   const expected = rowsFromEngine(doc);

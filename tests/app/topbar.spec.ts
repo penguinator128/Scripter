@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { startingTopBar } from '../../src/shared/preferences';
-import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, stopSuddenly, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, resize, stopSuddenly, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () => makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.']]));
@@ -34,7 +34,7 @@ test('pointing at any icon quickly shows its name, what it does and its shortcut
 test('chooses which icons are in the top bar, remembers them, and resets them', async ({ openFile }) => {
   const folder = newFolder();
   const path = film();
-  const opened = await openFile(path, folder);
+  const opened = await openFile(path, { folder });
   const { page } = opened;
   await expect.poll(() => tools(opened)).toEqual(startingTopBar);
 
@@ -60,7 +60,7 @@ test('chooses which icons are in the top bar, remembers them, and resets them', 
 
   await page.waitForTimeout(300);
   await stopSuddenly(opened);
-  const again = await openFile(path, folder);
+  const again = await openFile(path, { folder });
   await expect.poll(async () => (await tools(again)).slice(0, 2)).toEqual(['redo', 'undo']);
   await again.page.locator('[data-tool=redo]').click({ button: 'right' });
   await again.page.getByRole('menuitem', { name: 'Reset Top Bar' }).click();
@@ -106,15 +106,16 @@ test('text size changes the screen but never the page breaks', async ({ openFile
 
 test('icons that don’t fit are one click away, and Back is always in the corner', async ({ openFile }) => {
   const opened = await openFile(film());
-  const { app, page } = opened;
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(780, 560));
+  const { page } = opened;
+  await resize(opened, 780, 560);
   const more = page.getByRole('button', { name: 'Show the rest of your icons' });
   await more.click();
   for (const name of startingTopBar) await expect(page.locator(`[data-tool="${name}"]`)).toBeInViewport();
   const back = page.getByRole('button', { name: 'Home', exact: true });
   const box = (await back.boundingBox())!;
-  expect(box.x).toBeLessThan(12);
-  expect(box.y).toBeLessThan(12);
+  const bar = (await page.locator('.top-bar').boundingBox())!;
+  expect(box.x - bar.x).toBeLessThan(12);
+  expect(box.y - bar.y).toBeLessThan(12);
   await page.locator('.line').last().click();
   await press(opened, 'Mod+[');
   await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();

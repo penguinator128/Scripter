@@ -1,14 +1,17 @@
 import { useCallback, useEffect } from 'react';
+import { isWebsite } from '../../shared/platform';
 import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { BackupsDialog } from './BackupsDialog';
 import { CleanupDialog } from './CleanupDialog';
-import { MessageDialog, SaveProblemDialog } from './Dialog';
+import { MessageDialog, QuestionDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
 import { DockView } from './DockView';
+import { formatDay } from './format';
 import { HomeScreen } from './HomeScreen';
+import { MenuBar } from './MenuBar';
 import { PopupMenu } from './PopupMenu';
 import { SpellingMenu } from './SpellingMenu';
 import { StatusBar } from './StatusBar';
@@ -20,8 +23,10 @@ import { WorkspaceDialog } from './WorkspaceDialog';
 export function Shell({ app }: { app: App }) {
   const session = useStore(app.session);
   const notice = useStore(app.notice);
+  const isFocused = useStore(app.isFocused);
   return (
     <>
+      {isWebsite && !isFocused && <MenuBar app={app} />}
       {session ? <Workspace key={session.film} app={app} session={session} /> : <HomeScreen app={app} />}
       <OpenDialog app={app} session={session} />
       <p className="notice" role="status" hidden={!notice}>
@@ -38,11 +43,33 @@ function Workspace({ app, session }: { app: App; session: Session }) {
   return (
     <div className="workspace">
       {!isFocused && <TopBar app={app} session={session} />}
+      {!isFocused && <CopyReminder app={app} />}
       <DockView app={app} session={session} />
       <StatusBar app={app} session={session} />
       <SpellingMenu app={app} session={session} />
       <ElementMenu app={app} session={session} />
     </div>
+  );
+}
+
+/** Browsers can lose what they've kept, so the website suggests keeping a copy somewhere else. */
+function CopyReminder({ app }: { app: App }) {
+  const reminder = useStore(app.copyReminder);
+  if (!reminder) return null;
+  const { since } = reminder;
+  return (
+    <p className="reminder" role="status">
+      <span>
+        {since === null
+          ? 'This film is only in this browser, on this device.'
+          : `You last downloaded a copy of this film on ${formatDay(since)}.`}{' '}
+        Clearing your browser’s data would delete it, so a copy keeps it safe.
+      </span>
+      <button onClick={() => void app.saveAs()}>Download a Copy</button>
+      <button className="plain" onClick={() => app.remindLater()}>
+        Not Now
+      </button>
+    </p>
   );
 }
 
@@ -79,8 +106,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
   switch (dialog?.kind) {
     case 'message':
       return <MessageDialog title={dialog.title} text={dialog.text} onClose={close} />;
-    case 'save-problem':
-      return <SaveProblemDialog text={dialog.text} onAnswer={dialog.answer} />;
+    case 'question':
+      return <QuestionDialog question={dialog} />;
     case 'title-page':
       return session && <TitlePageDialog session={session} onClose={close} />;
     case 'export-pdf':

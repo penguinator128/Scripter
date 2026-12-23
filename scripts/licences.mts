@@ -2,7 +2,6 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
-const outputFile = 'out/licences.txt';
 const rule = '\n\n' + '='.repeat(80) + '\n\n';
 const packageIn = /.*[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)/;
 
@@ -28,7 +27,7 @@ const used = new Set<string>();
  * Notes every library, font and dictionary that ends up inside the app, and writes their licences
  * to one file. The app shows it from Help > Open-Source Licences.
  */
-export function collectLicences(): Plugin {
+export function collectLicences({ outputFile = 'out/licences.txt', isWebsite = false } = {}): Plugin {
   return {
     name: 'collect-licences',
     generateBundle(_options, bundle) {
@@ -41,11 +40,12 @@ export function collectLicences(): Plugin {
       }
     },
     writeBundle() {
-      const introduction =
-        'This app is built with the free, open-source work below. Thank you to everyone who made it.\n\n' +
-        "Electron also contains Chromium and Node.js. Their licences come with every Electron release:\nhttps://github.com/electron/electron/releases";
-      const parts = ['electron', ...[...used].sort()].map(licenceOf);
-      writeFileSync(outputFile, [introduction, ...parts].join(rule) + '\n');
+      const introduction = 'This app is built with the free, open-source work below. Thank you to everyone who made it.';
+      const aboutElectron =
+        'Electron also contains Chromium and Node.js. Their licences come with every Electron release:\nhttps://github.com/electron/electron/releases';
+      const parts = [...(isWebsite ? [] : ['electron']), ...[...used].sort()].map(licenceOf);
+      const start = isWebsite ? introduction : `${introduction}\n\n${aboutElectron}`;
+      writeFileSync(outputFile, [start, ...parts].join(rule) + '\n');
     },
   };
 }

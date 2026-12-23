@@ -14,7 +14,7 @@ const layout = ({ page }: OpenApp) =>
 test('drags, resizes, folds and saves panels, and remembers them next time', async ({ openFile }) => {
   const folder = newFolder();
   const path = film();
-  const opened = await openFile(path, folder);
+  const opened = await openFile(path, { folder });
   const { page } = opened;
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Script', 'Inspector+Notes']);
 
@@ -57,7 +57,7 @@ test('drags, resizes, folds and saves panels, and remembers them next time', asy
 
   await page.waitForTimeout(300);
   await stopSuddenly(opened);
-  const again = await openFile(path, folder);
+  const again = await openFile(path, { folder });
   await expect.poll(() => layout(again)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);
 });
 

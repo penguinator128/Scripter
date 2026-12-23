@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defaultPreferences, type Preferences } from '../../shared/preferences';
+import { type Preferences, readPreferences } from '../../shared/preferences';
 import { safeWrite } from './safe-write';
 
 /** Settings for the app itself. Anything unreadable goes back to normal instead of stopping the app. */
@@ -8,7 +8,7 @@ export class PreferenceFile {
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly path: string) {
-    this.#current = { ...defaultPreferences, ...this.#read() };
+    this.#current = readPreferences(this.#read());
   }
 
   get current(): Preferences {
@@ -23,19 +23,11 @@ export class PreferenceFile {
     return result.catch(() => {});
   }
 
-  #read(): Partial<Preferences> {
+  #read(): unknown {
     try {
-      const saved = JSON.parse(readFileSync(this.path, 'utf8')) as Record<string, unknown>;
-      return Object.fromEntries(
-        Object.entries(defaultPreferences)
-          .filter(([key, normal]) => {
-            const value = saved[key];
-            return typeof value === typeof normal && Array.isArray(value) === Array.isArray(normal);
-          })
-          .map(([key]) => [key, saved[key]]),
-      );
+      return JSON.parse(readFileSync(this.path, 'utf8'));
     } catch {
-      return {};
+      return null;
     }
   }
 }

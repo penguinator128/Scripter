@@ -1,13 +1,12 @@
 import { expect } from '@playwright/test';
-import { clickMenu, linesOnPage, makeProject, press, readProject, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
 import { lineTexts, script } from '../helpers/script';
 
 const rough = ['shot: quote, gold text on black', 'VO - I kept waiting for the knock.', 'note: maybe rain here', 'SAM: You came back.', 'VO - And then it came.'];
 const notes = () => makeProject('Notes', script([['scene', 'INT. HALL - NIGHT'], ...rough.map((text): [never, string] => ['action' as never, text])]));
 
 test('sorts rough notes, asking once who the narrator is, and undoes it in one step', async ({ openFile }) => {
-  const path = notes();
-  const opened = await openFile(path);
+  const opened = await openFile(notes());
   const { page } = opened;
   await page.getByRole('button', { name: 'Cleanup' }).click();
   await expect(page.getByText('5 lines to sort')).toBeVisible();
@@ -37,7 +36,7 @@ test('sorts rough notes, asking once who the narrator is, and undoes it in one s
     ['character', 'Narrator'],
     ['dialogue', 'And then it came.'],
   ];
-  await expect.poll(() => lineTexts(readProject(path))).toEqual(tidy);
+  await expect.poll(async () => lineTexts(await savedScript(opened))).toEqual(tidy);
 
   // The shot is on the list already, with only what was filled in.
   await clickMenu(opened, 'View > Panels > Shot List');
@@ -85,8 +84,7 @@ test('every question can be skipped, and names can be filled in later', async ({
 });
 
 test('the shot list can be edited, and asks before taking changes from the script', async ({ openFile }) => {
-  const path = makeProject('Shots', script([['scene', 'INT. HALL - DAY'], ['shot', 'CU phone'], ['shot', 'the gate']]));
-  const opened = await openFile(path);
+  const opened = await openFile(makeProject('Shots', script([['scene', 'INT. HALL - DAY'], ['shot', 'CU phone'], ['shot', 'the gate']])));
   const { page } = opened;
   await clickMenu(opened, 'View > Panels > Shot List');
   await expect(page.getByLabel('Size, shot 1')).toHaveValue('CU');
@@ -111,7 +109,7 @@ test('the shot list can be edited, and asks before taking changes from the scrip
   await page.getByRole('menuitem', { name: 'Lens' }).click();
   await page.getByLabel('Lens, shot 1').fill('50mm');
   await page.getByLabel('Lens, shot 1').blur();
-  await expect.poll(() => readProject(path).attrs.shotList.rows.map(({ edits }: { edits: object }) => edits)).toEqual([
+  await expect.poll(async () => (await savedScript(opened)).attrs.shotList.rows.map(({ edits }: { edits: object }) => edits)).toEqual([
     { notes: 'Borrow a phone', lens: '50mm' },
     {},
     { description: 'the gate', scene: '1 INT. HALL - DAY', location: 'HALL' },

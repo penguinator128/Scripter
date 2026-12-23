@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { readFile, rm, stat } from 'node:fs/promises';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import type {
   CopyInfo,
@@ -13,11 +13,13 @@ import type {
   SaveResult,
 } from '../shared/bridge';
 import type { Preferences } from '../shared/preferences';
+import { biggestImport, readImportFile } from '../shared/convert';
 import { FilmFileError } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
+import { extension, safeFileName } from '../shared/film/names';
 import { type FilmChange, indexPart, type Parts } from '../shared/film/parts';
 import { newId } from '../shared/id';
-import { extension, filmName, FilmStore, type Opened, safeFileName, type SaveOutcome } from './storage/film-store';
+import { FilmStore, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
 import type { PreferenceFile } from './storage/preferences';
 import { safeWrite } from './storage/safe-write';
 
@@ -30,7 +32,6 @@ const exportFilters: Record<ExportFormat, { name: string; extensions: string[] }
   fdx: { name: 'Final Draft', extensions: ['fdx'] },
   fountain: { name: 'Fountain', extensions: ['fountain'] },
 };
-const biggestImport = 50e6;
 
 /** Says which film is open. If it's still there when the app starts, the app stopped suddenly. */
 interface OpenNote {
@@ -113,7 +114,7 @@ export class Projects {
 
   recent(): RecentProject[] {
     return this.preferences.current.recent.map((path) => ({
-      name: filmName(path),
+      name: nameOf(path),
       folder: basename(dirname(path)),
     }));
   }
@@ -137,7 +138,7 @@ export class Projects {
   async #create(parts: Parts, name: string, isNew: boolean) {
     const { film, outcome } = await this.#store.create(this.folder, name, parts, isNew);
     const path = this.#store.pathOf(film);
-    const made = path ? filmName(path) : safeFileName(name);
+    const made = path ? nameOf(path) : safeFileName(name);
     if (path) await this.#remember(path);
     await this.#noteOpen({ film, parts, name: made });
     return { film, name: made, result: this.#describe(film, outcome) };
@@ -176,7 +177,7 @@ export class Projects {
         const separate = { ...parts, [indexPart]: writeIndex(index) };
         const { film } = await this.#store.create(this.folder, name, separate, false);
         const path = this.#store.pathOf(film);
-        return { opened: { film, parts: separate, name: path ? filmName(path) : name }, isRecovered: false };
+        return { opened: { film, parts: separate, name: path ? nameOf(path) : name }, isRecovered: false };
       }
       default: {
         const path = await this.#choosePath(source);
@@ -259,7 +260,7 @@ export class Projects {
   async #noteMoved(film: number): Promise<void> {
     const path = this.#store.pathOf(film);
     if (this.#openNow?.film !== film || !path) return;
-    Object.assign(this.#openNow, { path, name: filmName(path) });
+    Object.assign(this.#openNow, { path, name: nameOf(path) });
     await this.#writeNote();
   }
 
@@ -284,7 +285,7 @@ export class Projects {
 
   #describe(film: number, outcome: SaveOutcome): SaveResult {
     if (outcome.kind !== 'saved') return outcome;
-    return { ...outcome, name: filmName(this.#store.pathOf(film)!) };
+    return { ...outcome, name: nameOf(this.#store.pathOf(film)!) };
   }
 
   async #readImport(): Promise<ImportResult> {
@@ -298,15 +299,7 @@ export class Projects {
       if ((await stat(path)).size > biggestImport) {
         return { kind: 'problem', message: 'That file is too big to be a script.' };
       }
-      const bytes = await readFile(path);
-      const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8';
-      const ending = extname(path);
-      return {
-        kind: 'read',
-        name: basename(path, ending),
-        format: ending.toLowerCase() === '.fdx' ? 'fdx' : 'fountain',
-        text: new TextDecoder(encoding).decode(bytes),
-      };
+      return { kind: 'read', ...readImportFile(basename(path), await readFile(path)) };
     } catch (error) {
       return { kind: 'problem', message: explainOpening(error) };
     }

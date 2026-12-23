@@ -5,19 +5,19 @@ import { useStore } from '../store';
 import { iconFor } from '../tools';
 import { Icon, type IconName } from './Icon';
 
-const macKeys: Record<string, string> = { CmdOrCtrl: '⌘', Alt: '⌥', Shift: '⇧', Up: '↑', Down: '↓' };
+const macKeys: Record<string, string> = { CmdOrCtrl: '⌘', Alt: '⌥', Shift: '⇧', Up: '↑', Down: '↓', Enter: '↩' };
 const macOrder = ['Alt', 'Shift', 'CmdOrCtrl'];
 
 /** A shortcut the way each system writes it: ⌥⌘1 on a Mac, Ctrl+Alt+1 elsewhere. */
-export function shortcutText(command: Command, isMac: boolean): string {
-  const shortcut = shortcuts[command];
-  if (!shortcut) return '';
-  const parts = shortcut.split('+');
+export function keysText(keys: string, isMac: boolean): string {
+  const parts = keys.split('+');
   if (!isMac) return parts.map((part) => (part === 'CmdOrCtrl' ? 'Ctrl' : part)).join('+');
   const key = parts.pop()!;
   const held = macOrder.filter((part) => parts.includes(part)).map((part) => macKeys[part]);
   return held.join('') + (macKeys[key] ?? key);
 }
+
+export const shortcutText = (command: Command, isMac: boolean) => keysText(shortcuts[command] ?? '', isMac);
 
 /** What the label says when you point at something. Tooltips.tsx draws it. */
 export const tip = (name: string, hint?: string, keys?: string) => ({

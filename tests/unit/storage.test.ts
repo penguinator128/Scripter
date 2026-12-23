@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { type Copy, copiesToRemove } from '../../src/main/storage/copies';
 import { FilmStore } from '../../src/main/storage/film-store';
 import { PreferenceFile } from '../../src/main/storage/preferences';
 import { safeWrite } from '../../src/main/storage/safe-write';
+import type { CopyInfo } from '../../src/shared/bridge';
+import { copiesToRemove } from '../../src/shared/film/backups';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, newScriptEntry, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { FilmChange, Parts } from '../../src/shared/film/parts';
@@ -22,7 +23,7 @@ let store: FilmStore;
 
 const film = (text: string, id = 'film1'): Parts => {
   const entry = newScriptEntry('Script 1', 'script1');
-  return filmWith(script([['action', text]]), { id, scripts: [entry], open: entry.id });
+  return filmWith(script([['action', text]]), { id, scripts: [entry], open: entry.id, revision: text });
 };
 const words = (parts: Parts) => scriptIn(parts, readIndex(parts).open).textContent;
 const wordsIn = async (path: string) => words(unpackFilm(await readFile(path)));
@@ -270,7 +271,7 @@ describe('after a crash', () => {
 
 describe('tidying backups', () => {
   const hour = 3600e3;
-  const copy = (projectId: string, hoursAgo: number): Copy => ({
+  const copy = (projectId: string, hoursAgo: number): CopyInfo => ({
     key: `${projectId} ${hoursAgo}`, projectId, projectName: '', savedAt: 1e12 - hoursAgo * hour, size: 10,
   });
   test('keeps recent copies, then one a day', () => {

@@ -6,7 +6,7 @@ import { unnamedSpeakers } from '../../shared/script/needs-info';
 import { charactersIn, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
 import { joinWithAnd } from '../../shared/script/credits';
 import { hasTitlePage, type TitlePage } from '../../shared/script/title-page';
-import type { App } from '../app';
+import { type App, savedText } from '../app';
 import { pictureBytes } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -63,7 +63,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
       const ending = part === 'character' ? ` - ${character}` : part === 'scenes' ? ' - chosen scenes' : '';
       const result = await window.bridge.saveExport(contents, `${title}${ending}`, 'pdf', session.film);
       if (result?.kind === 'saved') {
-        app.say(`Saved ${result.name}`);
+        app.say(savedText(result.name));
         onClose();
       } else if (result?.kind === 'problem') setProblem(result.message);
     } catch {

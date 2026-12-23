@@ -33,6 +33,8 @@ export interface FilmIndex {
   scripts: ScriptEntry[];
   /** The script that was open last. */
   open: string;
+  /** New each time something in the film changes, so two copies can be compared without reading them. */
+  revision: string;
 }
 
 export function newScriptEntry(name: string, id = newId()): ScriptEntry {
@@ -42,7 +44,7 @@ export function newScriptEntry(name: string, id = newId()): ScriptEntry {
 
 export function newFilm(): FilmIndex {
   const script = newScriptEntry('Script 1');
-  return { id: newId(), scripts: [script], open: script.id };
+  return { id: newId(), scripts: [script], open: script.id, revision: newId() };
 }
 
 export const writeIndex = (index: FilmIndex): Uint8Array =>
@@ -53,7 +55,7 @@ export function readIndex(parts: Parts): FilmIndex {
   const saved = readJson(parts[indexPart]!) as Partial<FilmIndex>;
   const scripts = (saved.scripts ?? []).map((entry) => ({ ...newScriptEntry('', ''), ...entry }));
   const open = scripts.some(({ id }) => id === saved.open) ? saved.open! : scripts[0]!.id;
-  return { id: saved.id!, scripts, open };
+  return { id: saved.id!, scripts, open, revision: saved.revision ?? '' };
 }
 
 /** A new film with one script in it. Its pictures are added separately. */

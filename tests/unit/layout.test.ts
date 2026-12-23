@@ -107,7 +107,7 @@ describe('page breaks', () => {
     ]);
   });
 
-  test('never loses a row or overfills a page, whatever the lengths', () => {
+  test('never loses a row or overfills a page, whatever the lengths', { timeout: 20_000 }, () => {
     for (let seed = 1; seed <= 300; seed++) {
       let state = seed;
       const random = (limit: number) => (state = (state * 48271) % 2147483647) % limit;

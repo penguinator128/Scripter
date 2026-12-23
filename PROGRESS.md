@@ -8,7 +8,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage | Done | Still to do |
 |---|---|---|
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
-| Stage 2: Set up the website version | 0 of 7 | 7 not started |
+| Stage 2: Set up the website version | 7 of 7 | Nothing |
 | Stage 3: Settings | 0 of 26 | 26 not started |
 | Stage 4: Home screen and film pages | 0 of 15 | 15 not started |
 | Stage 5: The Inspector and smart formatting | 0 of 32 | 32 not started |
@@ -51,6 +51,14 @@ Things I chose while you were asleep. Any of them can be changed.
 - Suggestions only come from your film, so the built-in list of INT., EXT., DAY and NIGHT is gone. Typing "(" after a name still offers (V.O.) and the others, as those are formatting.
 - Enter on a name or a time uses it and moves to the next line, because that's what you'd press next anyway. Undo gives back exactly what you typed.
 
+**Website**
+
+- It isn't online. It runs on this computer with `npm run dev:website`, and gets its finishing touches in Stage 14.
+- Browsers keep a few shortcuts for themselves, so on the website New Script is `Cmd+Option+N` (`Ctrl+Alt+N` on Windows) and Add Scene is `Cmd+Shift+Enter` (`Ctrl+Shift+Enter`). They're the same as before in the desktop app.
+- A film can be open in one tab at a time, so two tabs can never save over each other.
+- If you open a file and the website already has that film with newer changes, it asks which one you'd like. Neither is lost.
+- The website suggests downloading a copy after a week of changes, or a day for a film you've never downloaded. **Not Now** leaves it for three days.
+
 ## Checklist for 0.3
 
 ### Stage 1: Autosave and everyday basics
@@ -82,15 +90,19 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 2: Set up the website version
 
-- [ ] Not started · One shared codebase for the desktop app and website, never two separate apps
-- [ ] Not started · Put saving, files, menus and updates behind one interface, with a desktop version and a browser version
-- [ ] Not started · The website opens, writes, autosaves and exports, with everything already in 0.2.1
-- [ ] Not started · Autosave in the browser, plus Open and Download for `.scripter` files
+- [x] **Done** · One shared codebase for the desktop app and website, never two separate apps
+  - _`src/renderer` and `src/shared` are used by both. Each version only adds how it saves and opens files._
+- [x] **Done** · Put saving, files, menus and updates behind one interface, with a desktop version and a browser version
+- [x] **Done** · The website opens, writes, autosaves and exports, with everything already in 0.2.1
+  - _Run `npm run dev:website` to try it. The same tests run on both versions._
+- [x] **Done** · Autosave in the browser, plus Open and Download for `.scripter` files
   - Say clearly that work is only on that device until Google Drive is connected
   - Suggest downloading a copy now and then, as clearing browser data can delete it
-- [ ] Not started · The same `.scripter` file opens in both versions
-- [ ] Not started · Add a website build and tests in Chrome and Safari's engine (WebKit)
-- [ ] Not started · The desktop app must stay as fast and reliable as it is now. If the two ever clash, the desktop app comes first.
+- [x] **Done** · The same `.scripter` file opens in both versions
+- [x] **Done** · Add a website build and tests in Chrome and Safari's engine (WebKit)
+  - _Chrome runs here and on GitHub. Safari’s engine runs on GitHub._
+- [x] **Done** · The desktop app must stay as fast and reliable as it is now. If the two ever clash, the desktop app comes first.
+  - _The desktop app is built without any of the website’s parts._
 
 ### Stage 3: Settings
 

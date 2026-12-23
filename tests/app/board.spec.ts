@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
-import { clickMenu, linesOnPage, makeProject, press, readProject, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () =>
@@ -11,8 +11,7 @@ const middleOf = async (locator: Locator) => {
 };
 
 test('scenes are nodes you can move, connect and put in order', async ({ openFile }) => {
-  const path = film();
-  const opened = await openFile(path);
+  const opened = await openFile(film());
   const { page } = opened;
   await page.getByRole('button', { name: /^Writing/ }).click();
   await page.getByRole('menuitemradio', { name: 'Planning' }).click();
@@ -36,10 +35,10 @@ test('scenes are nodes you can move, connect and put in order', async ({ openFil
     await page.mouse.move(to.x, to.y, { steps: 5 });
     await page.mouse.up();
   };
-  const boards = () => readProject(path).attrs.boards;
+  const boards = async () => (await savedScript(opened)).attrs.boards;
   const before = await middleOf(node('Scene: INT. ONE'));
   await drag(node('Scene: INT. ONE'), { x: before.x, y: before.y + 90 });
-  await expect.poll(() => boards()[0].nodes[0]?.y).toBeGreaterThan(0);
+  await expect.poll(async () => (await boards())[0]?.nodes[0]?.y).toBeGreaterThan(0);
   expect((await linesOnPage(opened))[0]).toBe('INT. ONE');
 
   // Three, then one. Two has no connections, so it stays in the middle.
@@ -63,8 +62,7 @@ test('scenes are nodes you can move, connect and put in order', async ({ openFil
 });
 
 test('an idea can be written on a board, grouped, and turned into a scene', async ({ openFile }) => {
-  const path = film();
-  const opened = await openFile(path);
+  const opened = await openFile(film());
   const { page } = opened;
   await clickMenu(opened, 'View > Panels > Node Board');
   await page.getByRole('button', { name: 'Board options' }).click();
@@ -90,5 +88,6 @@ test('an idea can be written on a board, grouped, and turned into a scene', asyn
   await expect(idea).toBeVisible();
   expect(await linesOnPage(opened)).toHaveLength(6);
 
-  await expect.poll(() => readProject(path).attrs.boards.map(({ name }: { name: string }) => name)).toEqual(['Scenes', 'Ideas']);
+  const boards = async () => (await savedScript(opened)).attrs.boards as { name: string }[];
+  await expect.poll(async () => (await boards()).map(({ name }) => name)).toEqual(['Scenes', 'Ideas']);
 });

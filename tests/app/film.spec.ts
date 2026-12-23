@@ -3,14 +3,14 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { layOut } from '../../src/shared/script/layout';
 import {
-  answerSaveDialog,
-  clickMenu,
-  closeWindow,
+  closeApp,
   goToRowEnd,
   newFolder,
   newScript,
   press,
-  readProject,
+  savedScript,
+  savedText,
+  saveTo,
   test,
 } from '../helpers/app';
 import { readPdf } from '../helpers/read-pdf';
@@ -22,9 +22,7 @@ const squash = (rows: string[]) => rows.map((row) => row.replace(/\s+/g, ' ').tr
 /** The goal of the first version: everything a short film needs, from the first word to the PDF. */
 test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({ openApp }) => {
   test.setTimeout(60_000);
-  const files = newFolder();
-  const projectPath = join(files, 'My Film.scripter');
-  const pdfPath = join(files, 'My Film.pdf');
+  const pdfPath = join(newFolder(), 'My Film.pdf');
 
   const first = await openApp();
   const { page } = first;
@@ -76,38 +74,34 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   await page.screenshot({ path: 'test-results/title-page.png' });
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await answerSaveDialog(first, projectPath);
-  await clickMenu(first, 'File > Save As…');
+  await page.locator('.project-name').click();
+  await keyboard.type('My Film');
+  await keyboard.press('Enter');
+  await expect(page.locator('.project-name')).toHaveText('My Film');
   await expect(page.locator('.save-state')).toContainText('Saved');
-  const windowTitle = () =>
-    first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getTitle());
-  await expect.poll(windowTitle).toBe('My Film');
 
   // Closing straight after typing must still save the last words.
   await goToRowEnd(first);
   await keyboard.type(' Really.');
-  const closed = first.app.waitForEvent('close');
-  await first.app.evaluate(({ app }) => app.on('window-all-closed', () => app.quit()));
-  await closeWindow(first);
-  await closed;
-  const saved = readProject(projectPath);
-  expect(lineTexts(saved).at(-1)).toEqual(['action', 'The end. Really.']);
+  await closeApp(first);
 
   const second = await openApp({ folder: first.folder });
   await second.page.getByRole('button', { name: 'My Film' }).click();
+  await expect(second.page.locator('.line').last()).toHaveText('The end. Really.');
+  const saved = await savedScript(second, 'My Film');
+  expect(lineTexts(saved).at(-1)).toEqual(['action', 'The end. Really.']);
   await expect(second.page.locator('.line')).toHaveCount(lineTexts(saved).length);
   await second.page.screenshot({ path: 'test-results/script.png' });
 
   await press(second, 'Mod+E');
   await expect(second.page.locator('.preview .sheet')).toHaveCount(8);
   await second.page.screenshot({ path: 'test-results/export.png' });
-  await answerSaveDialog(second, pdfPath);
-  await second.page.getByRole('button', { name: 'Save PDF…' }).click();
-  await expect(second.page.getByText('Saved My Film.pdf')).toBeVisible();
-  await second.app.close();
+  await saveTo(second, pdfPath, () => second.page.getByRole('button', { name: 'Save PDF…' }).click());
+  await expect(second.page.getByText(savedText(second, 'My Film.pdf'))).toBeVisible();
+  await closeApp(second);
 
   const pdf = await readPdf(readFileSync(pdfPath));
-  const layout = layOut(readProject(projectPath));
+  const layout = layOut(saved);
   expect(pdf.title).toBe('My Film');
   expect(pdf.pages).toHaveLength(8);
   expect(pdf.pages[0]!.rows).toEqual(['MY FILM', 'Written and Directed by A Writer']);

@@ -11,13 +11,13 @@ import {
   shell,
 } from 'electron';
 import { homepage, name as fixedName } from '../../package.json';
-import type { StartInfo } from '../shared/bridge';
+import type { StartInfo, UpdateAnswer } from '../shared/bridge';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
+import { extension } from '../shared/film/names';
 import { installAdvice } from './install-advice';
 import { menuTemplate } from './menu';
 import { Projects } from './projects';
 import { PreferenceFile } from './storage/preferences';
-import { extension } from './storage/film-store';
 
 const isMac = process.platform === 'darwin';
 const releasesPage = `${homepage}/releases`;
@@ -54,20 +54,20 @@ function showMenu(): void {
     isMac,
     state: menuState,
     run,
-    checkForUpdates,
+    checkForUpdates: () => void checkForUpdates().then((answer) => {
+      if (answer.kind === 'problem') dialog.showErrorBox("Your browser didn't open", answer.message);
+    }),
     showLicences,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-async function checkForUpdates(): Promise<void> {
+async function checkForUpdates(): Promise<UpdateAnswer> {
   try {
     await shell.openExternal(releasesPage);
+    return { kind: 'opened' };
   } catch {
-    dialog.showErrorBox(
-      "Your browser didn't open",
-      `To check for a new version, go to:\n${releasesPage}`,
-    );
+    return { kind: 'problem', message: `Your browser didn’t open. To check for a new version, go to ${releasesPage}` };
   }
 }
 
@@ -233,6 +233,8 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('set-theme', (_event, theme: 'dark' | 'light') => {
       nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
     });
+    ipcMain.handle('check-for-updates', checkForUpdates);
+    ipcMain.on('show-licences', () => void showLicences());
     projects.listen();
 
     showMenu();

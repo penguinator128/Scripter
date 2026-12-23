@@ -25,9 +25,13 @@ const bridge: Bridge = {
   setTitle: (title) => ipcRenderer.send('set-title', title),
   setTheme: (theme) => ipcRenderer.send('set-theme', theme),
   finishClosing: (answer) => ipcRenderer.send('finish-closing', answer),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+  showLicences: () => ipcRenderer.send('show-licences'),
+  needsCopy: async () => null,
   onCommand: listen('command'),
   onOpenFromOutside: listen('open-from-outside'),
   onCloseRequest: listen('close-request'),
+  onHide: () => {},
 };
 
 contextBridge.exposeInMainWorld('bridge', bridge);

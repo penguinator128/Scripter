@@ -24,6 +24,8 @@ export interface Preferences {
   zoom: number;
   /** Words you've told the spellchecker are right. */
   words: string[];
+  /** On the website, when it can next suggest downloading a copy. */
+  remindAfter: number;
 }
 
 export const startingTopBar: string[] = [
@@ -53,4 +55,14 @@ export const defaultPreferences: Preferences = {
   spellcheck: true,
   zoom: 1,
   words: [],
+  remindAfter: 0,
 };
+
+/** Reads saved settings. Anything that's missing or doesn't make sense goes back to normal. */
+export function readPreferences(saved: unknown): Preferences {
+  const found = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
+  const good = Object.entries(defaultPreferences)
+    .filter(([key, normal]) => typeof found[key] === typeof normal && Array.isArray(found[key]) === Array.isArray(normal))
+    .map(([key]) => [key, found[key]]);
+  return { ...defaultPreferences, ...Object.fromEntries(good) };
+}

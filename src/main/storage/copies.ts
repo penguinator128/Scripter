@@ -1,19 +1,11 @@
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
+import type { CopyInfo } from '../../shared/bridge';
+import { copiesToRemove } from '../../shared/film/backups';
 import { packFilm, unpackFilm } from '../../shared/film/file';
 import { isPicture, type Parts, readJson, writeJson } from '../../shared/film/parts';
 import { safeWrite } from './safe-write';
-
-/** A saved copy of a project, kept in the app's own folder. */
-export interface Copy {
-  /** The file's name inside its folder. The window uses it to say which copy it wants. */
-  key: string;
-  projectId: string;
-  projectName: string;
-  savedAt: number;
-  size: number;
-}
 
 /** Where the film itself was when this copy was made, and what its file looked like. */
 export interface CameFrom {
@@ -26,8 +18,6 @@ interface CopyDetails {
   from: CameFrom | null;
 }
 
-const newestToKeep = 30;
-const day = 24 * 60 * 60 * 1000;
 const fileName = /^(\d+) ([a-z0-9]+) (.*)\.scripter$/;
 const detailsPart = 'copy.json';
 
@@ -43,9 +33,9 @@ export class CopyFolder {
     this.#pictures = join(folder, 'Pictures');
   }
 
-  async list(): Promise<Copy[]> {
+  async list(): Promise<CopyInfo[]> {
     const names = await readdir(this.folder).catch(() => []);
-    const copies: Copy[] = [];
+    const copies: CopyInfo[] = [];
     for (const key of names) {
       const match = fileName.exec(key);
       if (!match) continue;
@@ -63,7 +53,7 @@ export class CopyFolder {
     return copies.sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  async add(projectId: string, projectName: string, parts: Parts, from: CameFrom | null = null): Promise<Copy> {
+  async add(projectId: string, projectName: string, parts: Parts, from: CameFrom | null = null): Promise<CopyInfo> {
     const pictures = Object.keys(parts).filter(isPicture);
     for (const name of pictures) {
       const file = this.#pictureFile(name);
@@ -77,7 +67,7 @@ export class CopyFolder {
   }
 
   /** Keeps a file just as it is, whatever's in it. */
-  async addFile(projectId: string, projectName: string, contents: Uint8Array): Promise<Copy> {
+  async addFile(projectId: string, projectName: string, contents: Uint8Array): Promise<CopyInfo> {
     const safeName = projectName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 80) || 'Untitled';
     let savedAt = Date.now();
     const keyAt = () => `${savedAt} ${projectId} ${safeName}.scripter`;
@@ -88,7 +78,7 @@ export class CopyFolder {
   }
 
   /** Only reads files that are really in this folder, whatever it's asked for. */
-  async read(key: string): Promise<{ copy: Copy; parts: Parts; from: CameFrom | null }> {
+  async read(key: string): Promise<{ copy: CopyInfo; parts: Parts; from: CameFrom | null }> {
     const copy = (await this.list()).find((copy) => copy.key === key);
     if (!copy) throw new Error('That copy is no longer there.');
     const { [detailsPart]: saved, ...parts } = unpackFilm(await readFile(join(this.folder, copy.key)));
@@ -100,7 +90,7 @@ export class CopyFolder {
     return { copy, parts, from };
   }
 
-  async remove(copies: Copy[]): Promise<void> {
+  async remove(copies: CopyInfo[]): Promise<void> {
     for (const { key } of copies) await rm(join(this.folder, key), { force: true });
   }
 
@@ -139,36 +129,4 @@ export class CopyFolder {
   #pictureFile(name: string): string {
     return join(this.#pictures, name.slice(name.lastIndexOf('/') + 1));
   }
-}
-
-export function copiesToRemove(newestFirst: Copy[], limitInBytes: number): Copy[] {
-  const remove = new Set<Copy>();
-  const kept = new Map<string, number>();
-  const daysKept = new Set<string>();
-  for (const copy of newestFirst) {
-    const count = kept.get(copy.projectId) ?? 0;
-    const dayKey = `${copy.projectId} ${Math.floor(copy.savedAt / day)}`;
-    if (count >= newestToKeep && daysKept.has(dayKey)) {
-      remove.add(copy);
-      continue;
-    }
-    kept.set(copy.projectId, count + 1);
-    daysKept.add(dayKey);
-  }
-
-  const remaining = newestFirst.filter((copy) => !remove.has(copy));
-  let total = remaining.reduce((sum, { size }) => sum + size, 0);
-  const newest = new Set<Copy>();
-  const seen = new Set<string>();
-  for (const copy of remaining) {
-    if (!seen.has(copy.projectId)) newest.add(copy);
-    seen.add(copy.projectId);
-  }
-  for (const copy of remaining.toReversed()) {
-    if (total <= limitInBytes) break;
-    if (newest.has(copy)) continue;
-    remove.add(copy);
-    total -= copy.size;
-  }
-  return [...remove];
 }

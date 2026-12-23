@@ -152,7 +152,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
   ];
 
   const help: MenuItem[] = [
-    { label: 'Check for Updates', app: 'check-for-updates', tip: 'Opens the Releases page in your browser' },
+    { label: 'Check for Updates', app: 'check-for-updates', tip: isWebsite ? undefined : 'Opens the Releases page in your browser' },
     { label: 'Open-Source Licences', app: 'licences', tip: 'Shows the licences of the free software this app is built with' },
   ];
   if (!isMac) help.push(separator, { label: `About ${appName}`, app: 'about' });

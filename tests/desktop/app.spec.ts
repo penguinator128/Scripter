@@ -57,14 +57,17 @@ test('keeps the window locked down', async () => {
   // widens what the window can do, so it's listed here as well.
   expect((await page.evaluate(() => Object.keys(window.bridge))).sort()).toEqual([
     'changePreferences',
+    'checkForUpdates',
     'closeFilm',
     'createFilm',
     'finishClosing',
     'getHome',
     'keepBackup',
     'listBackups',
+    'needsCopy',
     'onCloseRequest',
     'onCommand',
+    'onHide',
     'onOpenFromOutside',
     'openFilm',
     'readBackup',
@@ -76,6 +79,7 @@ test('keeps the window locked down', async () => {
     'setMenu',
     'setTheme',
     'setTitle',
+    'showLicences',
     'start',
   ]);
   // These only exist when Node integration is on.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 import type { Command } from '../../shared/commands';
 import { formatEighths, type SceneLength } from '../../shared/script/layout';
 import type { Scene } from '../../shared/script/scenes';
@@ -52,6 +52,14 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
     list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, [current?.id]);
 
+  /** Where the pointer is in the list: the scene it's in front of, or null for the end. */
+  const placeAt = ({ target: over, clientY }: DragEvent<HTMLElement>): string | null => {
+    const item = (over as Element).closest<HTMLElement>('[data-scene]');
+    if (!item) return null;
+    const { top, height } = item.getBoundingClientRect();
+    const index = scenes.findIndex(({ id }) => id === item.dataset.scene);
+    return scenes[clientY < top + height / 2 ? index : index + 1]?.id ?? null;
+  };
   const endDrag = () => {
     setDragged(null);
     setTarget(undefined);
@@ -115,13 +123,13 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
         onDragOver={(event) => {
           if (!dragged) return;
           event.preventDefault();
-          if (event.target === event.currentTarget) setTarget(null);
+          setTarget(placeAt(event));
         }}
         onDrop={(event) => {
           event.preventDefault();
-          if (dragged && target !== undefined) {
-            editor.apply(moveScene(editor.state, dragged, target));
-          }
+          // Where it was let go, which can be a moment ahead of what's been drawn.
+          const moved = event.dataTransfer.getData('text/x-scene');
+          if (moved) editor.apply(moveScene(editor.state, moved, placeAt(event)));
           endDrag();
         }}
       >
@@ -141,10 +149,6 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
               setMenu({ x, y });
             }}
             onDragStart={() => setDragged(scene.id)}
-            onDragOver={(isTopHalf) => {
-              const next = scenes[scenes.findIndex(({ id }) => id === scene.id) + 1];
-              setTarget(isTopHalf ? scene.id : (next?.id ?? null));
-            }}
             onDragEnd={endDrag}
           />
         ))}
@@ -190,7 +194,6 @@ function SceneItem(props: {
   onOpen: () => void;
   onMenu: (x: number, y: number) => void;
   onDragStart: () => void;
-  onDragOver: (isTopHalf: boolean) => void;
   onDragEnd: () => void;
 }) {
   const { scene, length, labelName } = props;
@@ -206,16 +209,13 @@ function SceneItem(props: {
         .filter(Boolean)
         .join(' ')}
       data-label={info.label ?? undefined}
+      data-scene={scene.id}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', scene.heading);
         event.dataTransfer.setData('text/x-scene', scene.id);
         props.onDragStart();
-      }}
-      onDragOver={(event) => {
-        const { top, height } = event.currentTarget.getBoundingClientRect();
-        props.onDragOver(event.clientY < top + height / 2);
       }}
       onDragEnd={props.onDragEnd}
       onContextMenu={(event) => {

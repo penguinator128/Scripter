@@ -1,13 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { _electron, type ElectronApplication, type Page, test as base } from '@playwright/test';
+import { basename, join } from 'node:path';
+import { _electron, type Browser, type BrowserContext, type ElectronApplication, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
 import type { Node } from 'prosemirror-model';
 import type { Preferences } from '../../src/shared/preferences';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
+import type { Parts } from '../../src/shared/film/parts';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -24,29 +25,32 @@ export function makeProject(name: string, doc: Node): string {
 }
 
 /** The script that was open last in a project file. */
-export function readProject(path: string): Node {
-  const parts = unpackFilm(readFileSync(path));
-  return scriptIn(parts, readIndex(parts).open);
-}
+export const readProject = (path: string): Node => openScript(unpackFilm(readFileSync(path)));
+const openScript = (parts: Parts) => scriptIn(parts, readIndex(parts).open);
 
 /** Where a copy of the app that's being tested keeps new projects. It's never your real folder. */
 export const projectsFolder = ({ folder }: { folder: string }) => join(folder, 'Projects');
 
+/** The desktop app or the website, open and ready to use. Most of this file works with both. */
 export interface OpenApp {
+  isWebsite: boolean;
+  /** The desktop app itself. A test that runs on the website too can't use this. */
   app: ElectronApplication;
   page: Page;
-  /** Where this copy keeps its settings, backups and recovery files. */
+  /** Where this copy keeps its settings, backups and recovery files. The website has a browser of its own for each. */
   folder: string;
+  /** The project file it was opened with. */
+  path?: string;
 }
 
-interface OpenOptions {
+export interface OpenOptions {
   folder?: string;
   args?: string[];
   /** Settings to start with, the first time a folder is used. */
   preferences?: Partial<Preferences>;
 }
 
-/** Most tests use `openApp` below, which closes everything it opened. */
+/** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
 export async function start({ folder = newFolder(), args = [], preferences }: OpenOptions): Promise<OpenApp> {
   const settings = join(folder, 'settings.json');
   if (!existsSync(settings)) {
@@ -60,11 +64,29 @@ export async function start({ folder = newFolder(), args = [], preferences }: Op
   const app = await _electron.launch({ executablePath: installedCopy, args: all });
   const page = await app.firstWindow();
   page.setDefaultTimeout(5000);
-  return { app, page, folder };
+  return { isWebsite: false, app, page, folder };
+}
+
+/** Opens the website in a new tab. */
+async function visit(context: BrowserContext, folder: string, preferences?: Partial<Preferences>): Promise<OpenApp> {
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto('/');
+  await page.locator('.home').waitFor();
+  if (preferences) {
+    await page.evaluate((change) => window.bridge.changePreferences(change), preferences);
+    await page.reload();
+    await page.locator('.home').waitFor();
+  }
+  const opened = { isWebsite: true, page, folder } as OpenApp;
+  Object.defineProperty(opened, 'app', { get: () => { throw new Error('The website has no desktop app'); } });
+  return opened;
 }
 
 /** Ends the app at once, the way a crash or a power cut would. Nothing gets a chance to save. */
-export async function stopSuddenly({ app }: OpenApp): Promise<void> {
+export async function stopSuddenly(opened: OpenApp): Promise<void> {
+  if (opened.isWebsite) return opened.page.close();
+  const { app } = opened;
   const stopped = app.waitForEvent('close');
   const running = app.process();
   // On Windows, Playwright opens the app from a command window, so this stops that and the app too.
@@ -73,13 +95,46 @@ export async function stopSuddenly({ app }: OpenApp): Promise<void> {
   await stopped;
 }
 
+/** Closes the window or the tab in the usual way, once everything's saved. */
+export async function closeApp(opened: OpenApp): Promise<void> {
+  if (opened.isWebsite) return opened.page.close();
+  const closed = opened.app.waitForEvent('close');
+  await opened.app.evaluate(({ app }) => app.on('window-all-closed', () => app.quit()));
+  await closeWindow(opened);
+  await closed;
+}
+
 /** Opens the app with its own empty settings folder, so tests never touch real projects. */
 export const test = base.extend<{
   openApp: (options?: OpenOptions) => Promise<OpenApp>;
   /** Opens a project file, and waits until it's on the page. */
-  openFile: (path: string, folder?: string) => Promise<OpenApp>;
+  openFile: (path: string, options?: OpenOptions) => Promise<OpenApp>;
+}, {
+  /** Set by playwright.website.config.ts, so the same tests run on both versions. */
+  isWebsite: boolean;
+  /** The browser the website opens in. The desktop app doesn't need one. */
+  visitor: Browser | null;
 }>({
-  openApp: async ({}, use) => {
+  isWebsite: [false, { option: true, scope: 'worker' }],
+  visitor: [
+    async ({ isWebsite, browserName, launchOptions, playwright }, use) => {
+      const browser = isWebsite ? await playwright[browserName].launch(launchOptions) : null;
+      await use(browser);
+      await browser?.close();
+    },
+    { scope: 'worker' },
+  ],
+  openApp: async ({ visitor, baseURL }, use) => {
+    if (visitor) {
+      const contexts = new Map<string, BrowserContext>();
+      await use(async ({ folder = newFolder(), preferences } = {}) => {
+        const isFirst = !contexts.has(folder);
+        if (isFirst) contexts.set(folder, await visitor.newContext({ baseURL, viewport: { width: 1320, height: 860 } }));
+        return visit(contexts.get(folder)!, folder, isFirst ? preferences : undefined);
+      });
+      for (const context of contexts.values()) await context.close();
+      return;
+    }
     const stillOpen = new Set<OpenApp>();
     await use(async (options = {}) => {
       const opened = await start(options);
@@ -89,11 +144,12 @@ export const test = base.extend<{
     });
     for (const opened of stillOpen) await stopSuddenly(opened);
   },
-  openFile: async ({ openApp }, use) => {
-    await use(async (path, folder) => {
-      const opened = await openApp({ folder, args: [path] });
+  openFile: async ({ openApp, isWebsite }, use) => {
+    await use(async (path, options) => {
+      const opened = await openApp({ ...options, args: [path] });
+      if (isWebsite) await chooseFile(opened, path, () => opened.page.getByRole('button', { name: 'Open…' }).click());
       await opened.page.locator('.line').first().waitFor();
-      return opened;
+      return Object.assign(opened, { path });
     });
   },
 });
@@ -105,8 +161,17 @@ export async function newScript({ page }: OpenApp): Promise<void> {
 }
 
 /** Clicks something in the menu bar, such as "File > Save As…". */
-export async function clickMenu({ app }: OpenApp, path: string): Promise<void> {
-  await app.evaluate(({ Menu }, labels) => {
+export async function clickMenu(opened: OpenApp, path: string): Promise<void> {
+  const labels = path.split(' > ');
+  if (opened.isWebsite) {
+    const { page } = opened;
+    await page.getByRole('menubar').getByRole('menuitem', { name: labels[0], exact: true }).click();
+    for (const label of labels.slice(1)) {
+      await page.locator('.menu-list button > span:first-child').getByText(label, { exact: true }).last().click();
+    }
+    return;
+  }
+  await opened.app.evaluate(({ Menu }, labels) => {
     let items = Menu.getApplicationMenu()!.items;
     let found: MenuItem | undefined;
     for (const label of labels) {
@@ -115,7 +180,7 @@ export async function clickMenu({ app }: OpenApp, path: string): Promise<void> {
     }
     if (!found?.enabled) throw new Error(`${labels.join(' > ')} isn't available`);
     found.click();
-  }, path.split(' > '));
+  }, labels);
 }
 
 /** Answers the next "where should this go?" question without showing it. Null means Cancel. */
@@ -126,21 +191,98 @@ export async function answerSaveDialog({ app }: OpenApp, path: string | null): P
   }, path);
 }
 
-/** Answers questions such as "Do you want to save?" by the text on the button. */
-export async function answerQuestions({ app }: OpenApp, button: string): Promise<void> {
-  await app.evaluate(({ dialog }, button) => {
-    dialog.showMessageBox = async (...details: unknown[]) => {
-      const { buttons } = details.at(-1) as { buttons: string[] };
-      return { response: buttons.indexOf(button), checkboxChecked: false } as never;
-    };
-  }, button);
+/** Does something that saves a file, and puts it at `path`. The website downloads it instead of asking where. */
+export async function saveTo(opened: OpenApp, path: string, act: () => Promise<void>): Promise<void> {
+  if (!opened.isWebsite) {
+    await answerSaveDialog(opened, path);
+    return act();
+  }
+  const download = opened.page.waitForEvent('download');
+  await act();
+  await (await download).saveAs(path);
 }
 
-const modifier = isMac ? 'Meta' : 'Control';
+/** Does something that asks for a file, and chooses the one at `path`. */
+export async function chooseFile(opened: OpenApp, path: string, act: () => Promise<void>): Promise<void> {
+  if (!opened.isWebsite) {
+    await opened.app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) as never;
+    }, path);
+    return act();
+  }
+  const chooser = opened.page.waitForEvent('filechooser');
+  await act();
+  await (await chooser).setFiles(path);
+}
+
+/** The words for an export that's finished. */
+export const savedText = ({ isWebsite }: OpenApp, name: string) => `${isWebsite ? 'Downloaded' : 'Saved'} ${name}`;
+
+interface SavedFilm {
+  name: string;
+  parts: Parts;
+  pictures: string[];
+}
+
+/** The films in the website's own storage, the last one opened first. */
+export async function filmsInBrowser(page: Page): Promise<SavedFilm[]> {
+  const films = await page.evaluate(async () => {
+    const answerTo = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const database = await answerTo(indexedDB.open('scripter'));
+    const stores = database.transaction(['films', 'parts']);
+    const films = await answerTo(stores.objectStore('films').getAll());
+    const parts = await answerTo(stores.objectStore('parts').getAll());
+    database.close();
+    return films
+      .sort((a, b) => b.openedAt - a.openedAt)
+      .map(({ id, name, pictures }) => ({
+        name: name as string,
+        pictures: pictures as string[],
+        texts: parts.filter(({ owner }) => owner === id).map(({ name, bytes }): [string, string] => [name, new TextDecoder().decode(bytes)]),
+      }));
+  });
+  return films.map(({ name, pictures, texts }) => ({
+    name,
+    pictures,
+    parts: Object.fromEntries(texts.map(([part, text]) => [part, new TextEncoder().encode(text)])),
+  }));
+}
+
+/**
+ * The script that's open, as it's saved right now: in its file, or in the browser on the website.
+ * A film that wasn't opened from a file needs its name as well.
+ */
+export async function savedScript({ isWebsite, page, path, folder }: OpenApp, madeHere?: string): Promise<Node> {
+  if (isWebsite) return openScript((await filmsInBrowser(page))[0]!.parts);
+  return readProject(madeHere ? join(projectsFolder({ folder }), `${madeHere}.scripter`) : path!);
+}
+
+/** The names of the films Scripter has made, in the projects folder or in the browser. */
+export async function savedFilms(opened: OpenApp): Promise<string[]> {
+  if (opened.isWebsite) return (await filmsInBrowser(opened.page)).map(({ name }) => name).sort();
+  const folder = projectsFolder(opened);
+  return existsSync(folder) ? readdirSync(folder).map((file) => basename(file, '.scripter')).sort() : [];
+}
+
+/** Changes the size of what's inside the window. */
+export async function resize(opened: OpenApp, width: number, height: number): Promise<void> {
+  if (opened.isWebsite) return opened.page.setViewportSize({ width, height });
+  await opened.app.evaluate(
+    ({ BrowserWindow }, [width, height]) => BrowserWindow.getAllWindows()[0]!.setContentSize(width!, height!),
+    [width, height],
+  );
+}
 
 /** Presses a shortcut written as "Mod+Shift+F", where Mod is Command on a Mac and Ctrl elsewhere. */
-export const press = ({ page }: OpenApp, keys: string) =>
-  page.keyboard.press(keys.replace('Mod', modifier));
+export async function press({ isWebsite, page }: OpenApp, keys: string): Promise<void> {
+  // The website goes by what the browser says it's running on.
+  const usesCommand = isWebsite ? await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform)) : isMac;
+  await page.keyboard.press(keys.replace('Mod', usesCommand ? 'Meta' : 'Control'));
+}
 
 /** Moves the cursor to the start or end of the row. A Mac uses Command and an arrow for this. */
 export const goToRowStart = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowLeft' : 'Home');
