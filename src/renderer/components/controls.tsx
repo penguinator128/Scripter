@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { type Command, commandList, isKnownCommand, shortcuts } from '../../shared/commands';
+import { type Command, commandList, isKnownCommand } from '../../shared/commands';
 import type { App } from '../app';
 import { useStore } from '../store';
 import { iconFor } from '../tools';
@@ -17,7 +17,8 @@ export function keysText(keys: string, isMac: boolean): string {
   return held.join('') + (macKeys[key] ?? key);
 }
 
-export const shortcutText = (command: Command, isMac: boolean) => keysText(shortcuts[command] ?? '', isMac);
+export const shortcutText = ({ shortcuts, info }: App, command: Command) =>
+  keysText(shortcuts.value[command] ?? '', info.isMac);
 
 /** What the label says when you point at something. Tooltips.tsx draws it. */
 export const tip = (name: string, hint?: string, keys?: string) => ({
@@ -28,7 +29,7 @@ export const tip = (name: string, hint?: string, keys?: string) => ({
 
 export function commandTip(app: App, command: Command, name?: string, hint?: string) {
   const info = isKnownCommand(command) ? commandList[command] : null;
-  return tip(name ?? info?.name ?? '', hint ?? info?.hint, shortcutText(command, app.info.isMac));
+  return tip(name ?? info?.name ?? '', hint ?? info?.hint, shortcutText(app, command));
 }
 
 /** Keeps the cursor in the script while you click a button. */

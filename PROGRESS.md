@@ -9,7 +9,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 |---|---|---|
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
-| Stage 3: Settings | 0 of 26 | 26 not started |
+| Stage 3: Settings | 22 of 26 | 1 partly done, 3 not started |
 | Stage 4: Home screen and film pages | 0 of 15 | 15 not started |
 | Stage 5: The Inspector and smart formatting | 0 of 32 | 32 not started |
 | Stage 6: Elements | 0 of 13 | 13 not started |
@@ -58,6 +58,18 @@ Things I chose while you were asleep. Any of them can be changed.
 - A film can be open in one tab at a time, so two tabs can never save over each other.
 - If you open a file and the website already has that film with newer changes, it asks which one you'd like. Neither is lost.
 - The website suggests downloading a copy after a week of changes, or a day for a film you've never downloaded. **Not Now** leaves it for three days.
+
+**Settings**
+
+- Everything looks the way it did until you change something: Graphite, the same dark greys, the same blue.
+- Choosing a theme brings its own accent and desk colours with it. You can pick others afterwards.
+- If you pick a colour that would be hard to read, Scripter nudges the words lighter or darker until they aren't. The colour you picked stays as close as it can.
+- Bold scene headings are on, as before. Curly quotes are off, because most scripts use straight ones.
+- Changing your projects folder only changes where new films go. The ones you've made stay where they are, so nothing gets lost in a move.
+- Autosave starts at "straight away". If you choose a longer time, a safety copy is still kept every second, so a crash can't cost you more. The website always saves straight away.
+- Backups stay in Scripter's own folder. Settings opens it for you, and it can't be moved, so an automatic clean-up never touches a folder of yours.
+- **Reset** in each section has a **Put Mine Back** button beside it, for as long as Settings is open.
+- Settings I added: stronger contrast, labels on or off, what the bottom bar shows, lighting up the line you're on, fading the other lines in Focus, Australian, British or American spelling, curly quotes, opening your last film by itself, and what new scripts start with.
 
 ## Checklist for 0.3
 
@@ -108,41 +120,44 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Appearance**
 
-- [ ] Not started · Dark mode with a darkness slider, all the way to completely black
-- [ ] Not started · Light mode with a lightness slider
-- [ ] Not started · Match my computer **(extra)**
-- [ ] Not started · A set of tasteful themes
-- [ ] Not started · Choose the accent colour
-- [ ] Not started · Choose the colour of the area around the page. It doesn't have to be grey.
-- [ ] Not started · Interface size and text size
-- [ ] Not started · Text always stays readable, whatever I choose
+- [x] **Done** · Dark mode with a darkness slider, all the way to completely black
+- [x] **Done** · Light mode with a lightness slider
+- [x] **Done** · Match my computer **(extra)**
+- [x] **Done** · A set of tasteful themes
+  - _Eight: Graphite, Noir, Midnight, Lagoon, Forest, Sand, Ember and Plum_
+- [x] **Done** · Choose the accent colour
+- [x] **Done** · Choose the colour of the area around the page. It doesn't have to be grey.
+- [x] **Done** · Interface size and text size
+- [x] **Done** · Text always stays readable, whatever I choose
+  - _Tested for every theme, at every brightness, with every accent colour_
 
 **Page and writing**
 
-- [ ] Not started · A4 or US Letter
-- [ ] Not started · Default scene numbers, bold headings and page view
-- [ ] Not started · Spellcheck, my dictionary and autocomplete
-- [ ] Not started · How much Scripter detects by itself: Off, Ask me, or Automatic when sure
+- [x] **Done** · A4 or US Letter
+- [x] **Done** · Default scene numbers, bold headings and page view
+- [x] **Done** · Spellcheck, my dictionary and autocomplete
+- [x] **Done** · How much Scripter detects by itself: Off, Ask me, or Automatic when sure
 
 **Files and saving**
 
-- [ ] Not started · Main projects folder ("root directory"): choose, change and open it
-- [ ] Not started · Autosave timing
-- [ ] Not started · Backups: how many, how much space, where they are, and restore one
-- [ ] Not started · Default export folder and file names **(extra)**
+- [x] **Done** · Main projects folder ("root directory"): choose, change and open it
+- [x] **Done** · Autosave timing
+- [x] **Done** · Backups: how many, how much space, where they are, and restore one
+- [x] **Done** · Default export folder and file names **(extra)**
 
 **Everything else**
 
-- [ ] Not started · Top bar icons and workspaces
-- [ ] Not started · Keyboard shortcuts: search, change, warn about clashes, reset
-- [ ] Not started · Shot list, element and watermark defaults
+- [x] **Done** · Top bar icons and workspaces
+- [x] **Done** · Keyboard shortcuts: search, change, warn about clashes, reset
+- [ ] **Partly done** · Shot list, element and watermark defaults
+  - _The watermark is done. The others arrive with Stages 6 and 7_
 - [ ] Not started · Account: Google Drive sign-in and sync (Stage 13)
 - [ ] Not started · Updates (Stage 15)
 - [ ] Not started · Goals and stats (Stage 16)
-- [ ] Not started · About: version, licences and help **(extra)**
-- [ ] Not started · Search inside Settings **(extra)**
-- [ ] Not started · Changes apply instantly, each section can be reset, and it's clear whether a setting is for the app or just this project
-- [ ] Not started · Add other settings a professional writing app would have, for how it works as well as how it looks. Every setting must really do something.
+- [x] **Done** · About: version, licences and help **(extra)**
+- [x] **Done** · Search inside Settings **(extra)**
+- [x] **Done** · Changes apply instantly, each section can be reset, and it's clear whether a setting is for the app or just this project
+- [x] **Done** · Add other settings a professional writing app would have, for how it works as well as how it looks. Every setting must really do something.
 
 ### Stage 4: Home screen and film pages
 

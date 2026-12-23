@@ -4,28 +4,28 @@ import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { Dialog } from './Dialog';
-import { formatDay, formatSize } from './format';
+import { formatCount, formatDay, formatSize } from './format';
+import { limits } from './settings/files';
 
-const limits = [25, 50, 100, 250, 500];
-
-export function BackupsDialog({ app, session, onClose }: { app: App; session: Session; onClose: () => void }) {
+/** Older versions of the film that's open, or of every film when none is. */
+export function BackupsDialog({ app, session, onClose }: { app: App; session: Session | null; onClose: () => void }) {
   const { backupLimitMB } = useStore(app.preferences);
   const [backups, setBackups] = useState<CopyInfo[] | null>(null);
-  const [isAll, setIsAll] = useState(false);
+  const [isAll, setIsAll] = useState(!session);
   useEffect(() => {
     void window.bridge.listBackups().then(setBackups);
   }, []);
 
-  const mine = backups?.filter(({ projectId }) => projectId === session.id) ?? [];
-  const others = backups?.filter(({ projectId }) => projectId !== session.id) ?? [];
+  const mine = backups?.filter(({ projectId }) => projectId === session?.id) ?? [];
+  const others = new Map<string, CopyInfo[]>();
+  for (const copy of backups ?? []) {
+    if (copy.projectId !== session?.id) others.set(copy.projectId, [...(others.get(copy.projectId) ?? []), copy]);
+  }
   const row = (copy: CopyInfo, isThisProject: boolean) => (
     <li key={copy.key}>
       <span>
         {formatDay(copy.savedAt)}
-        <small>
-          {!isThisProject && `${copy.projectName} · `}
-          {formatSize(copy.size)}
-        </small>
+        <small>{formatSize(copy.size)}</small>
       </span>
       <button onClick={() => void app.restoreBackup(copy.key, isThisProject)}>
         {isThisProject ? 'Restore' : 'Open a Copy'}
@@ -34,34 +34,35 @@ export function BackupsDialog({ app, session, onClose }: { app: App; session: Se
   );
 
   return (
-    <Dialog title="Restore Backup" onClose={onClose}>
+    <Dialog title={session ? 'Restore Backup' : 'Backups of Your Films'} onClose={onClose}>
       <p>
-        Backups are kept as you work. Restoring one replaces what’s in the script now, and the version you have now is
-        backed up first.
+        {session
+          ? 'Backups are kept as you work. Restoring one replaces what’s in the script now, and the version you have now is backed up first.'
+          : 'Backups are kept as you work. Opening one makes a separate film, so nothing you have now changes.'}
       </p>
-      {backups && mine.length === 0 && <p className="empty">There are no backups of this project yet.</p>}
-      <ul className="backups">{mine.map((copy) => row(copy, true))}</ul>
-      {others.length > 0 && !isAll && (
-        <button onClick={() => setIsAll(true)}>Show backups of other projects ({others.length})</button>
+      {session && backups && mine.length === 0 && <p className="empty">There are no backups of this film yet.</p>}
+      {!session && backups?.length === 0 && <p className="empty">There are no backups yet.</p>}
+      {mine.length > 0 && <ul className="backups">{mine.map((copy) => row(copy, true))}</ul>}
+      {others.size > 0 && !isAll && (
+        <button onClick={() => setIsAll(true)}>Show backups of {formatCount(others.size, 'other film')}</button>
       )}
-      {isAll && (
-        <>
-          <h3>Other projects</h3>
-          <ul className="backups">{others.map((copy) => row(copy, false))}</ul>
-        </>
-      )}
+      {isAll &&
+        [...others.values()].map((copies) => (
+          <section key={copies[0]!.projectId} aria-label={copies[0]!.projectName}>
+            <h3>{copies[0]!.projectName}</h3>
+            <ul className="backups">{copies.map((copy) => row(copy, false))}</ul>
+          </section>
+        ))}
       <footer>
         <label className="inline">
           Storage limit
           <select
             value={backupLimitMB}
-            onChange={(event) => {
-              app.changePreferences({ backupLimitMB: Number(event.target.value) });
-            }}
+            onChange={(event) => app.changePreferences({ backupLimitMB: Number(event.target.value) })}
           >
-            {limits.map((limit) => (
+            {limits.map(([limit, name]) => (
               <option key={limit} value={limit}>
-                {limit} MB
+                {name}
               </option>
             ))}
           </select>

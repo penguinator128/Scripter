@@ -3,6 +3,32 @@ export const extension = 'scripter';
 /** A file's name without its ending: "My Film.scripter" is My Film. */
 export const filmName = (file: string): string => file.replace(new RegExp(`\\.${extension}$`, 'i'), '');
 
+export interface ExportDetails {
+  title: string;
+  /** Which part of the script it is, when it isn't the whole thing. */
+  part?: string;
+  /** The newest revision's name. */
+  draft?: string;
+}
+
+/** What an export's name can be made from. Settings lists these. */
+export const nameParts = ['title', 'date', 'draft'] as const;
+
+/** Fills in the name you've chosen for exports, such as "[title] - [date]". Anything blank is left out. */
+export function exportNameFor(pattern: string, { title, part = '', draft = '' }: ExportDetails, now = new Date()): string {
+  const two = (value: number) => String(value).padStart(2, '0');
+  const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const values: Record<(typeof nameParts)[number], string> = { title, date, draft };
+  const gap = '\u0000';
+  const filled = pattern
+    .replace(/\[(title|date|draft)\]/gi, (_all, name: string) => values[name.toLowerCase() as keyof typeof values] || gap)
+    // Whatever joined a blank part to its neighbour goes with it.
+    .replace(new RegExp(`^(?:${gap}[\\s_-]*)+|(?:[\\s_-]*${gap})+`, 'g'), '')
+    .trim();
+  const name = filled || title;
+  return safeFileName(part ? `${name} - ${part}` : name);
+}
+
 /** A name every kind of computer accepts for a file. */
 export function safeFileName(name: string): string {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');

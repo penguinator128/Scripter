@@ -3,6 +3,7 @@ import { type PanelName, panelNames, panels } from './panels';
 import { type ElementChoice, elementChoices, type Extension, extensions } from './script/elements';
 import { isWebsite } from './platform';
 import type { Paper } from './script/schema';
+import { type Shortcuts, shortcutsWith } from './shortcuts';
 
 export const commandGroups = ['Film', 'Text', 'Elements', 'Scenes', 'Page', 'Review', 'Panels', 'View'] as const;
 export type CommandGroup = (typeof commandGroups)[number];
@@ -28,6 +29,7 @@ const simple = {
   'export-pdf': { group: 'Film', name: 'Export PDF', hint: 'Preview and save a PDF', shortcut: 'CmdOrCtrl+E' },
   'export-fdx': { group: 'Film', name: 'Export Final Draft', hint: 'Save a copy that Final Draft can open' },
   'export-fountain': { group: 'Film', name: 'Export Fountain', hint: 'Save a copy as Fountain, a plain text format' },
+  settings: { group: 'Film', name: 'Settings', hint: 'Change how Scripter looks and works', shortcut: 'CmdOrCtrl+,' },
 
   undo: { group: 'Text', name: 'Undo', hint: 'Take back the last thing you did', shortcut: 'CmdOrCtrl+Z' },
   redo: { group: 'Text', name: 'Redo', hint: 'Do it again after Undo', shortcut: 'CmdOrCtrl+Shift+Z' },
@@ -141,11 +143,6 @@ export const commandList = {
 
 export const isKnownCommand = (name: string): name is KnownCommand => name in commandList;
 
-/** Written the way Electron's menus write them. CmdOrCtrl is Command on a Mac and Ctrl elsewhere. */
-export const shortcuts = Object.fromEntries(
-  Object.entries(commandList).flatMap(([command, { shortcut }]) => (shortcut ? [[command, shortcut]] : [])),
-) as Partial<Record<Command, string>>;
-
 /** What the menus need to know to tick and grey out the right items. */
 export interface MenuState {
   isProjectOpen: boolean;
@@ -154,6 +151,7 @@ export interface MenuState {
   ticked: Command[];
   workspaces: string[];
   recent: string[];
+  shortcuts: Shortcuts;
 }
 
 export const startingMenu: MenuState = {
@@ -162,4 +160,5 @@ export const startingMenu: MenuState = {
   ticked: [],
   workspaces: [],
   recent: [],
+  shortcuts: shortcutsWith({}),
 };

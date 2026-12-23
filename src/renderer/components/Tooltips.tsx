@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { App } from '../app';
+import { useStore } from '../store';
 
 interface Tip {
   name: string;
@@ -12,7 +14,8 @@ interface Tip {
 const wait = 130;
 
 /** The neat labels that pop up over buttons. Anything with a `data-tip` gets one. */
-export function Tooltips() {
+export function Tooltips({ app }: { app: App }) {
+  const { tooltips } = useStore(app.preferences);
   const box = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
 
@@ -80,8 +83,8 @@ export function Tooltips() {
   }, []);
 
   useLayoutEffect(() => {
-    if (!tip) return;
-    const element = box.current!;
+    const element = box.current;
+    if (!tip || !element) return;
     // A popover is drawn over everything, dialogs included.
     element.showPopover();
     const { width, height } = element.getBoundingClientRect();
@@ -99,7 +102,7 @@ export function Tooltips() {
     element.style.top = `${fitsBelow ? bottom + gap : Math.max(4, top - gap - height)}px`;
   }, [tip]);
 
-  if (!tip) return null;
+  if (!tip || !tooltips) return null;
   const { name, hint, keys } = tip;
   return (
     <div ref={box} className="tooltip" role="tooltip" popover="manual">

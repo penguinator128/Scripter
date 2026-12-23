@@ -1,19 +1,22 @@
 import { readFileSync } from 'node:fs';
-import { readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from 'electron';
+import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, shell } from 'electron';
 import type {
   CopyInfo,
   ExportFormat,
+  FolderName,
   Home,
   ImportResult,
   OpenResult,
   OpenSource,
+  Places,
   RecentProject,
   SaveResult,
 } from '../shared/bridge';
 import type { Preferences } from '../shared/preferences';
 import { biggestImport, readImportFile } from '../shared/convert';
+import { backupLimits } from '../shared/film/backups';
 import { FilmFileError } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
 import { extension, safeFileName } from '../shared/film/names';
@@ -25,6 +28,10 @@ import { safeWrite } from './storage/safe-write';
 
 const mostRecent = 8;
 const projectFilter = { name: `${app.name} project`, extensions: [extension] };
+
+/** The setting each folder is kept in. You can't move the backups. */
+const folderSettings = { projects: 'projectsFolder', exports: 'exportFolder' } as const;
+type MovableFolder = keyof typeof folderSettings;
 
 /** The only kinds of file the window can save. */
 const exportFilters: Record<ExportFormat, { name: string; extensions: string[] }> = {
@@ -56,13 +63,21 @@ export class Projects {
     private readonly preferences: PreferenceFile,
     private readonly getWindow: () => BrowserWindow | null,
   ) {
-    this.#store = new FilmStore(folder, () => preferences.current.backupLimitMB * 1e6);
+    this.#store = new FilmStore(folder, () => backupLimits(preferences.current));
     this.#noteFile = join(folder, 'open.json');
   }
 
   /** Where new films go, unless you've chosen somewhere else. */
   get folder(): string {
     return this.preferences.current.projectsFolder || join(app.getPath('documents'), app.name);
+  }
+
+  get #folders(): NonNullable<Places['folders']> {
+    return {
+      projects: this.folder,
+      exports: this.preferences.current.exportFolder || null,
+      backups: this.#store.backups.folder,
+    };
   }
 
   openFromOutside(path: string): void {
@@ -104,12 +119,40 @@ export class Projects {
       this.#saveExport(contents, name, format, film),
     );
     answer('change-preferences', async (change: Partial<Preferences>) => {
-      // The list of recent files is only ever changed here, because it's used to open them.
-      const { recent: _recent, projectsFolder: _folder, ...allowed } = change;
+      // Paths are only ever changed here, so the window can't point the app at anything it likes.
+      const { recent: _recent, projectsFolder: _projects, exportFolder: _exports, ...allowed } = change;
       await this.preferences.change(allowed);
-      if (change.backupLimitMB) await this.#store.backups.tidy(change.backupLimitMB * 1e6);
+      if (change.backupLimitMB || change.backupCount) await this.#store.backups.tidy(backupLimits(this.preferences.current));
     });
+    answer('get-places', async (): Promise<Places> => {
+      const copies = await this.#store.backups.list();
+      const size = copies.reduce((total, copy) => total + copy.size, 0);
+      return { folders: this.#folders, backups: { count: copies.length, size }, used: null };
+    });
+    answer('choose-folder', (name: MovableFolder) => this.#chooseFolder(name));
+    answer('reset-folder', (name: MovableFolder) => this.preferences.change({ [folderSettings[name]]: '' }));
+    ipcMain.on('show-folder', (_event, name: FolderName) => void this.#showFolder(name));
     void this.#store.recovery.clearPictures().catch(() => {});
+  }
+
+  async #chooseFolder(name: MovableFolder): Promise<boolean> {
+    const { filePaths } = await dialog.showOpenDialog(this.getWindow()!, {
+      defaultPath: this.#folders[name] ?? app.getPath('documents'),
+      buttonLabel: 'Use This Folder',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    const folder = filePaths[0];
+    if (!folder) return false;
+    await this.preferences.change({ [folderSettings[name]]: folder });
+    return true;
+  }
+
+  async #showFolder(name: FolderName): Promise<void> {
+    const folder = this.#folders[name];
+    if (!folder) return;
+    // The usual folders are only made once there's something to put in them.
+    await mkdir(folder, { recursive: true }).catch(() => {});
+    await shell.openPath(folder);
   }
 
   recent(): RecentProject[] {
@@ -188,6 +231,7 @@ export class Projects {
 
   async #choosePath(source: OpenSource): Promise<string | null> {
     if (source.from === 'recent') return this.preferences.current.recent[source.index] ?? null;
+    if (source.from === 'last') return this.preferences.current.recent[0] ?? null;
     if (source.from === 'outside') {
       const path = this.#fromOutside;
       this.#fromOutside = null;
@@ -314,7 +358,7 @@ export class Projects {
     const filter = exportFilters[format];
     if (!filter) throw new Error('Unknown format');
     const current = film === null ? null : this.#store.pathOf(film);
-    const folder = current ? dirname(current) : app.getPath('documents');
+    const folder = this.#folders.exports ?? (current ? dirname(current) : app.getPath('documents'));
     const path = await this.#askWhere(join(folder, `${safeFileName(suggestedName)}.${filter.extensions[0]}`), filter);
     if (!path) return null;
     try {

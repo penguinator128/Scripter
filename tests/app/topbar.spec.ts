@@ -11,6 +11,9 @@ test('pointing at any icon quickly shows its name, what it does and its shortcut
   const opened = await openFile(film());
   const { page } = opened;
   const label = page.getByRole('tooltip');
+  // On a small screen, the last few are behind the arrow.
+  const more = page.getByRole('button', { name: 'Show the rest of your icons' });
+  if (await more.isVisible()) await more.click();
   for (const name of startingTopBar) {
     const target = page.locator(`[data-tool="${name}"] [data-tip]`).first();
     const { left, top } = (await target.evaluate((element) => element.getBoundingClientRect().toJSON())) as DOMRect;

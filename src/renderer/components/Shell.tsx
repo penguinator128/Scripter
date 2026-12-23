@@ -13,6 +13,7 @@ import { formatDay } from './format';
 import { HomeScreen } from './HomeScreen';
 import { MenuBar } from './MenuBar';
 import { PopupMenu } from './PopupMenu';
+import { SettingsDialog } from './settings/SettingsDialog';
 import { SpellingMenu } from './SpellingMenu';
 import { StatusBar } from './StatusBar';
 import { TitlePageDialog } from './TitlePageDialog';
@@ -32,7 +33,7 @@ export function Shell({ app }: { app: App }) {
       <p className="notice" role="status" hidden={!notice}>
         {notice}
       </p>
-      <Tooltips />
+      <Tooltips app={app} />
     </>
   );
 }
@@ -98,7 +99,9 @@ function ElementMenu({ app, session }: { app: App; session: Session }) {
 
 function OpenDialog({ app, session }: { app: App; session: Session | null }) {
   const dialog = useStore(app.dialog);
-  const close = () => app.dialog.set(null);
+  // A dialog that Settings opened goes back there.
+  const isFromSettings = dialog && 'isFromSettings' in dialog && dialog.isFromSettings;
+  const close = () => app.dialog.set(isFromSettings ? { kind: 'settings' } : null);
   // Back to writing once a dialog has gone. While it's open, nothing behind it can be focused.
   useEffect(() => {
     if (!dialog) session?.editor.focus();
@@ -117,7 +120,9 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
     case 'save-workspace':
       return <WorkspaceDialog app={app} onClose={close} />;
     case 'restore-backup':
-      return session && <BackupsDialog app={app} session={session} onClose={close} />;
+      return <BackupsDialog app={app} session={session} onClose={close} />;
+    case 'settings':
+      return <SettingsDialog app={app} session={session} section={dialog.section} onClose={close} />;
     default:
       return null;
   }

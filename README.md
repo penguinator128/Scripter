@@ -206,7 +206,7 @@ If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 
 | pdf-lib, with its fontkit | Makes the PDFs | MIT |
 | fflate | Zips each project into one file | MIT |
 | nspell | Checks spelling, on your computer | MIT |
-| dictionary-en-au | The Australian English word list | MIT and BSD |
+| dictionary-en-au, dictionary-en-gb, dictionary-en | The Australian, British and American word lists | MIT and BSD |
 | Courier Prime | The script font | SIL Open Font License |
 | TypeScript | Catches mistakes in the code | Apache 2.0 |
 | Vite and electron-vite | Turn the code into a working app | MIT |

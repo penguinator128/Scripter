@@ -32,7 +32,7 @@ export function suggestionsIn(state: EditorState): Suggestions | null {
  * Offers names, places and times that are already in this project, and nothing else. Enter or Tab
  * uses the one that's lit, and Escape keeps exactly what you typed.
  */
-export function suggestions(): Plugin<Suggestions | null> {
+export function suggestions(isOn: () => boolean): Plugin<Suggestions | null> {
   return new Plugin<Suggestions | null>({
     key,
     state: {
@@ -43,7 +43,7 @@ export function suggestions(): Plugin<Suggestions | null> {
         if (change && value) return { ...value, picked: change.picked };
         // Pasting and undoing aren't typing, so they never open the list.
         const isTyping = tr.getMeta('uiEvent') !== 'paste' && !tr.getMeta('history$');
-        if (tr.docChanged) return isTyping ? suggest(state) : null;
+        if (tr.docChanged) return isTyping && isOn() ? suggest(state) : null;
         return tr.selectionSet ? null : value;
       },
     },

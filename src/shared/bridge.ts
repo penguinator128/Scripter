@@ -26,6 +26,17 @@ export interface StartInfo {
   interrupted: { name: string; isAutomatic: boolean } | null;
 }
 
+/** Where things are kept, for Settings. */
+export interface Places {
+  /** Folders on this computer. Null on the website, which keeps everything in the browser. */
+  folders: { projects: string; exports: string | null; backups: string } | null;
+  backups: { count: number; size: number };
+  /** How much room the website is using. Null where the browser won't say. */
+  used: number | null;
+}
+
+export type FolderName = keyof NonNullable<Places['folders']>;
+
 export interface Home {
   recent: RecentProject[];
   /** Work that didn't reach its file before the app stopped suddenly. */
@@ -36,6 +47,8 @@ export interface Home {
 export type OpenSource =
   | { from: 'dialog' }
   | { from: 'recent'; index: number }
+  /** The film you were in last, opened by itself when the app starts. */
+  | { from: 'last' }
   /** A project double-clicked in Finder or File Explorer. */
   | { from: 'outside' }
   /** The film that was open when the app stopped suddenly. */
@@ -98,13 +111,23 @@ export interface Bridge {
   /** Asks where to put a copy in another format. Null means you changed your mind. */
   saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat, film: number | null): Promise<SaveResult | null>;
   changePreferences(change: Partial<Preferences>): Promise<void>;
+  getPlaces(): Promise<Places>;
+  /** Asks which folder to use from now on. The answer is false if you changed your mind. */
+  chooseFolder(name: Exclude<FolderName, 'backups'>): Promise<boolean>;
+  /** Goes back to the usual folder. */
+  resetFolder(name: Exclude<FolderName, 'backups'>): Promise<void>;
+  /** Shows a folder in Finder or File Explorer. */
+  showFolder(name: FolderName): void;
   setMenu(state: MenuState): void;
   setTitle(title: string): void;
-  setTheme(theme: Preferences['theme']): void;
+  /** Makes the parts of the window the computer draws match. */
+  setLook(look: { theme: Preferences['theme']; window: string; bar: string }): void;
   /** Answers a request to close, once everything is saved. "wait" means you're being asked about it. */
   finishClosing(answer: 'close' | 'stay' | 'wait'): void;
   checkForUpdates(): Promise<UpdateAnswer>;
   showLicences(): void;
+  /** Opens the guide in a web browser. */
+  showGuide(): void;
   /** When this film was last kept somewhere else, if it's time for a reminder. Only on the website. */
   needsCopy(film: number): Promise<{ since: number | null } | null>;
 

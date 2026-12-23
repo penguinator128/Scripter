@@ -36,7 +36,7 @@
 }
 
 .pages.dark {
-  --page: #2b2d30;
+  --page: var(--dark-page);
   --ink: #dfe0e2;
   --quiet-ink: #999ca3;
   --mark: #3c5a58;
@@ -59,6 +59,7 @@
   min-height: calc(var(--paper-height) * var(--pt));
   padding: calc(72 * var(--pt)) 0 calc(72 * var(--pt)) calc(108 * var(--pt));
   background: var(--page);
+  box-shadow: 0 0 0 1px var(--page-edge);
   color: var(--ink);
   cursor: text;
 }
@@ -80,6 +81,13 @@
   white-space: pre-wrap;
 }
 
+[data-highlight] .current-line {
+  box-shadow: 0 0 0 calc(3 * var(--pt)) var(--line-light);
+  background: var(--line-light);
+}
+[data-fade] .ProseMirror > :not(.current-line) {
+  opacity: 0.35;
+}
 [data-typewriter] .page {
   padding-bottom: 60vh;
 }
@@ -110,6 +118,9 @@
   text-transform: uppercase;
 }
 
+.pages.plain-headings .line:is([data-type='scene'], [data-type='subheader']) {
+  font-weight: 400;
+}
 .line[data-type='character'] {
   --indent: 17.5;
 
@@ -320,6 +331,12 @@
 }
 .page-break-gap {
   height: 20px;
+  /* Covers the lines at the sides of the page, and draws the ones above and below. */
+  box-shadow:
+    -1px 0 var(--desk),
+    1px 0 var(--desk),
+    inset 0 1px var(--page-edge),
+    inset 0 -1px var(--page-edge);
   background: var(--desk);
 }
 .page-break-top {
@@ -336,6 +353,7 @@
   height: 0;
   border-top: 1px dashed var(--quiet-ink);
   background: none;
+  box-shadow: none;
   opacity: 0.5;
 }
 
@@ -369,7 +387,7 @@
   background: var(--current-mark);
 }
 .page ::selection {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--page-selection);
   color: inherit;
 }
 
@@ -395,4 +413,5 @@
   padding: 0;
   border: 0;
   border-radius: 0;
+  box-shadow: 0 0 0 1px var(--page-edge);
 }

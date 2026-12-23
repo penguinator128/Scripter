@@ -60,6 +60,8 @@ export function menuTemplate(options: MenuOptions): Item[] {
     submenu: [
       about,
       separator,
+      { label: 'Settings…', accelerator: state.shortcuts.settings, click: () => run('settings') },
+      separator,
       { role: 'hide', label: `Hide ${appName}` },
       { role: 'hideOthers' },
       { role: 'unhide' },

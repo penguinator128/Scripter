@@ -8,7 +8,7 @@ import { FilmStore } from '../../src/main/storage/film-store';
 import { PreferenceFile } from '../../src/main/storage/preferences';
 import { safeWrite } from '../../src/main/storage/safe-write';
 import type { CopyInfo } from '../../src/shared/bridge';
-import { copiesToRemove } from '../../src/shared/film/backups';
+import { backupLimits, copiesToRemove } from '../../src/shared/film/backups';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, newScriptEntry, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { FilmChange, Parts } from '../../src/shared/film/parts';
@@ -29,7 +29,8 @@ const words = (parts: Parts) => scriptIn(parts, readIndex(parts).open).textConte
 const wordsIn = async (path: string) => words(unpackFilm(await readFile(path)));
 /** What the window sends when everything's changed. */
 const all = (parts: Parts): FilmChange => ({ parts, keep: Object.keys(parts) });
-const newStore = () => new FilmStore(join(folder, 'app'), () => 100e6);
+const limits = backupLimits(defaultPreferences);
+const newStore = () => new FilmStore(join(folder, 'app'), () => limits);
 const recovered = async (from: FilmStore) => {
   const copies = await from.recovery.list();
   return Promise.all(copies.map(async ({ key }) => words((await from.recovery.read(key)).parts)));
@@ -276,14 +277,14 @@ describe('tidying backups', () => {
   });
   test('keeps recent copies, then one a day', () => {
     const copies = Array.from({ length: 24 * 10 }, (_, i) => copy('a', i));
-    const kept = copies.length - copiesToRemove(copies, 1e9).length;
+    const kept = copies.length - copiesToRemove(copies, { ...limits, bytes: 1e9 }).length;
     expect(kept).toBeGreaterThanOrEqual(30 + 8);
     expect(kept).toBeLessThanOrEqual(30 + 10);
   });
   test('stays under the limit, but never removes the only copy of a project', () => {
     const copies = [copy('a', 1), copy('a', 2), copy('a', 3), copy('b', 500)];
-    expect(copiesToRemove(copies, 25).map(({ key }) => key)).toEqual(['a 3', 'a 2']);
-    expect(copiesToRemove(copies, 0)).not.toContainEqual(copies[3]);
+    expect(copiesToRemove(copies, { ...limits, bytes: 25 }).map(({ key }) => key)).toEqual(['a 3', 'a 2']);
+    expect(copiesToRemove(copies, { ...limits, bytes: 0 })).not.toContainEqual(copies[3]);
   });
 });
 

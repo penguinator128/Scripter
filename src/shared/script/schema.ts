@@ -55,6 +55,8 @@ export interface ScriptSettings {
   /** Whether notes are printed. This moves page breaks, so the editor and the PDF share it. */
   printNotes: boolean;
   sceneNumbers: boolean;
+  /** Whether scene headings and subheaders are bold. Scripts are printed both ways. */
+  boldHeadings: boolean;
   /** Printed at the top and bottom of every script page, and across it. Never on the title page. */
   header: string;
   footer: string;
@@ -94,6 +96,7 @@ export const schema = new Schema({
         paper: { default: 'a4', validate: 'string' },
         printNotes: { default: false, validate: 'boolean' },
         sceneNumbers: { default: true, validate: 'boolean' },
+        boldHeadings: { default: true, validate: 'boolean' },
         header: { default: '', validate: 'string' },
         footer: { default: '', validate: 'string' },
         watermark: { default: '', validate: 'string' },
@@ -218,8 +221,8 @@ export function newLine(type: ElementType, text = '', attributes: Partial<LineAt
   );
 }
 
-export function newScript(): Node {
-  return schema.nodes.doc.create(null, [newLine('scene')]);
+export function newScript(settings: Partial<ScriptSettings> = {}): Node {
+  return schema.nodes.doc.create(settings, [newLine('scene')]);
 }
 
 /** Reads saved script data, and refuses anything damaged instead of loading part of it. */

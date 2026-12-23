@@ -8,7 +8,7 @@ import {
   voiceoverMark,
 } from './elements';
 import { cueText } from './scenes';
-import { lineOf, type LockedPage, type Paper, settingsOf, textOf } from './schema';
+import { lineOf, type LockedPage, type Paper, type ScriptSettings, settingsOf, textOf } from './schema';
 import { columns, wrap } from './wrap';
 
 /**
@@ -390,7 +390,7 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     ),
     stacked,
     pageAt,
-    rowsOn: (page) => drawPage(pages[page - 1]!, paper, settings.sceneNumbers),
+    rowsOn: (page) => drawPage(pages[page - 1]!, paper, settings),
   };
 }
 
@@ -471,6 +471,9 @@ function measureScenes(
   return scenes;
 }
 
+/** How many pages are filled, counting only the part of the last one that's used. */
+export const pagesUsed = ({ pageCount, emptyRowsAtEnd, paper }: Layout): number => pageCount - emptyRowsAtEnd / paper.rows;
+
 /** "1 3/8", the way page lengths are written on set. */
 export function formatEighths(eighths: number): string {
   const whole = Math.floor(eighths / 8);
@@ -487,7 +490,9 @@ export function continuedCue(speaker: string, paper: PaperSize): string {
 
 const plain = (text: string): Span => ({ text, bold: false, italic: false, underline: false });
 
-function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolean): Row[] {
+type Printed = Pick<ScriptSettings, 'sceneNumbers' | 'boldHeadings'>;
+
+function drawPage(page: PageContents, paper: PaperSize, { sceneNumbers, boldHeadings }: Printed): Row[] {
   const rows: Row[] = [];
   const cueColumn = elementLayouts.character.indent;
   if (page.speaker) {
@@ -496,7 +501,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
   }
 
   for (const { block, from, to, y } of page.pieces) {
-    const sceneNumber = showSceneNumbers ? block.sceneNumber : undefined;
+    const sceneNumber = sceneNumbers ? block.sceneNumber : undefined;
     if (block.kind === 'omitted') {
       rows.push({ y, column: 0, spans: [plain('OMITTED')], sceneNumber });
     } else if (block.kind === 'dual') {
@@ -520,7 +525,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
       for (let row = from; row < to; row++) {
         const textRow = row - block.pad;
         if (textRow < 0 || textRow >= block.starts.length) continue;
-        const spans = spansOf(block.node, block.starts, textRow);
+        const spans = spansOf(block.node, block.starts, textRow, boldHeadings);
         const width = spans.reduce((total, { text }) => total + columns(text), 0);
         rows.push({
           y: y + row - from,
@@ -537,7 +542,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
 }
 
 /** The words on one wrapped row, split wherever the bold, italic or underline changes. */
-function spansOf(line: Node, starts: number[], row: number): Span[] {
+function spansOf(line: Node, starts: number[], row: number, boldHeadings = true): Span[] {
   const from = starts[row]!;
   const to = starts[row + 1] ?? Infinity;
   const { type, vo } = lineOf(line);
@@ -550,7 +555,7 @@ function spansOf(line: Node, starts: number[], row: number): Span[] {
     const has = (mark: string) => node.marks.some(({ type }) => type.name === mark);
     spans.push({
       text: isCapitals ? capitals(text) : text,
-      bold: Boolean(bold) || has('bold'),
+      bold: Boolean(bold && boldHeadings) || has('bold'),
       italic: Boolean(italic) || has('italic'),
       underline: has('underline'),
     });

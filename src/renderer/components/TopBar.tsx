@@ -27,6 +27,7 @@ export function TopBar({ app, session }: Props) {
         <SaveState app={app} session={session} />
         <span className="spring" />
         <WorkspaceMenu app={app} />
+        <CommandButton app={app} command="settings" />
       </div>
       <ToolRow app={app} session={session} />
     </header>
@@ -89,12 +90,21 @@ const saveHint = isWebsite
 /** Says plainly whether your words are saved. */
 export function SaveState({ app, session }: Props) {
   const status = useStore(session.status);
+  const { autosave } = useStore(app.preferences);
   if (status?.kind === 'problem') {
     return (
       <button className="save-state problem" onClick={() => void app.saveAs()} {...tip('Couldn’t save', status.message)}>
         <Icon name="warning" />
         {isWebsite ? 'Couldn’t save. Download a copy' : 'Couldn’t save. Choose where…'}
       </button>
+    );
+  }
+  if (status?.kind === 'kept' && autosave > 0) {
+    return (
+      <span className="save-state" {...tip('Kept safe', 'In a safety copy. The film’s own file is saved a little later, as often as you’ve chosen in Settings.')}>
+        <Icon name="tick" />
+        Kept safe
+      </span>
     );
   }
   const isSaved = status === null || status.kind === 'saved';

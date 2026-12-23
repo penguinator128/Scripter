@@ -12,24 +12,28 @@ import {
 } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { choiceFor, type ElementChoice, type Extension } from '../../shared/script/elements';
+import type { Preferences } from '../../shared/preferences';
 import type { Layout } from '../../shared/script/layout';
 import { cueText, headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
 import { lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
+import { currentLineMark } from './plugins/current-line';
 import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
 import { permanentIds } from './plugins/ids';
+import { acceptOffer, type Offer, offerIn, offers } from './plugins/offers';
 import { layoutOf, pages } from './plugins/pages';
 import { markRevisions, unmarked } from './plugins/revisions';
 import { setSpotlight, spotlight } from './plugins/spotlight';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
 import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
 import { goToScene, sceneAt } from './scene-commands';
+import { typeSmartly } from './smart-quotes';
 import {
   changeWithTab,
   currentLine,
   elementFromTyping,
-  enter,
+  enterWith,
   insertLineBreak,
   removeVoiceoverMark,
   setElement,
@@ -48,6 +52,7 @@ export interface ScriptSnapshot {
   element: ElementChoice | null;
   marks: { bold: boolean; italic: boolean; underline: boolean };
   suggestions: Suggestions | null;
+  offer: Offer | null;
   find: FindState;
 }
 
@@ -60,8 +65,8 @@ export interface SpellingMenu {
 
 interface EditorOptions {
   doc: Node;
-  spellcheck: boolean;
-  words: string[];
+  /** Read each time it's needed, so changing a setting works straight away. */
+  preferences: () => Preferences;
   onChange: () => void;
   onMistakeClick: (mistake: Mistake, x: number, y: number) => void;
 }
@@ -71,20 +76,22 @@ type MarkName = 'bold' | 'italic' | 'underline';
 export class ScriptEditor {
   readonly view: EditorView;
   readonly snapshot: Store<ScriptSnapshot>;
-  typewriter = false;
   readonly #speller: Speller;
 
   constructor(options: EditorOptions) {
-    this.#speller = new Speller(() => {
+    const { preferences } = options;
+    const isAutomatic = () => preferences().detection === 'automatic';
+    this.#speller = new Speller(preferences().dictionary, () => {
       if (!this.view.isDestroyed) this.setSpelling({});
     });
     const state = EditorState.create({
       doc: options.doc,
       selection: Selection.atStart(options.doc),
       plugins: [
-        suggestions(),
+        suggestions(() => preferences().autocomplete),
+        offers(() => preferences().detection === 'ask'),
         keymap({
-          Enter: enter,
+          Enter: enterWith(isAutomatic),
           'Shift-Enter': insertLineBreak,
           Tab: changeWithTab(1),
           'Shift-Tab': changeWithTab(-1),
@@ -96,9 +103,10 @@ export class ScriptEditor {
         permanentIds(),
         markRevisions(),
         ...pages(),
-        spelling(this.#speller, options.spellcheck, options.words),
+        spelling(this.#speller, preferences().spellcheck, preferences().words),
         find(),
         spotlight(),
+        currentLineMark(),
       ],
     });
 
@@ -112,9 +120,9 @@ export class ScriptEditor {
         if (tr.docChanged) options.onChange();
       },
       handleTextInput: (view, from, to, text) => {
-        const tr = elementFromTyping(view.state, from, to, text);
+        const tr = elementFromTyping(view.state, from, to, text, isAutomatic());
         if (tr) view.dispatch(tr.scrollIntoView());
-        return tr !== null;
+        return tr !== null || (preferences().smartQuotes && typeSmartly(view, from, to, text));
       },
       handlePaste: (view, event) => {
         // Text from other apps comes in as plain words, without their fonts and layout.
@@ -125,7 +133,7 @@ export class ScriptEditor {
       },
       clipboardTextParser: (text, $context) => parsePlainText(text, $context.parent),
       clipboardTextSerializer: (slice) => plainText(slice.content),
-      handleScrollToSelection: (view) => this.typewriter && centreCursor(view),
+      handleScrollToSelection: (view) => preferences().typewriter && centreCursor(view),
       handleDOMEvents: {
         contextmenu: (view, event) => {
           const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -170,6 +178,7 @@ export class ScriptEditor {
   toggleExtension = (extension: Extension) => this.run(toggleExtension(extension));
   toggleMark = (mark: MarkName) => this.run(toggleMark(schema.marks[mark]));
   acceptSuggestion = (index: number) => accept(this.view, index);
+  acceptOffer = () => acceptOffer(this.view);
 
   changeSettings(change: Partial<ScriptSettings>): void {
     const tr = this.state.tr;
@@ -251,7 +260,8 @@ export class ScriptEditor {
     return this.apply(selectMatch(this.state, direction));
   }
 
-  setSpelling(change: { isOn?: boolean; words?: string[] }): void {
+  setSpelling(change: { isOn?: boolean; words?: string[]; dictionary?: Preferences['dictionary'] }): void {
+    if (change.dictionary) this.#speller.use(change.dictionary);
     this.apply(changeSpelling(this.state, change));
   }
 
@@ -297,6 +307,7 @@ function describe(state: EditorState, before: ScriptSnapshot | null): ScriptSnap
     element: line && choiceFor(lineOf(line.node).type, lineOf(line.node).vo),
     marks: { bold: has('bold'), italic: has('italic'), underline: has('underline') },
     suggestions: suggestionsIn(state),
+    offer: offerIn(state),
     find: findStateOf(state),
   };
 }

@@ -2,7 +2,7 @@ import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import type { CopyInfo } from '../../shared/bridge';
-import { copiesToRemove } from '../../shared/film/backups';
+import { type BackupLimits, copiesToRemove } from '../../shared/film/backups';
 import { packFilm, unpackFilm } from '../../shared/film/file';
 import { isPicture, type Parts, readJson, writeJson } from '../../shared/film/parts';
 import { safeWrite } from './safe-write';
@@ -98,8 +98,8 @@ export class CopyFolder {
    * Keeps each project's newest copies, then one a day before that. If that's still over the limit,
    * the oldest go first, but every project always keeps its newest copy.
    */
-  async tidy(limitInBytes: number): Promise<void> {
-    const unwanted = copiesToRemove(await this.list(), limitInBytes);
+  async tidy(limits: BackupLimits): Promise<void> {
+    const unwanted = copiesToRemove(await this.list(), limits);
     if (unwanted.length === 0) return;
     await this.remove(unwanted);
     await this.clearPictures();

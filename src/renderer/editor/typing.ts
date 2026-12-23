@@ -44,6 +44,8 @@ const fadeInText = /^\s*FADE IN[:.]?$/i;
 const intercutText = /^INTERCUT\b[^a-z]*$/;
 const headingStart = /^\s*(int|ext|est|int\.?\/ext|ext\.?\/int|i\/e)\.$/i;
 const headingStartInCapitals = /^\s*(INT|EXT|INT\/EXT|I\/E) $/;
+const headingLike = /^\s*(int|ext|est|int\.?\/ext|ext\.?\/int|i\/e)\./i;
+const headingLikeInCapitals = /^\s*(INT|EXT|INT\/EXT|I\/E) /;
 const typedVoiceover = /^(.*\S)\s*\(\s*(v\.?\s?o\.?|voice[ -]?over)\s*\)$/i;
 
 /** The script line the cursor is in, or null when something else is selected. */
@@ -61,7 +63,8 @@ function isBlank(line: Node): boolean {
   return !text.trim() || (lineOf(line).type === 'parenthetical' && emptyBrackets.test(text));
 }
 
-export const enter: Command = (state, dispatch) => {
+/** Enter finishes a line. With `isAutomatic`, a line such as CUT TO: becomes what it says it is. */
+export const enterWith = (isAutomatic: () => boolean): Command => (state, dispatch) => {
   const tr = state.tr;
   if (!state.selection.empty) tr.deleteSelection();
   const { $from } = tr.selection;
@@ -86,7 +89,7 @@ export const enter: Command = (state, dispatch) => {
   }
 
   if (isAtEnd) {
-    const noticed = type === 'action' ? elementFromText(text.trim()) : null;
+    const noticed = type === 'action' && isAutomatic() ? elementFromText(text.trim()) : null;
     if (noticed) changeElement(tr, pos, noticed);
     let next = afterEnter[noticed ?? type];
     if ($from.depth > 1 && next !== 'dialogue') next = 'dialogue';
@@ -107,11 +110,22 @@ export const enter: Command = (state, dispatch) => {
   return true;
 };
 
+export const enter = enterWith(() => true);
+
 /** Lines that say what they are once you've finished typing them. */
 function elementFromText(text: string): ElementType | null {
   if (fadeInText.test(text)) return 'fade';
   if (transitionText.test(text)) return 'transition';
   return intercutText.test(text) ? 'intercut' : null;
+}
+
+/** What a line looks like it is, when that isn't what it is now. "Ask me" offers this instead of doing it. */
+export function likelyElement(line: Node): ElementType | null {
+  const { type } = lineOf(line);
+  const text = textOf(line);
+  if (type === 'dialogue') return text === '(' ? 'parenthetical' : null;
+  if (type !== 'action') return null;
+  return headingLike.test(text) || headingLikeInCapitals.test(text) ? 'scene' : elementFromText(text.trim());
 }
 
 /** Enter while an omitted scene is selected starts a new line after it. */
@@ -144,7 +158,7 @@ function leaveDual(tr: Transaction, $from: ResolvedPos): boolean {
 }
 
 /** Changes one line's element. Brackets come and go with Parenthetical. */
-function changeElement(tr: Transaction, pos: number, choice: ElementChoice): void {
+export function changeElement(tr: Transaction, pos: number, choice: ElementChoice): void {
   const node = tr.doc.nodeAt(pos)!;
   const before = lineOf(node).type;
   const type = choice === 'voiceover' ? 'character' : choice;
@@ -255,12 +269,16 @@ export function toggleExtension(extension: Extension): Command {
   };
 }
 
-/** Notices the element from what you're typing. Returns null when there's nothing to change. */
+/**
+ * Notices the element from what you're typing. Returns null when there's nothing to change. Without
+ * `isAutomatic`, only the brackets and V.O. marks you type yourself are tidied.
+ */
 export function elementFromTyping(
   state: EditorState,
   from: number,
   to: number,
   typed: string,
+  isAutomatic = true,
 ): Transaction | null {
   const line = lineAround(state.doc.resolve(from));
   if (!line || from !== to) return null;
@@ -269,19 +287,19 @@ export function elementFromTyping(
   const text = textOf(line.node);
   const before = text.slice(0, offset) + typed;
 
-  if (type === 'action' && (headingStart.test(before) || headingStartInCapitals.test(before))) {
+  if (isAutomatic && type === 'action' && (headingStart.test(before) || headingStartInCapitals.test(before))) {
     const tr = state.tr.insertText(typed, from, to);
     changeElement(tr, line.pos, 'scene');
     return tr;
   }
 
-  if (type === 'action' && offset === text.length && typed === ':' && fadeInText.test(before)) {
+  if (isAutomatic && type === 'action' && offset === text.length && typed === ':' && fadeInText.test(before)) {
     const tr = state.tr.insertText(typed, from, to);
     changeElement(tr, line.pos, 'fade');
     return tr;
   }
 
-  if (type === 'dialogue' && !text && typed === '(') {
+  if (isAutomatic && type === 'dialogue' && !text && typed === '(') {
     const tr = state.tr;
     changeElement(tr, line.pos, 'parenthetical');
     return tr;

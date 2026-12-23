@@ -1,10 +1,12 @@
 import type { Node } from 'prosemirror-model';
 import { description, productName } from '../../package.json';
+import { coloursFor, lookOf } from '../shared/appearance';
 import type { Home, OpenSource, StartInfo } from '../shared/bridge';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
 import { closePanel, type Dock, groupWith, openPanel, readDock, showTab } from '../shared/dock';
 import { filmWith } from '../shared/film/film';
+import { exportNameFor } from '../shared/film/names';
 import type { Parts } from '../shared/film/parts';
 import { type PanelName, panelNames } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
@@ -12,6 +14,7 @@ import { defaultPreferences, type Preferences } from '../shared/preferences';
 import type { ElementChoice, Extension } from '../shared/script/elements';
 import { newId } from '../shared/id';
 import { newScript } from '../shared/script/schema';
+import { type Shortcuts, shortcutsWith } from '../shared/shortcuts';
 import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
   addScene,
@@ -31,9 +34,10 @@ import { Store } from './store';
 export type Dialog =
   | { kind: 'title-page' }
   | { kind: 'export-pdf' }
-  | { kind: 'restore-backup' }
-  | { kind: 'save-workspace' }
+  | { kind: 'restore-backup'; isFromSettings?: boolean }
+  | { kind: 'save-workspace'; isFromSettings?: boolean }
   | { kind: 'cleanup' }
+  | { kind: 'settings'; section?: string }
   | { kind: 'message'; title: string; text: string }
   | ({ kind: 'question' } & Question);
 
@@ -56,6 +60,8 @@ export const zoomSteps = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5,
 export class App {
   readonly session = new Store<Session | null>(null);
   readonly preferences: Store<Preferences>;
+  /** The shortcuts in use, with any you've changed. */
+  readonly shortcuts = new Store<Shortcuts>({});
   readonly home = new Store<Home | null>(null);
   readonly dialog = new Store<Dialog | null>(null);
   readonly notice = new Store<string | null>(null);
@@ -81,17 +87,31 @@ export class App {
   /** Set while you're being asked something about the open project. */
   #isAsking = false;
   #isLeaving = false;
+  #lastLook = '';
+  /** Settings that have changed but aren't saved yet. */
+  #unsent: Partial<Preferences> = {};
+  #sendTimer: ReturnType<typeof setTimeout> | undefined;
+  #followed: Preferences;
+  readonly #systemDark = matchMedia('(prefers-color-scheme: dark)');
 
   constructor(readonly info: StartInfo) {
     const { preferences } = info;
     this.preferences = new Store({ ...preferences, dock: readDock(preferences.dock) ?? defaultPreferences.dock });
     this.interrupted = new Store(info.interrupted && !info.interrupted.isAutomatic ? info.interrupted.name : null);
-    this.#showTheme();
+    this.#followed = this.preferences.value;
+    this.shortcuts.set(shortcutsWith(preferences.shortcuts));
+    this.#showLook();
+    this.#systemDark.addEventListener('change', () => {
+      this.#showLook();
+      this.#updateMenu();
+    });
+    this.preferences.watch(() => this.#followPreferences());
     const { bridge } = window;
     bridge.onCommand((command) => this.run(command, 'menu'));
     bridge.onOpenFromOutside(() => void this.open({ from: 'outside' }));
     bridge.onCloseRequest(() => void this.#close());
     bridge.onHide(() => {
+      this.#sendPreferences();
       const session = this.session.value;
       const change = session?.unsavedChange();
       if (!session || !change) return null;
@@ -100,13 +120,13 @@ export class App {
       return { film: session.film, change };
     });
     document.addEventListener('keydown', (event) => {
-      const command = event.isComposing ? null : commandFor(event, info.isMac);
+      const command = event.isComposing ? null : commandFor(event, info.isMac, this.shortcuts.value);
       if (!command) return;
       // Stops the system passing the same key press on to the menu.
       event.preventDefault();
       if (!event.repeat || repeatable.has(command)) this.run(command, 'key');
     });
-    for (const store of [this.session, this.preferences, this.dialog, this.isFocused, this.home]) {
+    for (const store of [this.session, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.home]) {
       store.watch(() => this.#updateMenu());
     }
   }
@@ -116,6 +136,7 @@ export class App {
     await this.open({ from: 'outside' });
     const { interrupted } = this.info;
     if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' });
+    else if (!this.session.value && !interrupted && this.preferences.value.openLast) await this.open({ from: 'last' });
     this.#updateMenu();
   }
 
@@ -127,13 +148,22 @@ export class App {
 
   async newScript(): Promise<void> {
     if (!(await this.#canLeave())) return;
-    await this.#create(filmWith(newScript()), 'Untitled', true);
+    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark } = this.preferences.value;
+    const script = newScript({
+      paper: newPaper,
+      sceneNumbers: newSceneNumbers,
+      boldHeadings: newBoldHeadings,
+      header: newHeader,
+      footer: newFooter,
+      watermark: newWatermark,
+    });
+    await this.#create(filmWith(script), 'Untitled', true);
   }
 
   /** Gives a new film its own file straight away, so there's nothing to remember to save. */
   async #create(parts: Parts, name: string, isNew: boolean): Promise<void> {
     const made = await window.bridge.createFilm(parts, name, isNew);
-    await this.#show(new Session(made.film, parts, made.name, this.preferences.value, made.result));
+    await this.#show(new Session(made.film, parts, made.name, this.preferences, made.result));
     if (made.result.kind === 'problem') this.say(made.result.message);
   }
 
@@ -167,11 +197,18 @@ export class App {
     if (!session) return;
     session.finishTyping();
     const contents = new TextEncoder().encode(exportScript(session.editor.doc, format));
-    const result = await window.bridge.saveExport(contents, session.name.value, format, session.film);
+    const result = await window.bridge.saveExport(contents, this.exportName(session), format, session.film);
     if (result?.kind === 'saved') this.say(savedText(result.name));
     if (result?.kind === 'problem') {
       this.dialog.set({ kind: 'message', title: "The script wasn't exported", text: result.message });
     }
+  }
+
+  /** What an export is called to start with, the way you've set it up in Settings. */
+  exportName(session: Session, part?: string): string {
+    const { titlePage, revisions } = session.editor.snapshot.value.settings;
+    const title = titlePage.title.split('\n')[0]!.trim() || session.name.value;
+    return exportNameFor(this.preferences.value.exportName, { title, part, draft: revisions.at(-1)?.name });
   }
 
   async open(source: OpenSource): Promise<void> {
@@ -191,12 +228,13 @@ export class App {
         if (as === 'cancel') return;
         result = await window.bridge.openFilm({ from: 'chosen-file', as: as as 'here' | 'separate' });
       }
-      if (result.kind === 'problem') this.#explainOpening(result.message);
+      // Opening the last film is only a convenience, so if it's gone, the first screen is fine.
+      if (result.kind === 'problem' && source.from !== 'last') this.#explainOpening(result.message);
       if (result.kind !== 'opened') return;
       const { film, parts, name, isRecovered } = result;
       let session: Session;
       try {
-        session = new Session(film, parts, name, this.preferences.value);
+        session = new Session(film, parts, name, this.preferences);
       } catch {
         await window.bridge.closeFilm(film, false);
         return this.#explainOpening('Part of this project is damaged, so it can’t be opened safely.');
@@ -223,7 +261,6 @@ export class App {
     this.isFinding.set(false);
     this.dialog.set(null);
     this.interrupted.set(null);
-    session.editor.typewriter = this.preferences.value.typewriter;
     this.session.set(session);
     const updateTitle = () => window.bridge.setTitle(session.name.value);
     updateTitle();
@@ -262,6 +299,7 @@ export class App {
       return;
     }
     if (!(await this.#canLeave())) return bridge.finishClosing('stay');
+    this.#sendPreferences();
     // Saying it's closed is only a tidy-up, so it never keeps the window waiting.
     await Promise.race([this.session.value?.close(), new Promise((done) => setTimeout(done, 1000))]);
     bridge.finishClosing('close');
@@ -359,8 +397,7 @@ export class App {
 
   async restoreBackup(key: string, isThisProject: boolean): Promise<void> {
     const session = this.session.value;
-    if (!session) return;
-    if (!isThisProject) return this.open({ from: 'backup', key });
+    if (!session || !isThisProject) return this.open({ from: 'backup', key });
     session.finishTyping();
     const result = await window.bridge.readBackup(key);
     let doc: Node | null = null;
@@ -390,13 +427,59 @@ export class App {
 
   changePreferences(change: Partial<Preferences>): void {
     this.preferences.set({ ...this.preferences.value, ...change });
-    void window.bridge.changePreferences(change);
+    Object.assign(this.#unsent, change);
+    if (this.#sendTimer === undefined) this.#sendPreferences();
   }
 
-  #showTheme(): void {
-    const { theme } = this.preferences.value;
-    document.documentElement.dataset.theme = theme;
-    window.bridge.setTheme(theme);
+  /** Dragging a slider changes a setting many times a second, so they're saved a few at a time. */
+  #sendPreferences(): void {
+    clearTimeout(this.#sendTimer);
+    this.#sendTimer = undefined;
+    if (Object.keys(this.#unsent).length === 0) return;
+    void window.bridge.changePreferences(this.#unsent);
+    this.#unsent = {};
+    this.#sendTimer = setTimeout(() => this.#sendPreferences(), 200);
+  }
+
+
+  /** Makes any setting that's just changed take effect, wherever it was changed. */
+  #followPreferences(): void {
+    const [before, now] = [this.#followed, this.preferences.value];
+    this.#followed = now;
+    this.#showLook();
+    if (before.shortcuts !== now.shortcuts) this.shortcuts.set(shortcutsWith(now.shortcuts));
+    const { spellcheck, words, dictionary } = now;
+    if (before.spellcheck !== spellcheck || before.words !== words || before.dictionary !== dictionary) {
+      this.session.value?.editor.setSpelling({
+        isOn: spellcheck,
+        words,
+        ...(before.dictionary !== dictionary && { dictionary }),
+      });
+    }
+  }
+
+  /** Draws the window in your colours and at your size. */
+  #showLook(): void {
+    const preferences = this.preferences.value;
+    const look = lookOf(preferences, this.#systemDark.matches);
+    const colours = coloursFor(look);
+    const { interfaceSize, textSize, theme } = preferences;
+    const key = JSON.stringify([colours, look.isLight, interfaceSize, textSize, theme]);
+    if (key === this.#lastLook) return;
+    this.#lastLook = key;
+    const { dataset, style } = document.documentElement;
+    dataset.theme = look.isLight ? 'light' : 'dark';
+    style.colorScheme = dataset.theme;
+    for (const [name, colour] of Object.entries(colours)) style.setProperty(`--${name}`, colour);
+    style.setProperty('--shadow', look.isLight ? 'rgb(0 0 0 / 18%)' : 'rgb(0 0 0 / 40%)');
+    style.setProperty('--size', String(interfaceSize));
+    style.setProperty('--words', String(textSize));
+    window.bridge.setLook({ theme, window: colours.window, bar: colours.bar });
+  }
+
+  /** Whether the window is light right now, however that was decided. */
+  get isLight(): boolean {
+    return lookOf(this.preferences.value, this.#systemDark.matches).isLight;
   }
 
   // Panels and workspaces
@@ -441,9 +524,9 @@ export class App {
 
   /** Forgets a workspace you saved. If it had replaced a built-in one, that comes back. */
   deleteWorkspace(name: string): void {
-    const workspaces = this.preferences.value.workspaces.filter((one) => one.name !== name);
-    this.changePreferences({ workspaces });
-    this.useWorkspace(this.workspaces.some((one) => one.name === name) ? name : this.workspaces[0]!.name);
+    const { workspace, workspaces } = this.preferences.value;
+    this.changePreferences({ workspaces: workspaces.filter((one) => one.name !== name) });
+    if (name === workspace) this.useWorkspace(this.workspaces.some((one) => one.name === name) ? name : this.workspaces[0]!.name);
   }
 
   /** Shows a scene in the script, wherever the click came from. */
@@ -490,9 +573,7 @@ export class App {
   }
 
   allowWord(word: string): void {
-    const words = [...this.preferences.value.words, word];
-    this.changePreferences({ words });
-    this.session.value?.editor.setSpelling({ words });
+    this.changePreferences({ words: [...this.preferences.value.words, word] });
   }
 
   // Commands
@@ -505,8 +586,8 @@ export class App {
     const now = performance.now();
     const last = this.#lastRun;
     const isEcho = last.command === command && last.source !== source && now - last.at < 80;
-    this.#lastRun = { command, source, at: now };
-    if (!isEcho) this.#run(command);
+    if (source !== 'button') this.#lastRun = { command, source, at: now };
+    if (!isEcho || source === 'button') this.#run(command);
   }
 
   #run(command: Command): void {
@@ -515,6 +596,11 @@ export class App {
     if (command === 'import') return void this.importScript();
     if (command.startsWith('open-recent-')) {
       return void this.open({ from: 'recent', index: Number(command.slice(12)) });
+    }
+    if (command === 'settings' || command === 'restore-backup') {
+      if (this.dialog.value) return;
+      this.session.value?.finishTyping();
+      return this.dialog.set({ kind: command });
     }
 
     // While you're in a text box, Undo belongs to that box.
@@ -566,7 +652,6 @@ export class App {
         this.changeDock((dock) => showTab(dock, 'script'));
         session.finishTyping();
         return this.dialog.set({ kind: command });
-      case 'restore-backup':
       case 'title-page':
       case 'export-pdf':
         session.finishTyping();
@@ -618,8 +703,7 @@ export class App {
         if (!this.isFinding.value) return this.isFinding.set(true);
         return void editor.selectMatch(command === 'find-next' ? 1 : -1);
       case 'spellcheck':
-        this.changePreferences({ spellcheck: !preferences.spellcheck });
-        return editor.setSpelling({ isOn: !preferences.spellcheck });
+        return this.changePreferences({ spellcheck: !preferences.spellcheck });
       case 'add-scene':
         editor.apply(addScene(editor.state, scene?.id ?? null));
         return editor.focus();
@@ -647,8 +731,7 @@ export class App {
       case 'reset-workspace':
         return this.useWorkspace(preferences.workspace);
       case 'light-theme':
-        this.changePreferences({ theme: preferences.theme === 'light' ? 'dark' : 'light' });
-        return this.#showTheme();
+        return this.changePreferences({ theme: this.isLight ? 'dark' : 'light' });
       case 'next-panel':
         return movePanel(1);
       case 'previous-panel':
@@ -661,7 +744,6 @@ export class App {
       case 'dark-page':
         return this.changePreferences({ darkPage: !preferences.darkPage });
       case 'typewriter':
-        editor.typewriter = !preferences.typewriter;
         this.changePreferences({ typewriter: !preferences.typewriter });
         return editor.focus();
       case 'zoom-in':
@@ -695,7 +777,7 @@ export class App {
         `workspace-${index}`,
         name === preferences.workspace,
       ]),
-      ['light-theme', preferences.theme === 'light'],
+      ['light-theme', this.isLight],
       ['focus', isFocused],
       ['page-view', preferences.pageView],
       ['typewriter', preferences.typewriter],
@@ -719,6 +801,7 @@ export class App {
       ticked: ticks.filter(([, isTicked]) => isTicked).map(([command]) => command),
       workspaces: this.workspaces.map(({ name }) => name),
       recent: this.home.value?.recent.map(({ name }) => name) ?? [],
+      shortcuts: this.shortcuts.value,
     };
     const text = JSON.stringify(state);
     if (text === this.#lastMenu) return;

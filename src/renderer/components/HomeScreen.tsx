@@ -2,7 +2,7 @@ import { productName } from '../../../package.json';
 import { isWebsite } from '../../shared/platform';
 import type { App } from '../app';
 import { useStore } from '../store';
-import { commandTip } from './controls';
+import { CommandButton, commandTip } from './controls';
 import { formatDay } from './format';
 
 export function HomeScreen({ app }: { app: App }) {
@@ -12,7 +12,12 @@ export function HomeScreen({ app }: { app: App }) {
   if (!home) return null;
   return (
     <main className="home">
-      <h1>{productName}</h1>
+      <header>
+        <h1>{productName}</h1>
+        <CommandButton app={app} command="settings">
+          Settings
+        </CommandButton>
+      </header>
       {advice && <p className="advice">{advice}</p>}
 
       {interrupted && (
@@ -69,7 +74,12 @@ export function HomeScreen({ app }: { app: App }) {
           ))}
         </ul>
       </section>
-      <p className="version">Version {version}</p>
+      <p className="version">
+        Version {version} ·{' '}
+        <button className="link" onClick={() => app.run('restore-backup', 'button')}>
+          Backups of your films
+        </button>
+      </p>
     </main>
   );
 }

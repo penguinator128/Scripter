@@ -192,6 +192,16 @@ test('locked pages keep their numbers, and extra ones become 2A', () => {
   expect(layOut(shorter).labels).toEqual(['1', '2', '3']);
 });
 
+test('prints headings in bold, unless you turn that off', () => {
+  const headings = (boldHeadings?: boolean) => {
+    const page = layOut(script([['scene', 'INT. CAR'], ['subheader', 'LATER'], ['action', 'Rain.']], { boldHeadings })).rowsOn(1);
+    return page.flatMap(({ spans }) => spans).filter(({ bold }) => bold).map(({ text }) => text);
+  };
+  expect(headings()).toEqual(headings(true));
+  expect(headings(true)).toEqual(expect.arrayContaining(['INT. CAR', 'LATER']));
+  expect(headings(false)).toEqual([]);
+});
+
 test('draws a quote in italics inside a box that never splits', () => {
   const layout = layOut(script([action(55), ['quote', 'Be here now.']]));
   const rows = layout.rowsOn(2);

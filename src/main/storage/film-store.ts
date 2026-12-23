@@ -1,6 +1,6 @@
 import { readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { timeBetweenBackups } from '../../shared/film/backups';
+import type { BackupLimits } from '../../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../../shared/film/file';
 import { readIndex } from '../../shared/film/film';
 import { extension, filmName, safeFileName } from '../../shared/film/names';
@@ -53,7 +53,7 @@ export class FilmStore {
 
   constructor(
     folder: string,
-    private readonly backupLimit: () => number,
+    private readonly limits: () => BackupLimits,
   ) {
     this.backups = new CopyFolder(join(folder, 'Backups'));
     this.recovery = new CopyFolder(join(folder, 'Recovery'));
@@ -221,9 +221,9 @@ export class FilmStore {
     if (changedElsewhere) {
       // It must be kept, because it's about to be written over and isn't anywhere else.
       await this.backups.addFile(film.id, film.name, await readFile(film.path!));
-      return this.backups.tidy(this.backupLimit());
+      return this.backups.tidy(this.limits());
     }
-    if (!film.inFile || Date.now() - film.lastBackup < timeBetweenBackups) return;
+    if (!film.inFile || Date.now() - film.lastBackup < this.limits().every) return;
     try {
       await this.#backUp(film.id, film.name, film.inFile);
       film.lastBackup = Date.now();
@@ -234,7 +234,7 @@ export class FilmStore {
 
   async #backUp(id: string, name: string, parts: Parts): Promise<void> {
     await this.backups.add(id, name, parts);
-    await this.backups.tidy(this.backupLimit());
+    await this.backups.tidy(this.limits());
   }
 
   async #keepCopy(film: Film): Promise<void> {

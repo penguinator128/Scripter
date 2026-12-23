@@ -1,16 +1,28 @@
 import type { CopyInfo } from '../bridge';
+import type { Preferences } from '../preferences';
 
-/** How long you write before the version you started with is kept as a backup. */
-export const timeBetweenBackups = 5 * 60 * 1000;
+/** What you've chosen in Settings about backups. */
+export interface BackupLimits {
+  /** How long you write before the version you started with is kept, in milliseconds. */
+  every: number;
+  /** How many of each film's newest backups to keep. */
+  newest: number;
+  bytes: number;
+}
 
-const newestToKeep = 30;
+export const backupLimits = (chosen: Pick<Preferences, 'backupEvery' | 'backupCount' | 'backupLimitMB'>): BackupLimits => ({
+  every: chosen.backupEvery * 60 * 1000,
+  newest: chosen.backupCount,
+  bytes: chosen.backupLimitMB * 1e6,
+});
+
 const day = 24 * 60 * 60 * 1000;
 
 /**
  * Which backups to let go. Each project keeps its newest ones, then one a day before that. If that's
  * still over the limit, the oldest go first, but every project always keeps its newest.
  */
-export function copiesToRemove(newestFirst: CopyInfo[], limitInBytes: number): CopyInfo[] {
+export function copiesToRemove(newestFirst: CopyInfo[], { newest: newestToKeep, bytes }: BackupLimits): CopyInfo[] {
   const remove = new Set<CopyInfo>();
   const kept = new Map<string, number>();
   const daysKept = new Set<string>();
@@ -34,7 +46,7 @@ export function copiesToRemove(newestFirst: CopyInfo[], limitInBytes: number): C
     seen.add(copy.projectId);
   }
   for (const copy of remaining.toReversed()) {
-    if (total <= limitInBytes) break;
+    if (total <= bytes) break;
     if (newest.has(copy)) continue;
     remove.add(copy);
     total -= copy.size;

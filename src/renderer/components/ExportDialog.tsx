@@ -60,8 +60,8 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
         fontFiles(),
         pictureBytes,
       );
-      const ending = part === 'character' ? ` - ${character}` : part === 'scenes' ? ' - chosen scenes' : '';
-      const result = await window.bridge.saveExport(contents, `${title}${ending}`, 'pdf', session.film);
+      const chosenPart = part === 'character' ? character : part === 'scenes' ? 'chosen scenes' : undefined;
+      const result = await window.bridge.saveExport(contents, app.exportName(session, chosenPart), 'pdf', session.film);
       if (result?.kind === 'saved') {
         app.say(savedText(result.name));
         onClose();

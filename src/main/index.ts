@@ -12,8 +12,11 @@ import {
 } from 'electron';
 import { homepage, name as fixedName } from '../../package.json';
 import type { StartInfo, UpdateAnswer } from '../shared/bridge';
+import { coloursFor, lookOf } from '../shared/appearance';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { extension } from '../shared/film/names';
+import type { Preferences } from '../shared/preferences';
+import { shortcutsWith } from '../shared/shortcuts';
 import { installAdvice } from './install-advice';
 import { menuTemplate } from './menu';
 import { Projects } from './projects';
@@ -21,9 +24,9 @@ import { PreferenceFile } from './storage/preferences';
 
 const isMac = process.platform === 'darwin';
 const releasesPage = `${homepage}/releases`;
+const guidePage = `${homepage}#readme`;
 
 let window: BrowserWindow | null = null;
-let menuState: MenuState = startingMenu;
 let isQuitting = false;
 let isReadyToClose = false;
 let closingTimer: NodeJS.Timeout | undefined;
@@ -37,10 +40,20 @@ const dataFolder = app.getPath('userData');
 const preferences = new PreferenceFile(join(dataFolder, 'settings.json'));
 const projects = new Projects(dataFolder, preferences, () => window);
 
+/** The menus while no script is open. */
+const emptyMenu = (): MenuState => ({
+  ...startingMenu,
+  recent: projects.recent().map(({ name }) => name),
+  shortcuts: shortcutsWith(preferences.current.shortcuts),
+});
+let menuState = emptyMenu();
+/** What the menus can do with no window open. They bring one back first. */
+const withoutWindow = new Set<string>(['new', 'open', 'import', 'settings', 'restore-backup']);
+
 function run(command: Command): void {
   // On a Mac the menu stays when the window is closed, so New and Open bring a window back.
   if (!window) {
-    if (command !== 'new' && command !== 'open' && command !== 'import' && !command.startsWith('open-recent')) return;
+    if (!withoutWindow.has(command) && !command.startsWith('open-recent')) return;
     createWindow();
     ipcMain.once('set-menu', () => window?.webContents.send('command', command));
     return;
@@ -98,7 +111,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 480,
     show: false, // Shown once it's drawn, so there's no white flash.
-    backgroundColor: preferences.current.theme === 'light' ? '#e9e9e9' : '#1c1c1c',
+    backgroundColor: coloursFor(lookOf(preferences.current, nativeTheme.shouldUseDarkColors)).window,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -129,7 +142,7 @@ function createWindow(): void {
   });
   created.on('closed', () => {
     window = null;
-    menuState = { ...startingMenu, recent: menuState.recent };
+    menuState = emptyMenu();
     showMenu();
   });
   created.webContents.on('context-menu', (_event, { isEditable, selectionText }) => {
@@ -183,6 +196,11 @@ async function recoverWindow(crashed: BrowserWindow): Promise<void> {
   if (!crashed.isDestroyed()) crashed.reload();
 }
 
+/** The title bar and the computer's own menus go dark or light with the window. */
+function followTheme(theme: Preferences['theme']): void {
+  nativeTheme.themeSource = theme === 'auto' ? 'system' : theme;
+}
+
 function projectIn(commandLine: string[]): string | undefined {
   return commandLine.slice(1).find((part) => part.toLowerCase().endsWith(`.${extension}`));
 }
@@ -191,7 +209,7 @@ function projectIn(commandLine: string[]): string | undefined {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  nativeTheme.themeSource = preferences.current.theme;
+  followTheme(preferences.current.theme);
 
   app.on('second-instance', (_event, commandLine) => {
     if (!window) createWindow();
@@ -229,12 +247,13 @@ if (!app.requestSingleInstanceLock()) {
       if (answer === 'close' && window) close(window);
       if (answer === 'stay') isQuitting = false;
     });
-    // The title bar and the system's own menus follow the window.
-    ipcMain.on('set-theme', (_event, theme: 'dark' | 'light') => {
-      nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
+    ipcMain.on('set-look', (_event, look: { theme: Preferences['theme']; window: string }) => {
+      followTheme(look.theme);
+      window?.setBackgroundColor(look.window);
     });
     ipcMain.handle('check-for-updates', checkForUpdates);
     ipcMain.on('show-licences', () => void showLicences());
+    ipcMain.on('show-guide', () => void shell.openExternal(guidePage).catch(() => {}));
     projects.listen();
 
     showMenu();

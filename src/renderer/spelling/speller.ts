@@ -1,4 +1,4 @@
-import type { Reply, Request } from './worker';
+import type { Language, Reply, Request } from './worker';
 
 /** Checks words on a separate thread, so typing never waits for it. */
 export class Speller {
@@ -9,7 +9,18 @@ export class Speller {
   readonly #suggestions = new Map<string, (suggestions: string[]) => void>();
   #isScheduled = false;
 
-  constructor(private readonly onResults: () => void) {}
+  constructor(
+    private language: Language,
+    private readonly onResults: () => void,
+  ) {}
+
+  /** Changes to another kind of English, and forgets what the last one said. */
+  use(language: Language): void {
+    this.language = language;
+    this.stop();
+    this.#results.clear();
+    this.#asked.clear();
+  }
 
   /** False while the answer isn't known yet. It's called again once it is. */
   isWrong(word: string): boolean {
@@ -49,6 +60,7 @@ export class Speller {
     if (!this.#worker) {
       this.#worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       this.#worker.onmessage = ({ data }: MessageEvent<Reply>) => this.#receive(data);
+      this.#worker.postMessage({ kind: 'use', language: this.language } satisfies Request);
     }
     this.#worker.postMessage(request);
   }

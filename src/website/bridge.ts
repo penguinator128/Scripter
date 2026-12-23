@@ -1,9 +1,9 @@
-import { productName, version } from '../../package.json';
+import { homepage, productName, version } from '../../package.json';
 import type {
-  Bridge, CopyInfo, ExportFormat, Home, ImportResult, OpenResult, OpenSource, SaveResult, StartInfo, UpdateAnswer,
+  Bridge, CopyInfo, ExportFormat, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo, UpdateAnswer,
 } from '../shared/bridge';
 import { biggestImport, readImportFile } from '../shared/convert';
-import { timeBetweenBackups } from '../shared/film/backups';
+import { backupLimits } from '../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
 import { extension, filmName, safeFileName } from '../shared/film/names';
@@ -51,7 +51,7 @@ export class BrowserBridge implements Bridge {
       this.#preferences = readPreferences(await this.#library.setting('preferences'));
       await this.#recoverUnsaved();
       await this.#removeBlank();
-      void this.#library.tidy(this.#preferences.backupLimitMB * 1e6).catch(() => {});
+      void this.#library.tidy(backupLimits(this.#preferences)).catch(() => {});
     } catch {
       advice = `This browser isn’t letting ${productName} save anything. Check that it allows this website to store data, then reload the page.`;
     }
@@ -87,6 +87,8 @@ export class BrowserBridge implements Bridge {
       switch (source.from) {
         case 'recent':
           return await this.#openHere(this.#listed[source.index]!);
+        case 'last':
+          return this.#listed[0] ? await this.#openHere(this.#listed[0]) : { kind: 'cancelled' };
         case 'interrupted': {
           const { id, tries } = tabNote.read()!;
           return await this.#openHere(id, tries + 1);
@@ -209,8 +211,24 @@ export class BrowserBridge implements Bridge {
   async changePreferences(change: Partial<Preferences>): Promise<void> {
     this.#preferences = { ...this.#preferences, ...change };
     await this.#library?.keepSetting('preferences', this.#preferences).catch(() => {});
-    if (change.backupLimitMB) await this.#library?.tidy(change.backupLimitMB * 1e6).catch(() => {});
+    if (change.backupLimitMB || change.backupCount) {
+      await this.#library?.tidy(backupLimits(this.#preferences)).catch(() => {});
+    }
   }
+
+  async getPlaces(): Promise<Places> {
+    const copies = await this.listBackups();
+    const size = copies.reduce((total, copy) => total + copy.size, 0);
+    const used = await navigator.storage?.estimate?.().then(({ usage }) => usage ?? null).catch(() => null);
+    return { folders: null, backups: { count: copies.length, size }, used: used ?? null };
+  }
+
+  /** A website can't choose folders. Files go wherever your browser puts downloads. */
+  async chooseFolder(): Promise<boolean> {
+    return false;
+  }
+  async resetFolder(): Promise<void> {}
+  showFolder(): void {}
 
   /** The page draws its own menus, so there's nothing to pass on. */
   setMenu(): void {}
@@ -219,8 +237,8 @@ export class BrowserBridge implements Bridge {
     document.title = title === productName ? title : `${title} – ${productName}`;
   }
 
-  setTheme(theme: Preferences['theme']): void {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#dcdcdc' : '#1c1c1c');
+  setLook({ bar }: { bar: string }): void {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
   }
 
   finishClosing(): void {}
@@ -238,10 +256,15 @@ export class BrowserBridge implements Bridge {
     window.open('licences.txt', '_blank', 'noopener');
   }
 
+  showGuide(): void {
+    window.open(`${homepage}#readme`, '_blank', 'noopener');
+  }
+
   async needsCopy(film: number): Promise<{ since: number | null } | null> {
     const { record } = this.#films.get(film)!;
     const { copied, createdAt, index, isNew } = record;
-    if (isNew || Date.now() < this.#preferences.remindAfter) return null;
+    const { copyReminders, remindAfter } = this.#preferences;
+    if (isNew || !copyReminders || Date.now() < remindAfter) return null;
     if (!copied) return Date.now() - createdAt > day ? { since: null } : null;
     return index.revision !== copied.revision && Date.now() - copied.at > 7 * day ? { since: copied.at } : null;
   }
@@ -380,7 +403,7 @@ export class BrowserBridge implements Bridge {
     const at = Date.now();
     const changed = Object.fromEntries(Object.entries(parts).filter(([name, bytes]) => stored[name] !== bytes));
     const removed = Object.keys(stored).filter((name) => !(name in parts));
-    const isBackupDue = stored[indexPart] !== undefined && at - open.lastBackup >= timeBetweenBackups;
+    const isBackupDue = stored[indexPart] !== undefined && at - open.lastBackup >= backupLimits(this.#preferences).every;
     const record = { ...open.record, index: readIndex(parts), savedAt: at, pictures: Object.keys(parts).filter(isPicture) };
     try {
       await this.#kept.write(record, changed, removed, isBackupDue ? stored : undefined);
@@ -392,7 +415,7 @@ export class BrowserBridge implements Bridge {
     clearNote(record.id, at);
     if (isBackupDue) {
       open.lastBackup = at;
-      void this.#library!.tidy(this.#preferences.backupLimitMB * 1e6).catch(() => {});
+      void this.#library!.tidy(backupLimits(this.#preferences)).catch(() => {});
     }
     return { kind: 'saved', at, name: record.name, changedElsewhere: false };
   }

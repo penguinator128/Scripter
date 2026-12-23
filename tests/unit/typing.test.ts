@@ -1,10 +1,13 @@
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { describe, expect, test } from 'vitest';
+import { acceptOffer, offerIn, offers } from '../../src/renderer/editor/plugins/offers';
 import {
   changeWithTab,
   elementFromTyping,
   enter,
+  enterWith,
   removeVoiceoverMark,
   setElement,
   toggleDual,
@@ -76,6 +79,46 @@ describe('noticing the element while typing', () => {
     expect(state.doc.child(0).attrs.vo).toBe(true);
     expect(lineTexts(state.doc)).toEqual([['character', 'Narrator']]);
     expect(run(state, removeVoiceoverMark).doc.child(0).attrs.vo).toBe(false);
+  });
+});
+
+describe('working out what a line is only when asked to', () => {
+  /** An editor that's set to Automatic, Ask Me or Off, with a way to type into it. */
+  function editor(detection: 'automatic' | 'ask' | 'off') {
+    const state = EditorState.create({ doc: script([['action', '']]), plugins: [offers(() => detection === 'ask')] });
+    const view = { state, dispatch: (tr: Transaction) => void (view.state = view.state.apply(tr)) } as EditorView;
+    const write = (text: string) => {
+      for (const character of text) {
+        const { from, to } = view.state.selection;
+        if (character === '\n') enterWith(() => detection === 'automatic')(view.state, view.dispatch);
+        else {
+          const smart = elementFromTyping(view.state, from, to, character, detection === 'automatic');
+          view.dispatch(smart ?? view.state.tr.insertText(character, from, to));
+        }
+      }
+    };
+    return { view, write, lines: () => lineTexts(view.state.doc) };
+  }
+
+  test('Off leaves every line the way you typed it', () => {
+    const { view, write, lines } = editor('off');
+    write('INT. CAR\nCUT TO:\nHello');
+    expect(lines()).toEqual([['action', 'INT. CAR'], ['action', 'CUT TO:'], ['action', 'Hello']]);
+    expect(offerIn(view.state)).toBeNull();
+  });
+  test('Ask Me offers, and only changes the line when you say yes', () => {
+    const { view, write, lines } = editor('ask');
+    write('INT. CAR');
+    expect(offerIn(view.state)).toMatchObject({ type: 'scene', name: 'Scene Heading' });
+    expect(lines()).toEqual([['action', 'INT. CAR']]);
+    expect(acceptOffer(view)).toBe(true);
+    expect(lines()).toEqual([['scene', 'INT. CAR']]);
+    expect(offerIn(view.state)).toBeNull();
+  });
+  test('Automatic changes it for you', () => {
+    const { write, lines } = editor('automatic');
+    write('INT. CAR\nThey wait.');
+    expect(lines()).toEqual([['scene', 'INT. CAR'], ['action', 'They wait.']]);
   });
 });
 

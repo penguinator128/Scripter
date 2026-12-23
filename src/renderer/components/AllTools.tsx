@@ -86,7 +86,7 @@ export function AllTools(props: {
                 const { name, hint } = toolInfo(tool) as { name: string; hint?: string };
                 const isChosen = chosen.includes(tool);
                 const icon = tool === 'element-menu' ? 'elements' : tool === 'text-size' ? 'text-size' : iconFor(tool);
-                const keys = tool === 'element-menu' || tool === 'text-size' ? '' : shortcutText(tool, app.info.isMac);
+                const keys = tool === 'element-menu' || tool === 'text-size' ? '' : shortcutText(app, tool);
                 return (
                   <li key={tool} onPointerDown={onDrag(tool)}>
                     <button className="use" onClick={() => use(tool)} {...tip(name, hint, keys)}>

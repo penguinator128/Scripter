@@ -1,4 +1,4 @@
-import { type Command, type MenuState, shortcuts } from './commands';
+import type { Command, MenuState } from './commands';
 import { panelNames, panels } from './panels';
 import { elementChoices, extensions } from './script/elements';
 
@@ -26,7 +26,7 @@ const separator: MenuItem = { label: '', kind: 'separator' };
 /** The menu bar, without the menus only a Mac has. Only add an item here once it does something. */
 export function menuBar(state: MenuState, where: { appName: string; isMac: boolean; isWebsite?: boolean }): MenuItem[] {
   const { appName, isMac, isWebsite } = where;
-  const always = (label: string, command: Command): MenuItem => ({ label, command, keys: shortcuts[command] });
+  const always = (label: string, command: Command): MenuItem => ({ label, command, keys: state.shortcuts[command] });
   /** Only available while you're working on a script. */
   const item = (label: string, command: Command): MenuItem => ({
     ...always(label, command),
@@ -50,7 +50,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     separator,
     item('Save Now', 'save'),
     item(isWebsite ? 'Download a Copy…' : 'Save As…', 'save-as'),
-    item('Restore Backup…', 'restore-backup'),
+    always('Restore Backup…', 'restore-backup'),
     item('Back to Home', 'home'),
     separator,
     item('Title Page…', 'title-page'),
@@ -64,6 +64,8 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('Export Final Draft…', 'export-fdx'),
     item('Export Fountain…', 'export-fountain'),
   ];
+  // On a Mac it's in the app's own menu, where every Mac app keeps it.
+  if (isWebsite || !isMac) file.push(separator, always('Settings…', 'settings'));
   if (!isWebsite) file.push(separator, isMac ? { label: 'Close', system: 'close' } : { label: 'Exit', system: 'quit' });
 
   const edit: MenuItem[] = [

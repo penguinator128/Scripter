@@ -3,6 +3,7 @@ import type { SaveResult } from '../shared/bridge';
 import { newId } from '../shared/id';
 import { type FilmIndex, readIndex, scriptIn, writeIndex, writeScript } from '../shared/film/film';
 import { type FilmChange, indexPart, isPicture, type Parts, picturesIn, scriptPart } from '../shared/film/parts';
+import { isWebsite } from '../shared/platform';
 import type { Preferences } from '../shared/preferences';
 import { count } from '../shared/script/scenes';
 import { hasTitlePage } from '../shared/script/title-page';
@@ -46,7 +47,7 @@ export class Session {
     readonly film: number,
     parts: Parts,
     name: string,
-    preferences: Preferences,
+    private readonly preferences: Store<Preferences>,
     status: SaveStatus = null,
   ) {
     this.#index = readIndex(parts);
@@ -62,13 +63,12 @@ export class Session {
     this.#savedDoc = doc;
     this.editor = new ScriptEditor({
       doc,
-      spellcheck: preferences.spellcheck,
-      words: preferences.words,
+      preferences: () => preferences.value,
       onChange: () => this.#scheduleSave(),
       onMistakeClick: (mistake, x, y) => void this.#showSpellingMenu({ mistake, x, y, suggestions: null }),
     });
     const { place } = this.#entry;
-    if (place) this.editor.goToPlace(place);
+    if (place && preferences.value.openAtPlace) this.editor.goToPlace(place);
   }
 
   get id(): string {
@@ -235,9 +235,13 @@ export class Session {
     return null;
   }
 
-  /** A big film takes longer to write, so it's written less often. The safety copy never waits. */
+  /**
+   * When its file can next be written. That's as often as you've chosen, and a big film takes longer
+   * to write, so it's written less often. The safety copy never waits.
+   */
   get #nextFull(): number {
-    return this.#lastFull + Math.min(this.#tookFull * 10, 20_000);
+    const chosen = isWebsite ? 0 : this.preferences.value.autosave * 1000;
+    return this.#lastFull + Math.max(chosen, Math.min(this.#tookFull * 10, 20_000));
   }
 
   /** Saves shortly after you stop typing, and every second while you keep going. */

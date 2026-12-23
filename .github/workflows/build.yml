@@ -38,11 +38,11 @@ jobs:
         include:
           - browser: Chrome
             project: chrome
-            engine: chromium
           - browser: Safari
             project: safari
-            engine: webkit
     runs-on: ubuntu-24.04
+    # Has the browsers inside already. Its version has to match @playwright/test in package.json.
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -51,7 +51,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build:website
       - run: npx playwright test --config playwright.website.config.ts --project=${{ matrix.project }}
       - name: Keep the details of anything that failed

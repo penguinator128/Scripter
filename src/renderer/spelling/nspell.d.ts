@@ -1,5 +1,5 @@
 declare module 'nspell' {
-  interface Dictionary {
+  export interface Dictionary {
     correct(word: string): boolean;
     suggest(word: string): string[];
     add(word: string): Dictionary;

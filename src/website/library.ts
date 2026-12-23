@@ -1,5 +1,5 @@
 import type { CopyInfo } from '../shared/bridge';
-import { copiesToRemove } from '../shared/film/backups';
+import { type BackupLimits, copiesToRemove } from '../shared/film/backups';
 import type { FilmIndex } from '../shared/film/film';
 import { isPicture, type Parts } from '../shared/film/parts';
 
@@ -111,8 +111,8 @@ export class Library {
   }
 
   /** Lets old backups go once there are too many, then any pictures that nothing uses any more. */
-  async tidy(limitInBytes: number): Promise<void> {
-    const unwanted = copiesToRemove(await this.backups(), limitInBytes);
+  async tidy(limits: BackupLimits): Promise<void> {
+    const unwanted = copiesToRemove(await this.backups(), limits);
     if (unwanted.length > 0) {
       await this.#change(['backups', 'parts'], ({ backups, parts }) => {
         for (const { key } of unwanted) {

@@ -7,7 +7,7 @@ export type ToolName = Command | 'element-menu' | 'text-size';
 const icons: Partial<Record<Command, IconName>> = {
   new: 'new', open: 'folder', import: 'import', home: 'home', save: 'save', 'save-as': 'save-as',
   'restore-backup': 'history', 'title-page': 'title', 'export-pdf': 'export', 'export-fdx': 'export', 'export-fountain': 'export',
-  undo: 'undo', redo: 'redo', bold: 'bold', italic: 'italic', underline: 'underline',
+  settings: 'settings', undo: 'undo', redo: 'redo', bold: 'bold', italic: 'italic', underline: 'underline',
   find: 'find', 'find-next': 'down', 'find-previous': 'up',
   'choose-element': 'elements', dual: 'dual',
   'element-scene': 'scene', 'element-action': 'action', 'element-character': 'character',

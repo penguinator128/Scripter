@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dualColumns, papers } from '../../shared/script/layout';
 import { titleSheet } from '../../shared/script/sheets';
 import { hasTitlePage } from '../../shared/script/title-page';
@@ -13,7 +13,8 @@ import { SheetView } from './SheetView';
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus } = useStore(app.preferences);
+  const isFocused = useStore(app.isFocused);
   const isFinding = useStore(app.isFinding);
   const page = useRef<HTMLDivElement>(null);
   const paper = papers[settings.paper];
@@ -40,8 +41,17 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   return (
     <div className="desk-area">
       {isFinding && <FindBar app={app} session={session} />}
-      <div className="desk" data-typewriter={typewriter || undefined}>
-        <div className={['pages', pageView ? 'paged' : 'continuous', darkPage && 'dark'].filter(Boolean).join(' ')}>
+      <div
+        className="desk"
+        data-typewriter={typewriter || undefined}
+        data-highlight={highlightLine || undefined}
+        data-fade={(fadeInFocus && isFocused) || undefined}
+      >
+        <div
+          className={['pages', pageView ? 'paged' : 'continuous', darkPage && 'dark', !settings.boldHeadings && 'plain-headings']
+            .filter(Boolean)
+            .join(' ')}
+        >
           {pageView && hasTitlePage(settings.titlePage) && (
             <button
               className="title-sheet"
@@ -64,19 +74,18 @@ export function Desk({ app, session }: { app: App; session: Session }) {
         </div>
       </div>
       <SuggestionList session={session} />
+      <OfferBox session={session} />
     </div>
   );
 }
 
-function SuggestionList({ session }: { session: Session }) {
-  const { editor } = session;
-  const { suggestions } = useStore(editor.snapshot);
-  const list = useRef<HTMLUListElement>(null);
+/** Keeps a small box beside some words, under them if it fits, while everything scrolls. */
+function useBesideText(box: RefObject<HTMLElement | null>, { view }: Session['editor'], pos: number | undefined): void {
   useLayoutEffect(() => {
-    if (!suggestions) return;
+    if (pos === undefined) return;
     const place = () => {
-      const { style, offsetHeight, parentElement } = list.current!;
-      const { left, top, bottom } = editor.view.coordsAtPos(suggestions.from);
+      const { style, offsetHeight, parentElement } = box.current!;
+      const { left, top, bottom } = view.coordsAtPos(pos);
       const gap = 4;
       const fitsBelow = bottom + gap + offsetHeight <= parentElement!.getBoundingClientRect().bottom;
       style.left = `${left}px`;
@@ -86,7 +95,35 @@ function SuggestionList({ session }: { session: Session }) {
     // Scrolling doesn't bubble, so this listens on the way down to whatever scrolls.
     document.addEventListener('scroll', place, true);
     return () => document.removeEventListener('scroll', place, true);
-  }, [suggestions, editor]);
+  });
+}
+
+/** What Scripter thinks a line is, when you've asked it to check with you first. */
+function OfferBox({ session: { editor } }: { session: Session }) {
+  const { offer } = useStore(editor.snapshot);
+  const box = useRef<HTMLDivElement>(null);
+  useBesideText(box, editor, offer ? offer.pos + 1 : undefined);
+  if (!offer) return null;
+  return (
+    <div ref={box} className="suggestions offer" role="status">
+      <button
+        onMouseDown={(event) => {
+          event.preventDefault();
+          editor.acceptOffer();
+        }}
+      >
+        Make this a {offer.name}?
+      </button>
+      <p className="tip">Tab for yes · Esc for no</p>
+    </div>
+  );
+}
+
+function SuggestionList({ session }: { session: Session }) {
+  const { editor } = session;
+  const { suggestions } = useStore(editor.snapshot);
+  const list = useRef<HTMLUListElement>(null);
+  useBesideText(list, editor, suggestions?.from);
   if (!suggestions) return null;
   return (
     <ul ref={list} className="suggestions" role="listbox" aria-label="Suggestions">
