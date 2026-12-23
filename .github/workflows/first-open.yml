@@ -1,0 +1,52 @@
+# TEMPORARY: records what a Mac says the first time someone opens a downloaded copy, so the
+# README can describe it correctly. Removed once that's known.
+name: First open
+on: push
+permissions:
+  actions: read
+jobs:
+  first-open:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { download: mac-apple-silicon, runner: macos-15 }
+          - { download: mac-apple-silicon, runner: macos-26 }
+          - { download: mac-intel, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: download-${{ matrix.download }}
+          path: download
+          run-id: 51271939981
+          github-token: ${{ github.token }}
+      - name: Open it like a browser download
+        run: |
+          cat > read.swift <<'SWIFT'
+          import AppKit
+          import Vision
+          let image = NSImage(contentsOfFile: CommandLine.arguments[1])!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+          let request = VNRecognizeTextRequest()
+          request.recognitionLevel = .accurate
+          try VNImageRequestHandler(cgImage: image).perform([request])
+          for line in request.results ?? [] { print("   |", line.topCandidates(1)[0].string) }
+          SWIFT
+          swiftc -O read.swift -o read
+          app=/Applications/Scripter.app
+          echo "== this Mac"; sw_vers -productVersion; spctl --status || true
+          hdiutil attach download/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/disk" >/dev/null
+          cp -R "$RUNNER_TEMP/disk/Scripter.app" /Applications/
+          # Mark it the way Safari marks a download. This makes macOS stricter, not looser.
+          xattr -r -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
+          echo "== signature"; codesign -dv "$app" 2>&1 | grep -E "Signature|TeamIdentifier|flags" || true
+          echo "== Gatekeeper's verdict"; spctl --assess --type execute --verbose=4 "$app" 2>&1 || true
+          screencapture -x before.png; echo "== screen before opening"; ./read before.png
+          (open "$app" > /dev/null 2>&1 &)
+          sleep 15
+          screencapture -x first.png; echo "== screen after opening"; ./read first.png
+          echo "== is Scripter running?"; pgrep -fl "$app/Contents/MacOS" || echo "no"
+          (open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" > /dev/null 2>&1 &)
+          sleep 12
+          screencapture -x settings.png; echo "== Privacy & Security"; ./read settings.png
