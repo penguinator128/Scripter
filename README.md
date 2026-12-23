@@ -39,13 +39,14 @@ You need macOS 13 (Ventura) or newer.
 
 ### The first time you open it
 
-Your Mac will say it couldn't check Scripter for malware. That's expected: Apple only checks apps from developers with a paid Apple account, and this project doesn't have one yet.
+Your Mac will say **"Scripter" Not Opened**, and that Apple could not verify it's free of malware. That's expected: Apple only checks apps from developers with a paid Apple account, and this project doesn't have one yet.
 
-1. Click **Done**
+1. Click **Done**, not **Move to Bin** (or **Move to Trash**)
 2. Open **System Settings → Privacy & Security**
-3. Scroll down to the message about Scripter and click **Open Anyway**
-   - The button is there for about an hour after you try to open the app
-4. Click **Open Anyway** again, then enter your password
+3. Scroll down to **Security**
+   - Find the line that says "Scripter" was blocked to protect your Mac
+   - Click **Open Anyway**. The button is there for about an hour after you try to open the app.
+4. If your Mac asks again, choose **Open Anyway**, then enter your password
 
 Expect to do this once for each new version. Apple explains it here: [Safely open apps on your Mac](https://support.apple.com/en-us/102445).
 
