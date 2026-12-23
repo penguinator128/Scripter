@@ -1,0 +1,311 @@
+import { baseKeymap, chainCommands, toggleMark } from 'prosemirror-commands';
+import { history, redo, undo } from 'prosemirror-history';
+import { keymap } from 'prosemirror-keymap';
+import { Fragment, type Node, Slice } from 'prosemirror-model';
+import {
+  type Command as EditorCommand,
+  EditorState,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
+import { choiceFor, type ElementChoice, type Extension } from '../../shared/script/elements';
+import type { Layout } from '../../shared/script/layout';
+import { cueText, headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
+import { lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
+import { Speller } from '../spelling/speller';
+import { Store } from '../store';
+import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
+import { permanentIds } from './plugins/ids';
+import { layoutOf, pages } from './plugins/pages';
+import { markRevisions, unmarked } from './plugins/revisions';
+import { setSpotlight, spotlight } from './plugins/spotlight';
+import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
+import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
+import { goToScene, sceneAt } from './scene-commands';
+import {
+  changeWithTab,
+  currentLine,
+  elementFromTyping,
+  enter,
+  insertLineBreak,
+  removeVoiceoverMark,
+  setElement,
+  toggleDual,
+  toggleExtension,
+} from './typing';
+
+/** Everything the panels need to draw themselves. There's one script, and this describes it. */
+export interface ScriptSnapshot {
+  doc: Node;
+  settings: ScriptSettings;
+  layout: Layout;
+  scenes: Scene[];
+  scene: Scene | undefined;
+  page: number;
+  element: ElementChoice | null;
+  marks: { bold: boolean; italic: boolean; underline: boolean };
+  suggestions: Suggestions | null;
+  find: FindState;
+}
+
+export interface SpellingMenu {
+  mistake: Mistake;
+  x: number;
+  y: number;
+  suggestions: string[] | null;
+}
+
+interface EditorOptions {
+  doc: Node;
+  spellcheck: boolean;
+  words: string[];
+  onChange: () => void;
+  onMistakeClick: (mistake: Mistake, x: number, y: number) => void;
+}
+
+type MarkName = 'bold' | 'italic' | 'underline';
+
+export class ScriptEditor {
+  readonly view: EditorView;
+  readonly snapshot: Store<ScriptSnapshot>;
+  typewriter = false;
+  readonly #speller: Speller;
+
+  constructor(options: EditorOptions) {
+    this.#speller = new Speller(() => {
+      if (!this.view.isDestroyed) this.setSpelling({});
+    });
+    const state = EditorState.create({
+      doc: options.doc,
+      selection: Selection.atStart(options.doc),
+      plugins: [
+        suggestions(),
+        keymap({
+          Enter: enter,
+          'Shift-Enter': insertLineBreak,
+          Tab: changeWithTab(1),
+          'Shift-Tab': changeWithTab(-1),
+          Backspace: chainCommands(removeVoiceoverMark, baseKeymap.Backspace!),
+        }),
+        keymap(withoutEnter(baseKeymap)),
+        // Undo goes all the way back to when you opened the project.
+        history({ depth: Infinity }),
+        permanentIds(),
+        markRevisions(),
+        ...pages(),
+        spelling(this.#speller, options.spellcheck, options.words),
+        find(),
+        spotlight(),
+      ],
+    });
+
+    this.view = new EditorView(null, {
+      state,
+      attributes: { 'aria-label': 'Script', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'false' },
+      dispatchTransaction: (tr) => {
+        const next = this.view.state.apply(tr);
+        this.view.updateState(next);
+        this.snapshot.set(describe(next, this.snapshot.value));
+        if (tr.docChanged) options.onChange();
+      },
+      handleTextInput: (view, from, to, text) => {
+        const tr = elementFromTyping(view.state, from, to, text);
+        if (tr) view.dispatch(tr.scrollIntoView());
+        return tr !== null;
+      },
+      handlePaste: (view, event) => {
+        // Text from other apps comes in as plain words, without their fonts and layout.
+        const html = event.clipboardData?.getData('text/html');
+        const text = event.clipboardData?.getData('text/plain');
+        if (!html || !text || html.includes('data-pm-slice')) return false;
+        return view.pasteText(text);
+      },
+      clipboardTextParser: (text, $context) => parsePlainText(text, $context.parent),
+      clipboardTextSerializer: (slice) => plainText(slice.content),
+      handleScrollToSelection: (view) => this.typewriter && centreCursor(view),
+      handleDOMEvents: {
+        contextmenu: (view, event) => {
+          const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const mistake = place && mistakeAt(view.state, place.pos);
+          if (!mistake) return false;
+          event.preventDefault();
+          const word = view.coordsAtPos(mistake.from);
+          options.onMistakeClick(mistake, word.left, word.bottom + 4);
+          return true;
+        },
+      },
+    });
+    this.snapshot = new Store(describe(state, null));
+  }
+
+  get state(): EditorState {
+    return this.view.state;
+  }
+
+  get doc(): Node {
+    return this.view.state.doc;
+  }
+
+  /** Applies a change to the script. Null means there was nothing to do. */
+  apply(change: Transaction | null): boolean {
+    if (change) this.view.dispatch(change);
+    return change !== null;
+  }
+
+  run(command: EditorCommand): boolean {
+    return command(this.view.state, this.view.dispatch, this.view);
+  }
+
+  focus(): void {
+    this.view.focus();
+  }
+
+  undo = () => this.run(undo);
+  redo = () => this.run(redo);
+  toggleDual = () => this.run(toggleDual);
+  setElement = (choice: ElementChoice) => this.run(setElement(choice));
+  toggleExtension = (extension: Extension) => this.run(toggleExtension(extension));
+  toggleMark = (mark: MarkName) => this.run(toggleMark(schema.marks[mark]));
+  acceptSuggestion = (index: number) => accept(this.view, index);
+
+  changeSettings(change: Partial<ScriptSettings>): void {
+    const tr = this.state.tr;
+    for (const [name, value] of Object.entries(change)) tr.setDocAttribute(name, value);
+    this.apply(tr);
+  }
+
+  /** Swaps in an older version as one change, so Undo brings this one back. */
+  replaceScript(doc: Node): void {
+    const tr = this.state.tr.replaceWith(0, this.doc.content.size, doc.content);
+    for (const [name, value] of Object.entries(doc.attrs)) tr.setDocAttribute(name, value);
+    this.apply(tr.setSelection(Selection.atStart(tr.doc)).setMeta(unmarked, true));
+  }
+
+  showScene(id: string): void {
+    if (!this.apply(goToScene(this.state, id))) return;
+    this.#scrollToSelection();
+  }
+
+  showLine(id: string): void {
+    let found = -1;
+    this.doc.descendants((node, pos) => {
+      if (node.attrs.id === id) found = pos;
+      return found < 0;
+    });
+    if (found < 0) return;
+    const end = found + this.doc.nodeAt(found)!.nodeSize - 1;
+    this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, end)));
+    this.#scrollToSelection();
+  }
+
+  /** Lights up a line and brings it into view, without moving your cursor. */
+  light(id: string | null): void {
+    this.apply(setSpotlight(this.state, id));
+    if (id) this.view.dom.querySelector('.spotlight')?.scrollIntoView({ block: 'center' });
+  }
+
+  #scrollToSelection(): void {
+    const { selection } = this.state;
+    const pos = selection instanceof NodeSelection ? selection.from : selection.$head.before();
+    const element = this.view.nodeDOM(pos);
+    if (element instanceof HTMLElement) element.scrollIntoView({ block: 'start' });
+  }
+
+  search(search: Search | null): void {
+    this.apply(setSearch(this.state, search));
+  }
+
+  selectMatch(direction: 1 | -1): boolean {
+    return this.apply(selectMatch(this.state, direction));
+  }
+
+  setSpelling(change: { isOn?: boolean; words?: string[] }): void {
+    this.apply(changeSpelling(this.state, change));
+  }
+
+  suggestSpellings(word: string): Promise<string[]> {
+    return this.#speller.suggest(word);
+  }
+
+  replaceText(from: number, to: number, text: string): void {
+    this.apply(this.state.tr.insertText(text, from, to));
+  }
+
+  close(): void {
+    this.#speller.stop();
+    this.view.destroy();
+  }
+}
+
+function withoutEnter(bindings: Record<string, EditorCommand>): Record<string, EditorCommand> {
+  const { Enter: _enter, ...others } = bindings;
+  return others;
+}
+
+function describe(state: EditorState, before: ScriptSnapshot | null): ScriptSnapshot {
+  const { doc, selection } = state;
+  const isSameDoc = before?.doc === doc;
+  const scenes = isSameDoc ? before.scenes : listScenes(doc);
+  const layout = layoutOf(state);
+  const line = currentLine(state);
+  // An omitted scene is selected as a whole, and its far end already belongs to the next scene.
+  const place = selection instanceof NodeSelection ? selection.from : selection.head;
+  const marksHere = state.storedMarks ?? selection.$head.marks();
+  const has = (mark: MarkName) =>
+    selection.empty
+      ? schema.marks[mark].isInSet(marksHere) !== undefined
+      : doc.rangeHasMark(selection.from, selection.to, schema.marks[mark]);
+  return {
+    doc,
+    settings: settingsOf(doc),
+    layout,
+    scenes,
+    scene: sceneAt(scenes, place),
+    page: layout.pageAt(place),
+    element: line && choiceFor(lineOf(line.node).type, lineOf(line.node).vo),
+    marks: { bold: has('bold'), italic: has('italic'), underline: has('underline') },
+    suggestions: suggestionsIn(state),
+    find: findStateOf(state),
+  };
+}
+
+/** Each line of plain text becomes a line in the script. Only INT. and EXT. are recognised. */
+function parsePlainText(text: string, line: Node): Slice {
+  const isInsideLine = line.type.name === 'line';
+  const lines = text
+    .split(/\r\n?|\n/)
+    .map((part) => part.trimEnd())
+    .filter((part) => part.trim());
+  if (lines.length === 1 && isInsideLine) {
+    return new Slice(Fragment.from(schema.text(lines[0]!)), 0, 0);
+  }
+  const nodes = lines.map((part) =>
+    newLine(headingPrefix.test(part) ? 'scene' : 'action', part.replaceAll('\t', ' ')),
+  );
+  return new Slice(Fragment.from(nodes), isInsideLine ? 1 : 0, isInsideLine ? 1 : 0);
+}
+
+function plainText(content: Fragment): string {
+  const lines: string[] = [];
+  const add = (node: Node) => {
+    if (node.type.name === 'line') lines.push(lineOf(node).vo ? cueText(node) : node.textContent);
+    else if (node.isText || node.type.name === 'lineBreak') {
+      lines.push((lines.pop() ?? '') + node.textContent);
+    } else node.forEach(add);
+  };
+  content.forEach(add);
+  return lines.join('\n');
+}
+
+/** Typewriter mode: the page moves, and the line you're on stays in the middle. */
+function centreCursor(view: EditorView): boolean {
+  const scroller = view.dom.closest('.desk');
+  if (!scroller) return false;
+  const cursor = view.coordsAtPos(view.state.selection.head);
+  const { top, height } = scroller.getBoundingClientRect();
+  scroller.scrollTop += (cursor.top + cursor.bottom) / 2 - (top + height * 0.45);
+  return true;
+}

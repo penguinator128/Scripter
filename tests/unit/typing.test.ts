@@ -1,0 +1,150 @@
+import type { Node } from 'prosemirror-model';
+import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { describe, expect, test } from 'vitest';
+import {
+  changeWithTab,
+  elementFromTyping,
+  enter,
+  removeVoiceoverMark,
+  setElement,
+  toggleDual,
+  toggleExtension,
+} from '../../src/renderer/editor/typing';
+import { lineTexts, script } from '../helpers/script';
+
+/** Puts the cursor in a line. By default it goes at the end of the last line. */
+function open(doc: Node, line = -1, offset?: number): EditorState {
+  const positions: { pos: number; size: number }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'line') positions.push({ pos, size: node.content.size });
+  });
+  const { pos, size } = positions.at(line)!;
+  return EditorState.create({ doc, selection: TextSelection.create(doc, pos + 1 + (offset ?? size)) });
+}
+
+function run(state: EditorState, command: Command): EditorState {
+  let next = state;
+  command(state, (tr) => (next = state.apply(tr)));
+  return next;
+}
+
+/** Types the way the real editor does, one character at a time. */
+function type(state: EditorState, text: string): EditorState {
+  for (const character of text) {
+    if (character === '\n') state = run(state, enter);
+    else if (character === '\t') state = run(state, changeWithTab(1));
+    else {
+      const { from, to } = state.selection;
+      const smart: Transaction | null = elementFromTyping(state, from, to, character);
+      state = state.apply(smart ?? state.tr.insertText(character, from, to));
+    }
+  }
+  return state;
+}
+
+test('writes a scene using only Enter and Tab', () => {
+  const typed = type(
+    open(script([['scene', '']])),
+    'INT. ROOM - NIGHT\nRain on the window.\n\tSam\n(quietly)\nYou came back.\n\tCUT TO:',
+  );
+  expect(lineTexts(typed.doc)).toEqual([
+    ['scene', 'INT. ROOM - NIGHT'],
+    ['action', 'Rain on the window.'],
+    ['character', 'Sam'],
+    ['parenthetical', '(quietly)'],
+    ['dialogue', 'You came back.'],
+    ['character', 'CUT TO:'],
+  ]);
+});
+
+describe('noticing the element while typing', () => {
+  test('INT. and EXT. become scene headings', () => {
+    const doc = type(open(script([['action', '']])), 'ext. park').doc;
+    expect(lineTexts(doc)).toEqual([['scene', 'ext. park']]);
+  });
+  test('a word that only starts with int stays as action', () => {
+    expect(lineTexts(type(open(script([['action', '']])), 'Into the dark. Int').doc)).toEqual([
+      ['action', 'Into the dark. Int'],
+    ]);
+  });
+  test('CUT TO: becomes a transition, and a scene heading follows', () => {
+    const doc = type(open(script([['action', '']])), 'CUT TO:\nINT. CAR').doc;
+    expect(lineTexts(doc)).toEqual([['transition', 'CUT TO:'], ['scene', 'INT. CAR']]);
+  });
+  test.each(['(V.O.)', '(vo)', '(voiceover)'])('%s becomes the V.O. marker', (mark) => {
+    const state = type(open(script([['character', '']])), `Narrator ${mark}`);
+    expect(state.doc.child(0).attrs.vo).toBe(true);
+    expect(lineTexts(state.doc)).toEqual([['character', 'Narrator']]);
+    expect(run(state, removeVoiceoverMark).doc.child(0).attrs.vo).toBe(false);
+  });
+});
+
+describe('Enter', () => {
+  test('in the middle of a line splits it without losing a character', () => {
+    const state = run(open(script([['dialogue', 'You came back.']]), 0, 4), enter);
+    expect(lineTexts(state.doc)).toEqual([['dialogue', 'You '], ['dialogue', 'came back.']]);
+    expect(state.doc.child(0).attrs.id).not.toBe(state.doc.child(1).attrs.id);
+  });
+  test('at the start of a line makes room above it', () => {
+    const doc = script([['scene', 'INT. CAR']]);
+    const state = run(open(doc, 0, 0), enter);
+    expect(lineTexts(state.doc)).toEqual([['action', ''], ['scene', 'INT. CAR']]);
+    expect(state.doc.child(1).attrs.id).toBe(doc.child(0).attrs.id);
+  });
+  test('on an empty line changes the element instead of piling up blank lines', () => {
+    const state = run(open(script([['dialogue', 'Hi.'], ['character', '']])), enter);
+    expect(lineTexts(state.doc)).toEqual([['dialogue', 'Hi.'], ['action', '']]);
+  });
+});
+
+test('changing the element and back leaves the words and the scene details alone', () => {
+  const doc = script([['scene', 'INT. CAR']]);
+  const info = { synopsis: 'They leave.', notes: '', label: null, status: null };
+  let state = open(doc);
+  state = state.apply(state.tr.setNodeAttribute(0, 'scene', info));
+  for (const choice of ['parenthetical', 'voiceover', 'shot', 'scene'] as const) {
+    state = run(state, setElement(choice));
+  }
+  expect(lineTexts(state.doc)).toEqual([['scene', 'INT. CAR']]);
+  expect(state.doc.child(0).attrs.scene).toEqual(info);
+});
+
+test('dual dialogue puts two speeches side by side, and splits them again', () => {
+  const doc = script([
+    ['character', 'SAM'], ['dialogue', 'Stop.'],
+    ['character', 'ALEX'], ['parenthetical', '(over)'], ['dialogue', 'Go.'],
+    ['action', 'Silence.'],
+  ]);
+  const dual = run(open(doc, 1), toggleDual);
+  expect(dual.doc.child(0).type.name).toBe('dual');
+  expect(lineTexts(dual.doc)).toEqual(lineTexts(doc));
+  dual.doc.check();
+  expect(run(dual, toggleDual).doc.eq(doc)).toBe(true);
+  // From the second speech it finds the one before it.
+  expect(run(open(doc, 4), toggleDual).doc.child(0).type.name).toBe('dual');
+  // There's nothing to pair a lone line of action with.
+  expect(toggleDual(open(doc, 5))).toBe(false);
+});
+
+test('FADE IN: and INTERCUT are noticed, and a scene heading follows FADE IN:', () => {
+  const doc = type(open(script([['action', '']])), 'FADE IN:\nINT. CAR\nINTERCUT - PHONE CALL\n').doc;
+  expect(lineTexts(doc)).toEqual([
+    ['fade', 'FADE IN:'], ['scene', 'INT. CAR'], ['intercut', 'INTERCUT - PHONE CALL'], ['action', ''],
+  ]);
+  expect(lineTexts(type(open(script([['action', '']])), 'Intercut with her.\n').doc)[0]![0]).toBe('action');
+});
+
+test('adds, swaps and removes what follows a name, from anywhere in the speech', () => {
+  let state = open(script([['voiceover', 'Sam'], ['parenthetical', '(low)'], ['dialogue', 'Hi.']]));
+  const cue = () => [state.doc.child(0).textContent, state.doc.child(0).attrs.vo];
+  state = run(state, toggleExtension("(CONT'D)"));
+  expect(cue()).toEqual(["Sam (V.O.) (CONT'D)", false]);
+  state = run(state, toggleExtension('(O.S.)'));
+  expect(cue()).toEqual(["Sam (O.S.) (CONT'D)", false]);
+  state = run(state, toggleExtension('(O.S.)'));
+  state = run(state, toggleExtension("(CONT'D)"));
+  expect(cue()).toEqual(['Sam', false]);
+  state = run(state, toggleExtension('(V.O.)'));
+  expect(cue()).toEqual(['Sam', true]);
+  expect(toggleExtension('(O.S.)')(open(script([['action', 'Rain.']])))).toBe(false);
+});

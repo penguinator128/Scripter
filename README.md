@@ -1,2 +1,197 @@
 # Scripter
-script writing
+
+Screenwriting and pre-production for short films.
+
+**Write → Clean up → Plan → Shot list → Export**
+
+- Works offline, with no account
+- No AI, and no tracking
+- It only ever formats what you write. It never adds or rewrites your words.
+- [PROGRESS.md](PROGRESS.md) lists what's done and what's next
+
+---
+
+## Install it
+
+Made for Macs with an Apple chip (M1 or newer), on the latest macOS.
+
+1. **Download it**
+   - Open the [Releases page](https://github.com/penguinator128/Scripter/releases)
+   - Under the newest version, click the file ending in `Mac-Apple-silicon.dmg`
+   - Ignore the two "Source code" files
+2. **Install it**
+   - Open the file you downloaded
+   - Drag Scripter onto the Applications folder
+3. **Open it the first time**
+   - In your Applications folder, **right-click Scripter and choose Open**
+   - If your Mac offers an **Open** button, click it and you're done
+   - Newer versions of macOS stop it here instead, so follow the next section
+4. **Tidy up** to save storage
+   - Eject the Scripter disk
+   - Move the `.dmg` file to the Bin
+
+### If your Mac says "Scripter" Not Opened
+
+That's expected. Apple only checks apps from developers with a paid Apple account, and this project doesn't have one yet.
+
+1. Click **Done**, not **Move to Bin** (or **Move to Trash**)
+2. Open **System Settings → Privacy & Security**
+3. Scroll down to **Security**
+   - Find the line that says "Scripter" was blocked to protect your Mac
+   - Click **Open Anyway**. The button is there for about an hour after you try to open the app.
+4. If your Mac asks again, choose **Open Anyway**, then enter your password
+
+Expect to do this once for each new version. Apple explains it here: [Safely open apps on your Mac](https://support.apple.com/en-us/102445).
+
+### If your Mac belongs to a school or workplace
+
+- It might ask for an administrator's password, or not offer **Open Anyway** at all
+- If that happens, stop there and ask the IT team to approve it. It's their setting to change.
+- These details may help them:
+  - App ID: `io.github.penguinator128.scripter`
+  - Signature: ad-hoc, and not notarised by Apple
+  - Internet: the app makes no connections of its own. **Help → Check for Updates** opens a page in your browser.
+
+---
+
+## Write your first script
+
+1. Choose **New Script** and start typing
+   - Type `int.` or `ext.` to start a scene heading
+   - **Enter** moves on to what usually comes next
+   - **Tab** changes what the line is, such as Action to Character
+   - The icons along the top do the same. The lit one shows what your line is now.
+2. Choose **File → Save** to pick where the file goes
+   - After that it saves by itself, a moment after you stop typing
+3. Choose **Export PDF** to see the finished pages, then save them
+
+| To do this | Press |
+|---|---|
+| Choose what the line is | ⌘K |
+| Scene heading, action, character | ⌘1, ⌘2, ⌘3 |
+| Voiceover | ⌘8, or type `(V.O.)` after the name |
+| New row in the same line | Shift+Enter |
+| Two people speaking at once | ⌘D |
+| Cleanup | ⇧⌘L |
+| Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it |
+| Move between the script and the panels | F6 |
+
+Hover over any icon to see its shortcut.
+
+## Find your way around
+
+- **Panels**
+  - Drag a tab to move a panel, or drag the line between two to resize them
+  - Open and close them from the **View** tab
+- **Workspaces**, at the top right
+  - **Writing** for the script, **Planning** for the node board and shot list, **Review** for checking
+  - Save your own layout with **Save Workspace**
+
+### Clean up rough notes
+
+1. Type or paste your notes, such as `VO - I kept waiting` or `shot: gold text on black`
+2. Click **Cleanup** and choose how much to sort
+3. Answer what you like and skip the rest
+   - Names you skip wait under **Needs info** in the Formatting panel
+4. Check the before and after, untick anything you don't want, then click **Apply**
+   - A backup is saved first, and one Undo puts it all back
+
+### Plan your scenes
+
+- **Scenes** lists every scene. Click one to go there, drag to reorder, and filter by tag, status or character.
+- **Node Board** shows every scene as a node
+  - Click a node to go to its scene
+  - Drag from the dot on its right to connect it to another
+  - Double-click an empty space to add an idea
+  - Moving nodes doesn't change your script. **Apply Board Order** does, after showing you the new order.
+- **Shot List** fills itself in from the lines you've marked as a Shot
+  - Anything you haven't written stays blank
+  - Click any box to edit it. If the script changes later, it asks before replacing what you typed.
+- **Tracker** counts pages and scenes, and shows where each character and location appears
+
+### Title page, watermark and revisions
+
+- **Title Page** has the title, credits, contact details, date and draft note, with a live preview. Anything blank stays hidden.
+- **Export PDF** has the paper size, watermark, header and footer. The watermark never goes on the title page.
+- **Revisions** marks what you change with a colour, a date and a star in the margin
+
+### Moving scripts between apps
+
+- Open a Final Draft (`.fdx`) or Fountain file with **File → Import**. It opens as a new script, and the original file isn't touched.
+- Save one with **File → Export**
+- These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board and shot list stay in your `.scripter` file.
+
+### Where your work is kept
+
+- **Your project** is one `.scripter` file, wherever you saved it. You can move it, copy it or back it up like any other file.
+- **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
+- **If the app stops suddenly**, it offers your unsaved work back the next time you open it
+- Backups are in `~/Library/Application Support/scripter`. Deleting that folder deletes the backups, but not your projects.
+
+---
+
+## Update it
+
+1. In Scripter, choose **Help → Check for Updates**. This opens the Releases page.
+2. Download the newest version and install it the same way
+3. Choose **Replace** when it asks
+
+Installing a new version only replaces the app itself. Your projects and backups stay where they are.
+
+---
+
+## Working on the code
+
+You need [Node.js](https://nodejs.org) 22.12 or newer. The first time, run:
+
+```bash
+npm install
+```
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Opens the app and updates it as the code changes |
+| `npm test` | Checks the code and its logic |
+| `npm run test:app` | Opens the real app, writes a 7-page script in it and checks the PDF |
+
+### Change the app's name
+
+- Change `productName` in `package.json`. The app, menus, downloads and releases all follow.
+- This README and the release notes mention the name too, so update those by hand
+- Leave the lower-case `name` in `package.json` and the `appId` in `scripts/package.mjs` as they are. They're how a computer knows a new version replaces the old one.
+
+### Publish a new version
+
+1. Change `version` in `package.json`, such as `0.3.0`
+2. Add release notes in `release-notes`, named after the version, such as `v0.3.0.md`
+3. Commit both to GitHub
+4. On GitHub, open [a new release](https://github.com/penguinator128/Scripter/releases/new?prerelease=1) and fill in:
+   - **Tag:** the version, such as `v0.3.0`, then choose to create it
+   - **Target:** the branch with your changes
+   - **Set as a pre-release:** ticked, because the download isn't there yet
+5. Click **Publish release**
+
+GitHub then makes the download, opens it on a Mac that didn't build it, and adds it to that page with your release notes. If any check fails, nothing is added and the page stays a pre-release.
+
+If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 4 and 5.
+
+### What it's built with
+
+| Library | What it does | Licence |
+|---|---|---|
+| Electron | Runs the app, with its own copy of Chromium | MIT |
+| React | Draws the interface | MIT |
+| ProseMirror | The script page: typing, undo and selections | MIT |
+| pdf-lib, with its fontkit | Makes the PDFs | MIT |
+| fflate | Zips each project into one file | MIT |
+| nspell | Checks spelling, on your computer | MIT |
+| dictionary-en-au | The Australian English word list | MIT and BSD |
+| Courier Prime | The script font | SIL Open Font License |
+| TypeScript | Catches mistakes in the code | Apache 2.0 |
+| Vite and electron-vite | Turn the code into a working app | MIT |
+| electron-builder | Makes the Mac download | MIT |
+| Vitest | Tests the logic | MIT |
+| Playwright | Tests the real app | Apache 2.0 |
+| PDF.js | Reads the exported PDFs back, to check them | Apache 2.0 |
+
+**Help → Open-Source Licences** shows the full licence of everything inside the app. The build collects them by itself.

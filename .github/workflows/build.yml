@@ -1,0 +1,127 @@
+# Every push:    checks the code, makes the Mac download, and opens it on an Apple silicon Mac
+#                that didn't build it.
+# A version tag: does the same, then publishes the download on the Releases page.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check the tag matches the app's version and has release notes
+        if: github.ref_type == 'tag'
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test -f "release-notes/$GITHUB_REF_NAME.md"
+
+  package:
+    name: Make the Mac download
+    needs: check
+    # An Intel Mac can make the Apple silicon download, and GitHub has more of those free. The
+    # download is still opened on an Apple silicon Mac.
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+        env:
+          # These are blank for now, so the Mac app gets an ad-hoc signature.
+          # After joining the Apple Developer Program, add them on GitHub under
+          # Settings > Secrets and variables > Actions, and the app is signed and notarised.
+          CSC_LINK: ${{ secrets.CSC_LINK }} # "Developer ID Application" certificate (.p12) as base64
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }} # the password set when exporting it
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-mac-apple-silicon
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  open:
+    name: Open it on an Apple silicon Mac
+    needs: package
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: download-mac-apple-silicon
+          path: download
+      - name: Install it
+        run: |
+          sw_vers
+          uname -m
+          name=$(node -p "require('./package.json').productName")
+          hdiutil attach download/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/disk"
+          cp -R "$RUNNER_TEMP/disk/$name.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          test "$(lipo -archs "/Applications/$name.app/Contents/MacOS/$name")" = arm64
+          codesign --verify --deep --strict --verbose=2 "/Applications/$name.app"
+          plutil -extract CFBundleDocumentTypes.0.CFBundleTypeExtensions.0 raw "/Applications/$name.app/Contents/Info.plist" | grep -x scripter
+          echo "APP_PATH=/Applications/$name.app/Contents/MacOS/$name" >> "$GITHUB_ENV"
+      - name: Open it and check it works
+        run: npx playwright test
+      - name: Keep a picture of the window
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window
+          path: test-results/*.png
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: open
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: download-*
+          merge-multiple: true
+          path: download
+      - name: Put the download on the Releases page
+        run: |
+          title="$(node -p "require('./package.json').productName") ${GITHUB_REF_NAME#v}"
+          notes="release-notes/$GITHUB_REF_NAME.md"
+          if gh release view "$GITHUB_REF_NAME"; then
+            # The version was made with GitHub's release form, so its page is already there.
+            gh release upload "$GITHUB_REF_NAME" download/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file "$notes" --prerelease=false --latest
+          else
+            gh release create "$GITHUB_REF_NAME" download/* --title "$title" --notes-file "$notes"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

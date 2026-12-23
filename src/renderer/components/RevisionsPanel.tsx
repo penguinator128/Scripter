@@ -1,0 +1,113 @@
+import { useMemo } from 'react';
+import { paperColours } from '../../shared/script/paper-colours';
+import { eachLine } from '../../shared/script/scenes';
+import { lineOf, newId, type Revision, type RevisionColour, revisionColours, textOf } from '../../shared/script/schema';
+import type { App } from '../app';
+import { removeRevision } from '../editor/scene-commands';
+import type { Session } from '../session';
+import { useStore } from '../store';
+import { formatCount, formatDate } from './format';
+import { TextBox } from './TextBox';
+
+const nameOf = (colour: string) => colour[0]!.toUpperCase() + colour.slice(1);
+
+/** New versions of the script, each with a colour, and every line that changed in them. */
+export function RevisionsPanel({ app, session }: { app: App; session: Session }) {
+  const { editor } = session;
+  const { doc, settings } = useStore(editor.snapshot);
+  const { revisions, markChanges, colourPages } = settings;
+  const changed = useMemo(() => {
+    const lines = new Map<string, { id: string; text: string }[]>();
+    eachLine(doc, (line) => {
+      const { id, revision } = lineOf(line);
+      if (revision) lines.set(revision, [...(lines.get(revision) ?? []), { id, text: textOf(line) }]);
+    });
+    return lines;
+  }, [doc]);
+
+  const last = revisions.at(-1);
+  const nextColour: RevisionColour = last
+    ? revisionColours[(revisionColours.indexOf(last.colour) + 1) % revisionColours.length]!
+    : 'blue';
+  const start = () => {
+    const revision: Revision = {
+      id: newId(),
+      name: `${nameOf(nextColour)} Revision`,
+      colour: nextColour,
+      date: formatDate(new Date()),
+    };
+    editor.changeSettings({ revisions: [...revisions, revision], markChanges: true });
+  };
+  const change = (id: string, part: Partial<Revision>) =>
+    editor.changeSettings({ revisions: revisions.map((one) => (one.id === id ? { ...one, ...part } : one)) });
+
+  return (
+    <div className="details">
+      <button onClick={start}>Start a {nameOf(nextColour)} Revision</button>
+      {revisions.length === 0 ? (
+        <p className="quiet">
+          Start a revision once a draft has been handed out. From then on, lines you change get a mark, and their
+          pages are printed in that colour.
+        </p>
+      ) : (
+        <>
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={markChanges}
+              onChange={(event) => editor.changeSettings({ markChanges: event.target.checked })}
+            />
+            Mark what I change
+          </label>
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={colourPages}
+              onChange={(event) => editor.changeSettings({ colourPages: event.target.checked })}
+            />
+            Colour the changed pages in the PDF
+          </label>
+        </>
+      )}
+      {revisions.toReversed().map(({ id, name, colour, date }) => {
+        const lines = changed.get(id) ?? [];
+        return (
+          <section key={id} className="revision">
+            <TextBox label="Name" isShort value={name} session={session} onChange={(name) => change(id, { name })} />
+            <TextBox label="Date" isShort value={date} session={session} onChange={(date) => change(id, { date })} />
+            <label>
+              Colour
+              <span className="inline">
+                <svg className="paper-colour" aria-hidden="true">
+                  <rect width="100%" height="100%" fill={paperColours[colour]} />
+                </svg>
+                <select value={colour} onChange={(event) => change(id, { colour: event.target.value as RevisionColour })}>
+                  {revisionColours.map((one) => (
+                    <option key={one} value={one}>
+                      {nameOf(one)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <details>
+              <summary>{formatCount(lines.length, 'changed line')}</summary>
+              <ol className="jump-list">
+                {lines.map((line) => (
+                  <li key={line.id}>
+                    <button title="Go to this line" onClick={() => app.goToLine(line.id)}>
+                      {line.text || 'Empty line'}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </details>
+            <button className="link" onClick={() => editor.apply(removeRevision(editor.state, id))}>
+              Remove this revision and its marks
+            </button>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
