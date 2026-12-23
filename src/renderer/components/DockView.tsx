@@ -25,6 +25,7 @@ import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
 import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
+import { ShotsPanel } from './ShotsPanel';
 import { TrackerPanel } from './TrackerPanel';
 
 const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>> = {
@@ -35,6 +36,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   tracker: TrackerPanel,
   checks: ChecksPanel,
   revisions: RevisionsPanel,
+  shots: ShotsPanel,
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });

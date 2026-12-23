@@ -105,6 +105,10 @@ function HomeTab({ app, session }: Props) {
       {mark('underline', 'Underline')}
       <Divider />
       <CommandButton app={app} command="find" name="Find and Replace" icon="find" />
+      <Divider />
+      <CommandButton app={app} command="cleanup" name="Cleanup" hint="Sort rough notes into dialogue, shots and so on" icon="cleanup">
+        Cleanup
+      </CommandButton>
     </>
   );
 }
@@ -175,6 +179,9 @@ function ReviewTab({ app }: Props) {
       </CommandButton>
       <CommandButton app={app} command="panel-checks" name="Formatting" hint="List layout slips, such as a character with no dialogue" icon="check" isOn={groupWith(dock, 'checks') !== undefined}>
         Formatting
+      </CommandButton>
+      <CommandButton app={app} command="panel-shots" name="Shot List" hint="Every shot you’ve written, as a table" icon="shots" isOn={groupWith(dock, 'shots') !== undefined}>
+        Shot List
       </CommandButton>
       <CommandButton app={app} command="panel-tracker" name="Tracker" hint="Pages, scenes, and where each character and location appears" icon="tracker" isOn={groupWith(dock, 'tracker') !== undefined}>
         Tracker

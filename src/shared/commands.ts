@@ -30,6 +30,8 @@ export type Command =
   | 'dual'
   | `extension-${Extension}`
   | 'lock-pages'
+  | 'cleanup'
+  | 'restore-original'
   | 'add-scene'
   | 'duplicate-scene'
   | 'omit-scene'
@@ -75,6 +77,7 @@ export const shortcuts: Partial<Record<Command, string>> = {
   italic: 'CmdOrCtrl+I',
   underline: 'CmdOrCtrl+U',
   dual: 'CmdOrCtrl+D',
+  cleanup: 'CmdOrCtrl+Shift+L',
   'add-scene': 'CmdOrCtrl+Shift+N',
   'move-scene-up': 'CmdOrCtrl+Alt+Up',
   'move-scene-down': 'CmdOrCtrl+Alt+Down',

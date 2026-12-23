@@ -68,6 +68,7 @@ export class Projects {
     answer('ask-about-draft', () => this.#askAboutDraft());
     answer('discard-draft', (projectId: string) => this.#store.discardDraft(projectId));
     answer('list-backups', (): Promise<CopyInfo[]> => this.#store.backups.list());
+    answer('keep-backup', (project: Project) => this.#store.backUpNow(project));
     answer('read-backup', (key: string, current: Project) => this.#readBackup(key, current));
     answer('read-import', () => this.#readImport());
     answer('save-export', (contents: Uint8Array, name: string, format: ExportFormat) =>

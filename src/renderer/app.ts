@@ -16,6 +16,7 @@ import {
   omitScene,
   restoreScene,
 } from './editor/scene-commands';
+import { restoreOriginal } from './editor/cleanup-commands';
 import { commandFor } from './keys';
 import { Session } from './session';
 import { Store } from './store';
@@ -25,6 +26,7 @@ export type Dialog =
   | { kind: 'export-pdf' }
   | { kind: 'restore-backup' }
   | { kind: 'save-workspace' }
+  | { kind: 'cleanup' }
   | { kind: 'message'; title: string; text: string }
   | { kind: 'save-problem'; text: string; answer: (choice: 'save-as' | 'leave' | 'stay') => void };
 
@@ -427,6 +429,15 @@ export class App {
         return void this.save();
       case 'save-as':
         return void this.saveAs();
+      case 'restore-original':
+        if (!editor.apply(restoreOriginal(editor.state))) {
+          this.say('Put the cursor in a line that Cleanup changed first.');
+        }
+        return editor.focus();
+      case 'cleanup':
+        this.changeDock((dock) => showTab(dock, 'script'));
+        session.finishTyping();
+        return this.dialog.set({ kind: command });
       case 'restore-backup':
       case 'title-page':
       case 'export-pdf':

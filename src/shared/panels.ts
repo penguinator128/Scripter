@@ -1,4 +1,4 @@
-export type PanelName = 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions';
+export type PanelName = 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots';
 
 /** Every part of the window that can be moved around, and where it opens. */
 export const panels: Record<PanelName, { title: string; home: 'middle' | 'left' | 'right' | 'bottom' }> = {
@@ -8,6 +8,7 @@ export const panels: Record<PanelName, { title: string; home: 'middle' | 'left' 
   notes: { title: 'Notes', home: 'right' },
   tracker: { title: 'Tracker', home: 'left' },
   checks: { title: 'Formatting', home: 'right' },
+  shots: { title: 'Shot List', home: 'bottom' },
   revisions: { title: 'Revisions', home: 'right' },
 };
 

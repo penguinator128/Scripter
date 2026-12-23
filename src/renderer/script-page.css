@@ -348,6 +348,20 @@
   text-decoration: underline wavy var(--mistake) 1px;
   text-underline-offset: 2px;
 }
+.line[data-unassigned]::before {
+  content: 'UNASSIGNED';
+  color: var(--quiet-ink);
+}
+.line[data-unassigned][data-vo]::before {
+  content: 'UNASSIGNED (V.O.)';
+}
+.line[data-unassigned]::after {
+  content: none !important;
+}
+.spotlight {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
 .match {
   background: var(--mark);
 }

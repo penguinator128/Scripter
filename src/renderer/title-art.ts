@@ -65,6 +65,26 @@ export function drawTitle(title: string, font: TitleFont, widest: number): Art |
   return { data: canvas.toDataURL('image/png'), width: width / sharpness, height: height / sharpness };
 }
 
+/** Reads a photo or drawing, and makes it small enough to keep inside the project. */
+export async function readPicture(file: File, widest: number): Promise<string | null> {
+  const address = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    const scale = Math.min(1, widest / (image.naturalWidth || widest));
+    const { canvas, pen } = canvasOf((image.naturalWidth || widest) * scale, (image.naturalHeight || widest) * scale);
+    pen.fillStyle = '#fff';
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(address);
+  }
+}
+
 const biggest = 2400;
 
 /** Reads a PNG or SVG, and keeps only its picture. Null means it couldn't be read. */

@@ -108,6 +108,9 @@ export function menuTemplate(options: MenuOptions): Item[] {
         enabled: state.canEdit,
         submenu: extensions.map((extension) => item(extension, `extension-${extension}`)),
       },
+      separator,
+      item('Cleanup…', 'cleanup'),
+      item('Restore Original Text', 'restore-original'),
     ],
   };
 

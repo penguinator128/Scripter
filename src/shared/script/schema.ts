@@ -1,5 +1,6 @@
 import { type Node, Schema } from 'prosemirror-model';
 import type { ElementType } from './elements';
+import { emptyShotList, type ShotList } from './shot-list';
 import { emptyTitlePage, type TitlePage } from './title-page';
 
 export const labelColours = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'] as const;
@@ -59,6 +60,7 @@ export interface ScriptSettings {
   markChanges: boolean;
   /** Whether pages with changes are printed in the revision's colour. */
   colourPages: boolean;
+  shotList: ShotList;
   /** Where each page started when the pages were locked, or null while they're free to move. */
   lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
@@ -74,6 +76,8 @@ export interface LineAttributes {
   scene: SceneInfo | null;
   /** The revision this line last changed in. */
   revision: string | null;
+  /** What this was before Cleanup sorted it. Lines from the same row share an ID. */
+  original: { id: string; text: string } | null;
 }
 
 export const schema = new Schema({
@@ -91,6 +95,7 @@ export const schema = new Schema({
         revisions: { default: [] },
         markChanges: { default: false, validate: 'boolean' },
         colourPages: { default: true, validate: 'boolean' },
+        shotList: { default: emptyShotList },
         lockedPages: { default: null },
         labelNames: { default: {} },
       },
@@ -104,6 +109,7 @@ export const schema = new Schema({
         vo: { default: false, validate: 'boolean' },
         scene: { default: null },
         revision: { default: null, validate: 'string|null' },
+        original: { default: null },
       },
       // Keeps the element type when a whole line is pasted.
       defining: true,
@@ -116,6 +122,7 @@ export const schema = new Schema({
             vo: element.dataset.vo === 'true',
             scene: element.dataset.scene ? JSON.parse(element.dataset.scene) : null,
             revision: element.dataset.revision ?? null,
+            original: element.dataset.original ? JSON.parse(element.dataset.original) : null,
           }),
         },
         ...['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'].map((tag) => ({ tag })),
@@ -128,6 +135,7 @@ export const schema = new Schema({
           'data-id': node.attrs.id,
           ...(node.attrs.vo && { 'data-vo': 'true' }),
           ...(node.attrs.revision && { 'data-revision': node.attrs.revision }),
+          ...(node.attrs.original && { 'data-original': JSON.stringify(node.attrs.original) }),
           ...(node.attrs.scene && { 'data-scene': JSON.stringify(node.attrs.scene) }),
         },
         0,

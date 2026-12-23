@@ -68,6 +68,8 @@ export interface Bridge {
   askAboutDraft(): Promise<'save' | 'discard' | 'cancel'>;
   discardDraft(projectId: string): Promise<void>;
   listBackups(): Promise<CopyInfo[]>;
+  /** Keeps a safety copy right now, before a big change. */
+  keepBackup(project: Project): Promise<void>;
   /** Reads an older version, after keeping a copy of the version you have now. */
   readBackup(key: string, current: Project): Promise<OpenResult>;
   /** Asks for a script from another app, and gives back the words in it. */

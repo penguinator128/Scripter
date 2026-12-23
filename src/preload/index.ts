@@ -15,6 +15,7 @@ const bridge: Bridge = {
   askAboutDraft: () => ipcRenderer.invoke('ask-about-draft'),
   discardDraft: (projectId) => ipcRenderer.invoke('discard-draft', projectId),
   listBackups: () => ipcRenderer.invoke('list-backups'),
+  keepBackup: (project) => ipcRenderer.invoke('keep-backup', project),
   readBackup: (key, current) => ipcRenderer.invoke('read-backup', key, current),
   readImport: () => ipcRenderer.invoke('read-import'),
   saveExport: (contents, suggestedName, format) =>

@@ -7,10 +7,12 @@ export function TextBox(props: {
   value: string;
   placeholder?: string;
   isShort?: boolean;
+  /** Fills a box in a table. The label is only read out, not shown. */
+  isCell?: boolean;
   session: Session;
   onChange: (value: string) => void;
 }) {
-  const { label, value, placeholder, isShort, session, onChange } = props;
+  const { label, value, placeholder, isShort, isCell, session, onChange } = props;
   const id = useId();
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const change = useRef(onChange);
@@ -50,6 +52,7 @@ export function TextBox(props: {
 
   // The box keeps its own text, so its own Undo works the way it does everywhere else.
   const shared = { ref: box, id, placeholder, defaultValue: value };
+  if (isCell) return <textarea className="cell" rows={1} aria-label={label} {...shared} />;
   return (
     <>
       <label htmlFor={id}>{label}</label>

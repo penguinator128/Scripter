@@ -3,6 +3,7 @@ import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { elementChoices, choiceFor } from '../../../shared/script/elements';
 import { continuedCue, type Layout, layOut, more, type PageBreak } from '../../../shared/script/layout';
+import { unnamedSpeakers } from '../../../shared/script/needs-info';
 import { eachLine } from '../../../shared/script/scenes';
 import { lineOf, type RevisionColour, settingsOf, textOf } from '../../../shared/script/schema';
 import { keepTogether } from '../../../shared/script/wrap';
@@ -95,6 +96,13 @@ function drawPages(doc: Node): PagesState {
     eachLine(doc, (line, pos) => {
       const colour = revisions.get(lineOf(line).revision ?? '');
       if (colour) decorations.push(drawMark(pos + 1, colour));
+    });
+  }
+  const unnamed = new Set(unnamedSpeakers(doc).map(({ id }) => id));
+  if (unnamed.size > 0) {
+    eachLine(doc, (line, pos) => {
+      if (!unnamed.has(lineOf(line).id)) return;
+      decorations.push(Decoration.node(pos, pos + line.nodeSize, { 'data-unassigned': '' }));
     });
   }
   for (const pos of layout.stacked) {

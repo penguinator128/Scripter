@@ -31,14 +31,21 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - The Scenes panel shows each scene's number, heading and page. Click to jump, drag to reorder.
   - Your own tags, plus VO and Flashback noticed from the script, with status, label and tag filters
   - A Tracker panel: pages, scenes, words, and where every character and location appears
+- **Milestone F: Cleanup and shot list**
+  - **Cleanup** sorts rough notes into dialogue, voiceover, shots, notes and so on, without changing your words
+  - It asks when it isn't sure. Every question can be skipped, and missing names wait under **Needs info**.
+  - Before and after, side by side, with a tick for every line. A backup is saved first, and one Undo reverses it all.
+  - **Format → Restore Original Text** brings back what a line said before
+  - A Shot List panel built only from shots you've written. Anything you didn't write stays blank.
+  - Your own edits are never replaced without asking
 
 ## In progress
 
-- **Milestone F:** Cleanup and shot list
+- **Milestone G:** scene nodes
 
 ## Next
 
-- **G:** scene nodes
+- README and the download
 
 ## Known issues
 

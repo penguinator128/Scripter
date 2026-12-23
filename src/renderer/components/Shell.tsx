@@ -3,6 +3,7 @@ import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { BackupsDialog } from './BackupsDialog';
+import { CleanupDialog } from './CleanupDialog';
 import { MessageDialog, SaveProblemDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
 import { DockView } from './DockView';
@@ -56,6 +57,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <TitlePageDialog session={session} onClose={close} />;
     case 'export-pdf':
       return session && <ExportDialog app={app} session={session} onClose={close} />;
+    case 'cleanup':
+      return session && <CleanupDialog app={app} session={session} onClose={close} />;
     case 'save-workspace':
       return <WorkspaceDialog app={app} onClose={close} />;
     case 'restore-backup':

@@ -21,6 +21,7 @@ import { find, type FindState, findStateOf, type Search, selectMatch, setSearch 
 import { permanentIds } from './plugins/ids';
 import { layoutOf, pages } from './plugins/pages';
 import { markRevisions, unmarked } from './plugins/revisions';
+import { setSpotlight, spotlight } from './plugins/spotlight';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
 import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
 import { goToScene, sceneAt } from './scene-commands';
@@ -97,6 +98,7 @@ export class ScriptEditor {
         ...pages(),
         spelling(this.#speller, options.spellcheck, options.words),
         find(),
+        spotlight(),
       ],
     });
 
@@ -197,6 +199,12 @@ export class ScriptEditor {
     const end = found + this.doc.nodeAt(found)!.nodeSize - 1;
     this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, end)));
     this.#scrollToSelection();
+  }
+
+  /** Lights up a line and brings it into view, without moving your cursor. */
+  light(id: string | null): void {
+    this.apply(setSpotlight(this.state, id));
+    if (id) this.view.dom.querySelector('.spotlight')?.scrollIntoView({ block: 'center' });
   }
 
   #scrollToSelection(): void {

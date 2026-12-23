@@ -61,6 +61,7 @@ test('keeps the window locked down', async () => {
     'discardDraft',
     'finishClosing',
     'getHome',
+    'keepBackup',
     'listBackups',
     'newProject',
     'onCloseRequest',
