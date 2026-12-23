@@ -6,40 +6,33 @@ Screenwriting and pre-production for short films.
 
 - Works offline, with no account
 - No AI, and no tracking
-- **Where it's up to:** Phase 1. You can write a script, save it and export it as a PDF. Importing, Cleanup and shot lists come later.
+- It only ever formats what you write. It never adds or rewrites your words.
+- [PROGRESS.md](PROGRESS.md) lists what's done and what's next
 
 ---
 
-## Install it on a Mac
+## Install it
 
-You need macOS 13 (Ventura) or newer.
+Made for Macs with an Apple chip (M1 or newer), on the latest macOS.
 
-1. **Check which Mac you have**
-   - Open the Apple menu and choose **About This Mac**
-   - If it says **Chip** and then Apple M1, M2 or similar, you have Apple silicon
-   - If it says **Processor** and then Intel, you have an Intel Mac
-2. **Download Scripter**
+1. **Download it**
    - Open the [Releases page](https://github.com/penguinator128/Scripter/releases)
-   - Under the newest version, click the file for your Mac:
-
-     | Your Mac | File name ends with |
-     |---|---|
-     | Apple silicon | `Mac-Apple-silicon.dmg` |
-     | Intel | `Mac-Intel.dmg` |
-
+   - Under the newest version, click the file ending in `Mac-Apple-silicon.dmg`
    - Ignore the two "Source code" files
-3. **Install it**
+2. **Install it**
    - Open the file you downloaded
    - Drag Scripter onto the Applications folder
-4. **Open it** from your Applications folder
-   - Your Mac will stop it the first time, and the next section explains what to do
-5. **Tidy up** to save storage
+3. **Open it the first time**
+   - In your Applications folder, **right-click Scripter and choose Open**
+   - If your Mac offers an **Open** button, click it and you're done
+   - Newer versions of macOS stop it here instead, so follow the next section
+4. **Tidy up** to save storage
    - Eject the Scripter disk
    - Move the `.dmg` file to the Bin
 
-### The first time you open it
+### If your Mac says "Scripter" Not Opened
 
-Your Mac will say **"Scripter" Not Opened**, and that Apple could not verify it's free of malware. That's expected: Apple only checks apps from developers with a paid Apple account, and this project doesn't have one yet.
+That's expected. Apple only checks apps from developers with a paid Apple account, and this project doesn't have one yet.
 
 1. Click **Done**, not **Move to Bin** (or **Move to Trash**)
 2. Open **System Settings → Privacy & Security**
@@ -61,46 +54,79 @@ Expect to do this once for each new version. Apple explains it here: [Safely ope
 
 ---
 
-## Install it on Windows
-
-You need Windows 10 or 11.
-
-1. Open the [Releases page](https://github.com/penguinator128/Scripter/releases)
-2. Download the file ending in `Windows-Setup.exe`, then open it
-3. If Windows says it protected your PC, choose **More info**, then **Run anyway**
-   - It says this because the installer isn't signed with a paid certificate
-
----
-
 ## Write your first script
 
 1. Choose **New Script** and start typing
    - Type `int.` or `ext.` to start a scene heading
    - **Enter** moves on to what usually comes next
    - **Tab** changes what the line is, such as Action to Character
-   - The menu at the top left of the toolbar has every kind of line
+   - The icons along the top do the same. The lit one shows what your line is now.
 2. Choose **File → Save** to pick where the file goes
    - After that it saves by itself, a moment after you stop typing
 3. Choose **Export PDF** to see the finished pages, then save them
 
-| To do this | Mac | Windows |
-|---|---|---|
-| Choose what the line is | ⌘K | Ctrl+K |
-| Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
-| Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
-| New row in the same line | Shift+Enter | Shift+Enter |
-| Two people speaking at once | ⌘D | Ctrl+D |
-| Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it | Ctrl+Alt+↑ or Ctrl+Alt+↓, or drag it |
-| Move between the script and the panels | F6 | F6 |
+| To do this | Press |
+|---|---|
+| Choose what the line is | ⌘K |
+| Scene heading, action, character | ⌘1, ⌘2, ⌘3 |
+| Voiceover | ⌘8, or type `(V.O.)` after the name |
+| New row in the same line | Shift+Enter |
+| Two people speaking at once | ⌘D |
+| Cleanup | ⇧⌘L |
+| Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it |
+| Move between the script and the panels | F6 |
 
-The menus show the rest.
+Hover over any icon to see its shortcut.
+
+## Find your way around
+
+- **Panels**
+  - Drag a tab to move a panel, or drag the line between two to resize them
+  - Open and close them from the **View** tab
+- **Workspaces**, at the top right
+  - **Writing** for the script, **Planning** for the node board and shot list, **Review** for checking
+  - Save your own layout with **Save Workspace**
+
+### Clean up rough notes
+
+1. Type or paste your notes, such as `VO - I kept waiting` or `shot: gold text on black`
+2. Click **Cleanup** and choose how much to sort
+3. Answer what you like and skip the rest
+   - Names you skip wait under **Needs info** in the Formatting panel
+4. Check the before and after, untick anything you don't want, then click **Apply**
+   - A backup is saved first, and one Undo puts it all back
+
+### Plan your scenes
+
+- **Scenes** lists every scene. Click one to go there, drag to reorder, and filter by tag, status or character.
+- **Node Board** shows every scene as a node
+  - Click a node to go to its scene
+  - Drag from the dot on its right to connect it to another
+  - Double-click an empty space to add an idea
+  - Moving nodes doesn't change your script. **Apply Board Order** does, after showing you the new order.
+- **Shot List** fills itself in from the lines you've marked as a Shot
+  - Anything you haven't written stays blank
+  - Click any box to edit it. If the script changes later, it asks before replacing what you typed.
+- **Tracker** counts pages and scenes, and shows where each character and location appears
+
+### Title page, watermark and revisions
+
+- **Title Page** has the title, credits, contact details, date and draft note, with a live preview. Anything blank stays hidden.
+- **Export PDF** has the paper size, watermark, header and footer. The watermark never goes on the title page.
+- **Revisions** marks what you change with a colour, a date and a star in the margin
+
+### Moving scripts between apps
+
+- Open a Final Draft (`.fdx`) or Fountain file with **File → Import**. It opens as a new script, and the original file isn't touched.
+- Save one with **File → Export**
+- These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board and shot list stay in your `.scripter` file.
 
 ### Where your work is kept
 
 - **Your project** is one `.scripter` file, wherever you saved it. You can move it, copy it or back it up like any other file.
 - **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
 - **If the app stops suddenly**, it offers your unsaved work back the next time you open it
-- Backups are in `~/Library/Application Support/scripter` on a Mac, and `%APPDATA%\scripter` on Windows. Deleting that folder deletes the backups, but not your projects.
+- Backups are in `~/Library/Application Support/scripter`. Deleting that folder deletes the backups, but not your projects.
 
 ---
 
@@ -108,7 +134,7 @@ The menus show the rest.
 
 1. In Scripter, choose **Help → Check for Updates**. This opens the Releases page.
 2. Download the newest version and install it the same way
-3. On a Mac, choose **Replace** when it asks
+3. Choose **Replace** when it asks
 
 Installing a new version only replaces the app itself. Your projects and backups stay where they are.
 
@@ -136,18 +162,18 @@ npm install
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, such as `0.1.0`
-2. Add release notes in `release-notes`, named after the version, such as `v0.1.0.md`
+1. Change `version` in `package.json`, such as `0.3.0`
+2. Add release notes in `release-notes`, named after the version, such as `v0.3.0.md`
 3. Commit both to GitHub
 4. On GitHub, open [a new release](https://github.com/penguinator128/Scripter/releases/new?prerelease=1) and fill in:
-   - **Tag:** the version, such as `v0.1.0`, then choose to create it
+   - **Tag:** the version, such as `v0.3.0`, then choose to create it
    - **Target:** the branch with your changes
-   - **Set as a pre-release:** ticked, because the downloads aren't there yet
+   - **Set as a pre-release:** ticked, because the download isn't there yet
 5. Click **Publish release**
 
-GitHub then makes the three downloads, opens each one on a computer that didn't build it, and adds them to that page with your release notes. If any check fails, no downloads are added and the page stays a pre-release.
+GitHub then makes the download, opens it on a Mac that didn't build it, and adds it to that page with your release notes. If any check fails, nothing is added and the page stays a pre-release.
 
-If you use Git in a terminal, pushing a `v0.1.0` tag does the same job as steps 4 and 5.
+If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 4 and 5.
 
 ### What it's built with
 
@@ -163,7 +189,7 @@ If you use Git in a terminal, pushing a `v0.1.0` tag does the same job as steps 
 | Courier Prime | The script font | SIL Open Font License |
 | TypeScript | Catches mistakes in the code | Apache 2.0 |
 | Vite and electron-vite | Turn the code into a working app | MIT |
-| electron-builder | Makes the Mac and Windows downloads | MIT |
+| electron-builder | Makes the Mac download | MIT |
 | Vitest | Tests the logic | MIT |
 | Playwright | Tests the real app | Apache 2.0 |
 | PDF.js | Reads the exported PDFs back, to check them | Apache 2.0 |
