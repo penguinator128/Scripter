@@ -47,9 +47,11 @@ export function pages(): Plugin[] {
         },
       },
     }),
-    new Plugin({ props: { decorations: emptyLineHint } }),
   ];
 }
+
+/** Names the element on the empty line you're on, so you know what you're about to type. */
+export const emptyLineHints = () => new Plugin({ props: { decorations: emptyLineHint } });
 
 /**
  * From the very first character of a page, the browser's own Up key skips a row when the break is
@@ -156,7 +158,6 @@ function drawBreak(pageBreak: PageBreak, { paper }: Layout): Decoration {
   );
 }
 
-/** Names the element on an empty line, so you know what you're about to type. */
 function emptyLineHint({ selection, doc }: EditorState): DecorationSet | null {
   const { $head } = selection;
   if ($head.parent.type.name !== 'line' || $head.parent.content.size > 0) return null;

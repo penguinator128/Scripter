@@ -114,12 +114,15 @@ test('icons that don’t fit are one click away, and Back is always in the corne
   const more = page.getByRole('button', { name: 'Show the rest of your icons' });
   await more.click();
   for (const name of startingTopBar) await expect(page.locator(`[data-tool="${name}"]`)).toBeInViewport();
-  const back = page.getByRole('button', { name: 'Home', exact: true });
+  const back = page.getByRole('button', { name: 'Film Page', exact: true });
   const box = (await back.boundingBox())!;
   const bar = (await page.locator('.top-bar').boundingBox())!;
   expect(box.x - bar.x).toBeLessThan(12);
   expect(box.y - bar.y).toBeLessThan(12);
   await page.locator('.line').last().click();
+  // From the script to the film's own page, then to all your films.
   await press(opened, 'Mod+[');
-  await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+  await press(opened, 'Mod+[');
+  await expect(page.getByRole('heading', { name: 'Your Films' })).toBeVisible();
 });

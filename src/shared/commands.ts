@@ -18,10 +18,12 @@ export interface CommandInfo {
 
 /** Everything the menus, icons and shortcuts can do, apart from the lists further down. */
 const simple = {
-  new: { group: 'Film', name: 'New Script', hint: 'Start a new script. It’s saved in your projects folder straight away.', shortcut: 'CmdOrCtrl+N' },
-  open: { group: 'Film', name: 'Open', hint: 'Open a project from your computer', shortcut: 'CmdOrCtrl+O' },
+  new: { group: 'Film', name: 'New Film', hint: 'Start a new film. It’s saved in your projects folder straight away.', shortcut: 'CmdOrCtrl+N' },
+  'new-script': { group: 'Film', name: 'New Script', hint: 'Add another script to this film, such as a shorter version' },
+  open: { group: 'Film', name: 'Open', hint: 'Open a film from your computer', shortcut: 'CmdOrCtrl+O' },
   import: { group: 'Film', name: 'Import', hint: 'Bring in a script from Final Draft or a Fountain app' },
-  home: { group: 'Film', name: 'Back to Home', hint: 'Go back to the first screen. Everything’s saved first.', shortcut: 'CmdOrCtrl+[' },
+  home: { group: 'Film', name: 'Back', hint: 'From a script to its film’s page, then to all your films. Everything’s saved first.', shortcut: 'CmdOrCtrl+[' },
+  'side-by-side': { group: 'Film', name: 'Side by Side', hint: 'Read another script, an older draft or a reference next to yours' },
   save: { group: 'Film', name: 'Save Now', hint: 'Scripter saves by itself as you write. This saves this second.', shortcut: 'CmdOrCtrl+S' },
   'save-as': { group: 'Film', name: 'Save As', hint: 'Choose another place or name for this project', shortcut: 'CmdOrCtrl+Shift+S' },
   'restore-backup': { group: 'Film', name: 'Restore Backup', hint: 'Bring back an earlier version' },
@@ -79,7 +81,7 @@ const simple = {
 
 /** The website does some of these another way, and browsers keep a few shortcuts for themselves. */
 const onTheWebsite: Partial<Record<SimpleCommand, Partial<CommandInfo>>> = {
-  new: { hint: 'Start a new script. It’s saved in this browser straight away.', shortcut: 'CmdOrCtrl+Alt+N' },
+  new: { hint: 'Start a new film. It’s saved in this browser straight away.', shortcut: 'CmdOrCtrl+Alt+N' },
   open: { hint: 'Open a .scripter file from this device' },
   'save-as': { name: 'Download a Copy', hint: 'Keep a .scripter file, to back this film up or move it somewhere else' },
   'add-scene': { shortcut: 'CmdOrCtrl+Shift+Enter' },
@@ -145,9 +147,12 @@ export const isKnownCommand = (name: string): name is KnownCommand => name in co
 
 /** What the menus need to know to tick and grey out the right items. */
 export interface MenuState {
-  isProjectOpen: boolean;
-  /** False while a dialog is open, so shortcuts can't change the script behind it. */
+  /** The first screen, a film's own page, or one of its scripts. */
+  place: 'home' | 'film' | 'script';
+  /** Whether a script is in front of you. False while a dialog is open, so nothing behind it can change. */
   canEdit: boolean;
+  /** The same for things that work on a film's own page too. */
+  canChangeFilm: boolean;
   ticked: Command[];
   workspaces: string[];
   recent: string[];
@@ -155,8 +160,9 @@ export interface MenuState {
 }
 
 export const startingMenu: MenuState = {
-  isProjectOpen: false,
+  place: 'home',
   canEdit: false,
+  canChangeFilm: false,
   ticked: [],
   workspaces: [],
   recent: [],

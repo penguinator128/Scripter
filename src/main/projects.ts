@@ -5,13 +5,13 @@ import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, shel
 import type {
   CopyInfo,
   ExportFormat,
+  FilmAction,
   FolderName,
   Home,
   ImportResult,
   OpenResult,
   OpenSource,
   Places,
-  RecentProject,
   SaveResult,
 } from '../shared/bridge';
 import type { Preferences } from '../shared/preferences';
@@ -19,12 +19,13 @@ import { biggestImport, readImportFile } from '../shared/convert';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
-import { extension, safeFileName } from '../shared/film/names';
+import { extension, safeFileName, titleFor } from '../shared/film/names';
 import { type FilmChange, indexPart, type Parts } from '../shared/film/parts';
 import { newId } from '../shared/id';
-import { FilmStore, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
+import { explain, FilmStore, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
 import type { PreferenceFile } from './storage/preferences';
 import { safeWrite } from './storage/safe-write';
+import { folderText, Shelf } from './storage/shelf';
 
 const mostRecent = 8;
 const projectFilter = { name: `${app.name} project`, extensions: [extension] };
@@ -52,6 +53,7 @@ interface OpenNote {
 /** Connects the window's requests to the project files. Every path is chosen here, never by the window. */
 export class Projects {
   readonly #store: FilmStore;
+  readonly #shelf: Shelf;
   readonly #noteFile: string;
   /** A project double-clicked in Finder or File Explorer, waiting to be opened. */
   #fromOutside: string | null = null;
@@ -64,6 +66,7 @@ export class Projects {
     private readonly getWindow: () => BrowserWindow | null,
   ) {
     this.#store = new FilmStore(folder, () => backupLimits(preferences.current));
+    this.#shelf = new Shelf(join(folder, 'films.json'));
     this.#noteFile = join(folder, 'open.json');
   }
 
@@ -97,6 +100,21 @@ export class Projects {
     };
 
     answer('get-home', () => this.#home());
+    answer('change-film', (key: string, action: FilmAction) => this.#changeFilm(key, action));
+    answer('look-at-film', async (id: string) => {
+      try {
+        const path = this.#shelf.pathOfFilm(id);
+        if (!path) return { kind: 'problem', message: 'That film isn’t where it was. It may have been moved or deleted.' };
+        const { parts, name } = await this.#store.look(path);
+        return { kind: 'read', parts, name: titleFor(readIndex(parts).title, name) };
+      } catch (error) {
+        return { kind: 'problem', message: explainOpening(error) };
+      }
+    });
+    ipcMain.on('show-film', (_event, key: string) => {
+      const path = this.#shelf.pathFor(key);
+      if (path) shell.showItemInFolder(path);
+    });
     answer('create-film', (parts: Parts, name: string, isNew: boolean) => this.#create(parts, name, isNew));
     answer('open-film', (source: OpenSource) => this.#open(source));
     answer('save', async (film: number, change: FilmChange, isFull: boolean) =>
@@ -155,11 +173,9 @@ export class Projects {
     await shell.openPath(folder);
   }
 
-  recent(): RecentProject[] {
-    return this.preferences.current.recent.map((path) => ({
-      name: nameOf(path),
-      folder: basename(dirname(path)),
-    }));
+  /** The names of the films opened lately. */
+  recent(): string[] {
+    return this.preferences.current.recent.map(nameOf);
   }
 
   /** Whether a film was still open the last time the app stopped. Asked each time a window starts. */
@@ -175,7 +191,44 @@ export class Projects {
   }
 
   async #home(): Promise<Home> {
-    return { recent: this.recent(), recoverable: await this.#store.recovery.list() };
+    const { films, problems } = await this.#shelf.list(this.folder, this.preferences.current.recent);
+    return {
+      films: films.map(({ key, path, changedAt, summary: { title, picture: _name, ...summary }, picture }) => ({
+        ...summary,
+        key,
+        name: titleFor(title, nameOf(path)),
+        folder: folderText(path, this.folder),
+        // Films from before 0.3 don't say when they were edited, but their files do.
+        editedAt: summary.editedAt || changedAt,
+        createdAt: summary.createdAt || changedAt,
+        picture,
+      })),
+      problems,
+      recent: this.recent(),
+      recoverable: await this.#store.recovery.list(),
+    };
+  }
+
+  /** Renames, duplicates or deletes a film from the first screen. */
+  async #changeFilm(key: string, action: FilmAction): Promise<string | null> {
+    const path = this.#shelf.pathFor(key);
+    if (!path) return 'That film isn’t there any more.';
+    const { recent } = this.preferences.current;
+    try {
+      if (action.kind === 'rename') {
+        const renamed = await this.#store.renameClosed(path, action.name.trim());
+        await this.preferences.change({ recent: recent.map((one) => (one === path ? renamed : one)) });
+      } else if (action.kind === 'duplicate') {
+        await this.#store.duplicate(path);
+      } else {
+        // It goes to the Bin, so you can always get it back.
+        await shell.trashItem(path);
+        await this.preferences.change({ recent: recent.filter((one) => one !== path) });
+      }
+      return null;
+    } catch (error) {
+      return isGone(error) ? explainOpening(error) : explain(error);
+    }
   }
 
   async #create(parts: Parts, name: string, isNew: boolean) {
@@ -230,6 +283,7 @@ export class Projects {
   }
 
   async #choosePath(source: OpenSource): Promise<string | null> {
+    if (source.from === 'home') return this.#shelf.pathFor(source.key);
     if (source.from === 'recent') return this.preferences.current.recent[source.index] ?? null;
     if (source.from === 'last') return this.preferences.current.recent[0] ?? null;
     if (source.from === 'outside') {
@@ -377,9 +431,11 @@ export class Projects {
   }
 }
 
+const isGone = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+
 function explainOpening(error: unknown): string {
   if (error instanceof FilmFileError) return error.message;
-  if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+  if (isGone(error)) {
     return "That project isn't there any more. It may have been moved, renamed or deleted.";
   }
   return `That project couldn't be opened (${error instanceof Error ? error.message : error}).`;

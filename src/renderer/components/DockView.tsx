@@ -1,7 +1,6 @@
 import { type ComponentType, type DragEvent, type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 import {
   arrange,
-  closePanel,
   foldGroup,
   group,
   groupWith,
@@ -18,6 +17,7 @@ import { newId } from '../../shared/script/schema';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { BesidePanel } from './BesidePanel';
 import { BoardPanel } from './BoardPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { Desk } from './Desk';
@@ -39,6 +39,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   revisions: RevisionsPanel,
   shots: ShotsPanel,
   board: BoardPanel,
+  beside: BesidePanel,
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });
@@ -154,7 +155,7 @@ function GroupView(props: {
               className="tiny"
               aria-label={`Close ${panels[active].title}`}
               data-tip="Close this panel. View > Panels brings it back."
-              onClick={() => app.changeDock((dock) => closePanel(dock, active))}
+              onClick={() => app.closePanel(active)}
             >
               <Icon name="close" />
             </button>

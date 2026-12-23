@@ -7,12 +7,19 @@ export function TextBox(props: {
   value: string;
   placeholder?: string;
   isShort?: boolean;
+  /** How tall a long box is to start with. */
+  rows?: number;
+  /** Offered as you type in a short box. You can still write anything. */
+  choices?: string[];
+  /** The label is only read out, and shows inside the box while it's empty. */
+  isBare?: boolean;
   /** Fills a box in a table. The label is only read out, not shown. */
   isCell?: boolean;
   session: Session;
   onChange: (value: string) => void;
 }) {
-  const { label, value, placeholder, isShort, isCell, session, onChange } = props;
+  const { label, value, isShort, rows = 4, choices, isBare, isCell, session, onChange } = props;
+  const placeholder = props.placeholder ?? (isBare ? label : undefined);
   const id = useId();
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const change = useRef(onChange);
@@ -57,10 +64,22 @@ export function TextBox(props: {
   // The box keeps its own text, so its own Undo works the way it does everywhere else.
   const shared = { ref: box, id, placeholder, defaultValue: value };
   if (isCell) return <textarea className="cell" rows={1} aria-label={label} {...shared} />;
+  const list = choices && `${id}-choices`;
   return (
     <>
-      <label htmlFor={id}>{label}</label>
-      {isShort ? <input type="text" {...shared} /> : <textarea rows={4} {...shared} />}
+      {!isBare && <label htmlFor={id}>{label}</label>}
+      {isShort ? (
+        <input type="text" list={list} aria-label={isBare ? label : undefined} {...shared} />
+      ) : (
+        <textarea rows={rows} {...shared} />
+      )}
+      {choices && (
+        <datalist id={list}>
+          {choices.map((choice) => (
+            <option key={choice} value={choice} />
+          ))}
+        </datalist>
+      )}
     </>
   );
 }

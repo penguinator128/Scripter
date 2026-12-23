@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { dualColumns, papers } from '../../shared/script/layout';
+import { dualColumns, type PaperSize, papers } from '../../shared/script/layout';
 import { titleSheet } from '../../shared/script/sheets';
 import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
@@ -8,6 +8,22 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
+
+/** Everything on a page is sized from these, so zooming never changes where its lines break. */
+export function sizePages({ style }: HTMLElement, paper: PaperSize, zoom: number, emptyRowsAtEnd: number): void {
+  const set = (name: string, value: number) => style.setProperty(name, String(value));
+  set('--zoom', zoom);
+  set('--paper-width', paper.width);
+  set('--paper-height', paper.height);
+  set('--columns', paper.columns);
+  set('--rows', paper.rows);
+  set('--dual-columns', dualColumns(paper));
+  set('--end-rows', emptyRowsAtEnd);
+}
+
+/** How pages look with your settings. */
+export const pagesClass = ({ pageView, darkPage }: { pageView: boolean; darkPage: boolean }, boldHeadings: boolean) =>
+  ['pages', pageView ? 'paged' : 'continuous', darkPage && 'dark', !boldHeadings && 'plain-headings'].filter(Boolean).join(' ');
 
 /** Where the script page sits. */
 export function Desk({ app, session }: { app: App; session: Session }) {
@@ -19,17 +35,8 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   const page = useRef<HTMLDivElement>(null);
   const paper = papers[settings.paper];
 
-  // Everything on the page is sized from these, so zooming never changes where lines break.
   useLayoutEffect(() => {
-    const { style } = page.current!.parentElement!;
-    const set = (name: string, value: number | string) => style.setProperty(name, String(value));
-    set('--zoom', zoom);
-    set('--paper-width', paper.width);
-    set('--paper-height', paper.height);
-    set('--columns', paper.columns);
-    set('--rows', paper.rows);
-    set('--dual-columns', dualColumns(paper));
-    set('--end-rows', layout.emptyRowsAtEnd);
+    sizePages(page.current!.parentElement!, paper, zoom, layout.emptyRowsAtEnd);
   }, [zoom, paper, layout.emptyRowsAtEnd]);
 
   useLayoutEffect(() => {
@@ -47,11 +54,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
         data-highlight={highlightLine || undefined}
         data-fade={(fadeInFocus && isFocused) || undefined}
       >
-        <div
-          className={['pages', pageView ? 'paged' : 'continuous', darkPage && 'dark', !settings.boldHeadings && 'plain-headings']
-            .filter(Boolean)
-            .join(' ')}
-        >
+        <div className={pagesClass({ pageView, darkPage }, settings.boldHeadings)}>
           {pageView && hasTitlePage(settings.titlePage) && (
             <button
               className="title-sheet"

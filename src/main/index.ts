@@ -43,7 +43,7 @@ const projects = new Projects(dataFolder, preferences, () => window);
 /** The menus while no script is open. */
 const emptyMenu = (): MenuState => ({
   ...startingMenu,
-  recent: projects.recent().map(({ name }) => name),
+  recent: projects.recent(),
   shortcuts: shortcutsWith(preferences.current.shortcuts),
 });
 let menuState = emptyMenu();
@@ -162,9 +162,15 @@ function createWindow(): void {
   }
 }
 
+/** The last setting you changed might still be on its way to the disk, so it gets a moment. */
+async function finishAndClose(closing: BrowserWindow): Promise<void> {
+  await Promise.race([preferences.finish(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+  close(closing);
+}
+
 function close(stuck: BrowserWindow): void {
   isReadyToClose = true;
-  stuck.close();
+  if (!stuck.isDestroyed()) stuck.close();
   if (isQuitting) app.quit();
 }
 
@@ -244,7 +250,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('set-title', (_event, title: string) => window?.setTitle(title));
     ipcMain.on('finish-closing', (_event, answer: 'close' | 'stay' | 'wait') => {
       clearTimeout(closingTimer);
-      if (answer === 'close' && window) close(window);
+      if (answer === 'close' && window) void finishAndClose(window);
       if (answer === 'stay') isQuitting = false;
     });
     ipcMain.on('set-look', (_event, look: { theme: Preferences['theme']; window: string }) => {

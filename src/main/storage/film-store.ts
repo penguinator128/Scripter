@@ -2,9 +2,10 @@ import { readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { BackupLimits } from '../../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../../shared/film/file';
-import { readIndex } from '../../shared/film/film';
-import { extension, filmName, safeFileName } from '../../shared/film/names';
-import { applyChange, type FilmChange, type Parts } from '../../shared/film/parts';
+import { type FilmIndex, readIndex, writeIndex } from '../../shared/film/film';
+import { extension, filmName, safeFileName, titleFor } from '../../shared/film/names';
+import { applyChange, type FilmChange, indexPart, type Parts } from '../../shared/film/parts';
+import { newId } from '../../shared/id';
 import { type CameFrom, CopyFolder } from './copies';
 import { safeWrite } from './safe-write';
 
@@ -142,21 +143,33 @@ export class FilmStore {
       const wanted = safeFileName(name);
       open.isNew = false;
       if (!open.path) return { kind: 'renamed', name: (open.name = wanted) };
-      const path = join(dirname(open.path), `${wanted}.${extension}`);
-      if (path === open.path) return { kind: 'renamed', name: open.name };
       try {
-        const [here, there] = await Promise.all([stat(open.path), stat(path).catch(() => null)]);
-        // On most computers "film" and "Film" are the same file, and only the capitals change.
-        if (there && !(there.ino === here.ino && there.dev === here.dev)) {
-          return { kind: 'problem', message: `There’s already a project called “${wanted}” in that folder.` };
-        }
-        await rename(open.path, path);
-        Object.assign(open, { path, name: wanted, lastSeen: await fingerprint(path) });
-        return { kind: 'renamed', name: wanted };
+        const path = await renameFile(open.path, wanted);
+        if (path !== open.path) Object.assign(open, { path, name: wanted, lastSeen: await fingerprint(path) });
+        return { kind: 'renamed', name: open.name };
       } catch (error) {
         return { kind: 'problem', message: explain(error) };
       }
     });
+  }
+
+  /** Gives a film that isn't open another name, and gives back where its file is now. */
+  async renameClosed(path: string, title: string): Promise<string> {
+    const name = safeFileName(title);
+    const renamed = await renameFile(path, name);
+    // The title only has to go in the file when it can't all go in the file's name.
+    if (title !== name) await changeIndex(renamed, renamed, { title });
+    return renamed;
+  }
+
+  /** Makes a separate film just like another, beside it. */
+  async duplicate(path: string): Promise<string> {
+    const { title } = readIndex(unpackFilm(await readFile(path)));
+    const name = `${titleFor(title, nameOf(path))} copy`;
+    const copy = await freePath(dirname(path), safeFileName(name));
+    // A new ID, so the two never share backups.
+    await changeIndex(path, copy, { id: newId(), title: name });
+    return copy;
   }
 
   /** Stops looking after a film. One that was never written in is taken away again. */
@@ -259,6 +272,25 @@ export class FilmStore {
   }
 }
 
+/** Gives a file another name in the same folder, and gives back its new path. */
+async function renameFile(from: string, name: string): Promise<string> {
+  const to = join(dirname(from), `${name}.${extension}`);
+  if (to === from) return from;
+  const [here, there] = await Promise.all([stat(from), stat(to).catch(() => null)]);
+  // On most computers "film" and "Film" are the same file, and only the capitals change.
+  if (there && !(there.ino === here.ino && there.dev === here.dev)) {
+    throw new FilmFileError(`There’s already a project called “${name}” in that folder.`);
+  }
+  await rename(from, to);
+  return to;
+}
+
+/** Reads a film, changes something in its list, and writes it. */
+async function changeIndex(from: string, to: string, change: Partial<FilmIndex>): Promise<void> {
+  const parts = unpackFilm(await readFile(from));
+  await safeWrite(to, packFilm({ ...parts, [indexPart]: writeIndex({ ...readIndex(parts), ...change }) }));
+}
+
 /** Finds a name that isn't taken: My Film, then My Film 2, and so on. */
 export async function freePath(folder: string, name: string, ending = extension): Promise<string> {
   for (let number = 1; ; number++) {
@@ -288,7 +320,7 @@ async function fingerprint(path: string): Promise<string | null> {
   }
 }
 
-function explain(error: unknown): string {
+export function explain(error: unknown): string {
   if (error instanceof FilmFileError) return error.message;
   switch ((error as NodeJS.ErrnoException).code) {
     case 'ENOSPC':

@@ -10,7 +10,7 @@ import { safeWrite } from '../../src/main/storage/safe-write';
 import type { CopyInfo } from '../../src/shared/bridge';
 import { backupLimits, copiesToRemove } from '../../src/shared/film/backups';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
-import { filmWith, newScriptEntry, readIndex, scriptIn } from '../../src/shared/film/film';
+import { filmWith, newFilm, newScriptEntry, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { FilmChange, Parts } from '../../src/shared/film/parts';
 import { defaultPreferences } from '../../src/shared/preferences';
 import { script } from '../helpers/script';
@@ -23,7 +23,7 @@ let store: FilmStore;
 
 const film = (text: string, id = 'film1'): Parts => {
   const entry = newScriptEntry('Script 1', 'script1');
-  return filmWith(script([['action', text]]), { id, scripts: [entry], open: entry.id, revision: text });
+  return filmWith(script([['action', text]]), { ...newFilm(entry), id, revision: text });
 };
 const words = (parts: Parts) => scriptIn(parts, readIndex(parts).open).textContent;
 const wordsIn = async (path: string) => words(unpackFilm(await readFile(path)));
@@ -171,7 +171,7 @@ describe('saving', () => {
     const next = film('Two.');
     await store.save(number, { parts: next, keep: [...Object.keys(next), 'pictures/one.png'] });
     const saved = unpackFilm(await readFile(store.pathOf(number)!));
-    expect(Object.keys(saved)).toEqual(['project.json', 'scripts/script1.json', 'pictures/one.png']);
+    expect(Object.keys(saved)).toEqual(['project.json', 'film.json', 'scripts/script1.json', 'pictures/one.png']);
     expect(words(saved)).toBe('Two.');
   });
 

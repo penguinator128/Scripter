@@ -107,8 +107,8 @@ export async function closeApp(opened: OpenApp): Promise<void> {
 /** Opens the app with its own empty settings folder, so tests never touch real projects. */
 export const test = base.extend<{
   openApp: (options?: OpenOptions) => Promise<OpenApp>;
-  /** Opens a project file, and waits until it's on the page. */
-  openFile: (path: string, options?: OpenOptions) => Promise<OpenApp>;
+  /** Opens a film's file, and goes to its script unless you'd like to stay on the film's own page. */
+  openFile: (path: string, options?: OpenOptions & { staysOnFilmPage?: boolean }) => Promise<OpenApp>;
 }, {
   /** Set by playwright.website.config.ts, so the same tests run on both versions. */
   isWebsite: boolean;
@@ -148,17 +148,41 @@ export const test = base.extend<{
     await use(async (path, options) => {
       const opened = await openApp({ ...options, args: [path] });
       if (isWebsite) await chooseFile(opened, path, () => opened.page.getByRole('button', { name: 'Open…' }).click());
-      await opened.page.locator('.line').first().waitFor();
+      await opened.page.locator('.film-page').waitFor();
+      if (!options?.staysOnFilmPage) await startWriting(opened);
       return Object.assign(opened, { path });
     });
   },
 });
 
-/** Starts a new script from the first screen, and waits until you could type in it. */
-export async function newScript({ page }: OpenApp): Promise<void> {
-  await page.getByRole('button', { name: 'New Script' }).click();
+/** Goes from a film's own page to its script, and waits until you could type in it. */
+export async function startWriting({ page }: OpenApp): Promise<void> {
+  await page.locator('#start-writing').click();
   await page.locator('.ProseMirror-focused').waitFor();
 }
+
+/** Starts a new film from the first screen, and goes to its script. */
+export async function newScript(opened: OpenApp): Promise<void> {
+  await opened.page.getByRole('button', { name: 'New Film' }).click();
+  await startWriting(opened);
+}
+
+/** Goes from the script to the film's page, and from there to the first screen. */
+export async function goHome({ page }: OpenApp): Promise<void> {
+  if (await page.locator('.workspace').isVisible()) await page.getByRole('button', { name: 'Film Page' }).click();
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.locator('.home').waitFor();
+}
+
+/** Opens a film from the first screen, and goes to its script. */
+export async function openFromHome(opened: OpenApp, name: string): Promise<void> {
+  await filmCard(opened, name).click();
+  await startWriting(opened);
+}
+
+/** A film on the first screen. */
+export const filmCard = ({ page }: OpenApp, name: string) =>
+  page.locator('.home .film').filter({ has: page.getByText(name, { exact: true }) });
 
 /** Clicks something in the menu bar, such as "File > Save As…". */
 export async function clickMenu(opened: OpenApp, path: string): Promise<void> {

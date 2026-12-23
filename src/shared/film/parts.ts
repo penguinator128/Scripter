@@ -12,8 +12,13 @@ export interface FilmChange {
   keep: string[];
 }
 
+/** The list of what's in the film. */
 export const indexPart = 'project.json';
+/** What belongs to the whole film, such as its synopsis. */
+export const filmPart = 'film.json';
 export const scriptPart = (id: string) => `scripts/${id}.json`;
+export const versionPart = (id: string) => `versions/${id}.json`;
+export const referencePart = (id: string) => `references/${id}.json`;
 const pictureFolder = 'pictures/';
 export const isPicture = (name: string) => name.startsWith(pictureFolder);
 

@@ -1,18 +1,21 @@
 import { homepage, productName, version } from '../../package.json';
 import type {
-  Bridge, CopyInfo, ExportFormat, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo, UpdateAnswer,
+  Bridge, CopyInfo, ExportFormat, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
+  UpdateAnswer,
 } from '../shared/bridge';
 import { biggestImport, readImportFile } from '../shared/convert';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
-import { extension, filmName, safeFileName } from '../shared/film/names';
+import { extension, filmName, safeFileName, titleFor } from '../shared/film/names';
 import { applyChange, type FilmChange, indexPart, isPicture, type Parts } from '../shared/film/parts';
+import { summaryOf } from '../shared/film/summary';
 import { newId } from '../shared/id';
-import { type Preferences, readPreferences } from '../shared/preferences';
+import type { Preferences } from '../shared/preferences';
 import { download, pickFile, readFile } from './files';
 import { type FilmRecord, Library } from './library';
 import { claimFilm } from './locks';
+import { changeSettings, readSettings } from './settings';
 import { clearNote, notedFilms, noteUnsaved, readNote } from './unsaved';
 
 interface OpenFilm {
@@ -34,7 +37,7 @@ const exportTypes: Record<ExportFormat, string> = {
 /** The website's half of the bridge. Films are kept in this browser, and files are opened and downloaded. */
 export class BrowserBridge implements Bridge {
   #library: Library | null = null;
-  #preferences = readPreferences(null);
+  #preferences = readSettings();
   readonly #films = new Map<number, OpenFilm>();
   #last = 0;
   /** The films on the first screen, in the order they're shown. */
@@ -48,7 +51,6 @@ export class BrowserBridge implements Bridge {
     let advice: string | null = null;
     try {
       this.#library = await Library.open();
-      this.#preferences = readPreferences(await this.#library.setting('preferences'));
       await this.#recoverUnsaved();
       await this.#removeBlank();
       void this.#library.tidy(backupLimits(this.#preferences)).catch(() => {});
@@ -70,7 +72,71 @@ export class BrowserBridge implements Bridge {
     const films = (await this.#library?.films()) ?? [];
     films.sort((a, b) => Math.max(b.openedAt, b.savedAt) - Math.max(a.openedAt, a.savedAt));
     this.#listed = films.map(({ id }) => id);
-    return { recent: films.map(({ name }) => ({ name, folder: 'In this browser' })), recoverable: [] };
+    const pictures = (await this.#library?.pictures(films.map(({ summary }) => summary.picture ?? ''))) ?? [];
+    const names = films.map(({ summary, name }) => titleFor(summary.title, name));
+    return {
+      films: films.map(({ id, summary: { title: _title, ...summary } }, index) => ({
+        ...summary,
+        id,
+        key: id,
+        name: names[index]!,
+        folder: null,
+        picture: pictures[index] ?? null,
+      })),
+      problems: [],
+      recent: names.slice(0, 8),
+      recoverable: [],
+    };
+  }
+
+  /** Renames, duplicates or deletes a film from the first screen. */
+  async changeFilm(id: string, action: FilmAction): Promise<string | null> {
+    // A film that's open in another tab is that tab's to change.
+    const release = await claimFilm(id, 0);
+    if (!release) return 'That film is open in another tab or window. Close it there first.';
+    try {
+      const record = await this.#kept.film(id);
+      if (!record) return 'That film isn’t in this browser any more.';
+      const parts = await this.#kept.partsOfFilm(record);
+      if (action.kind === 'delete') {
+        // Its last version stays with the backups, so it can still come back.
+        await this.#kept.keepBackup(record, parts);
+        await this.#kept.remove(id);
+      } else if (action.kind === 'duplicate') {
+        const title = `${titleFor(record.index.title, record.name)} copy`;
+        const index = { ...record.index, id: newId(), title };
+        const copy = await this.#add({ ...parts, [indexPart]: writeIndex(index) }, title, false);
+        const saved = await this.#write(copy);
+        copy.release();
+        if (saved.kind === 'problem') return saved.message;
+      } else {
+        const title = action.name.trim();
+        const name = safeFileName(title);
+        if (await this.#isTaken(name, id)) return `There’s already a film called “${name}” in this browser.`;
+        const index = { ...record.index, title };
+        const summary = { ...record.summary, title };
+        await this.#kept.write({ ...record, name, index, summary, isNew: false }, { [indexPart]: writeIndex(index) }, []);
+      }
+      return null;
+    } catch (error) {
+      return explain(error);
+    } finally {
+      release();
+    }
+  }
+
+  /** There aren't any files to show. */
+  showFilm(): void {}
+
+  async lookAtFilm(id: string) {
+    const record = await this.#library?.film(id).catch(() => undefined);
+    if (!record) return { kind: 'problem' as const, message: 'That film isn’t in this browser any more.' };
+    try {
+      const parts = await this.#kept.partsOfFilm(record);
+      return { kind: 'read' as const, name: titleFor(record.index.title, record.name), parts };
+    } catch (error) {
+      return { kind: 'problem' as const, message: explain(error) };
+    }
   }
 
   // Films
@@ -85,6 +151,8 @@ export class BrowserBridge implements Bridge {
   async openFilm(source: OpenSource): Promise<OpenResult> {
     try {
       switch (source.from) {
+        case 'home':
+          return await this.#openHere(source.key);
         case 'recent':
           return await this.#openHere(this.#listed[source.index]!);
         case 'last':
@@ -147,7 +215,7 @@ export class BrowserBridge implements Bridge {
     const open = this.#films.get(film)!;
     const wanted = safeFileName(name);
     if (wanted === open.record.name) return { kind: 'renamed' as const, name: wanted };
-    if ((await this.#library?.films())?.some((other) => other.name === wanted && other.id !== open.record.id)) {
+    if (await this.#isTaken(wanted, open.record.id)) {
       return { kind: 'problem' as const, message: `There’s already a film called “${wanted}” in this browser.` };
     }
     open.record = { ...open.record, name: wanted, isNew: false };
@@ -209,8 +277,7 @@ export class BrowserBridge implements Bridge {
   // The window
 
   async changePreferences(change: Partial<Preferences>): Promise<void> {
-    this.#preferences = { ...this.#preferences, ...change };
-    await this.#library?.keepSetting('preferences', this.#preferences).catch(() => {});
+    this.#preferences = changeSettings(change);
     if (change.backupLimitMB || change.backupCount) {
       await this.#library?.tidy(backupLimits(this.#preferences)).catch(() => {});
     }
@@ -326,6 +393,7 @@ export class BrowserBridge implements Bridge {
       id: index.id,
       name: await this.#freeName(safeFileName(name)),
       index,
+      summary: summaryOf(parts, index),
       createdAt: now,
       openedAt: now,
       savedAt: now,
@@ -404,20 +472,26 @@ export class BrowserBridge implements Bridge {
     const changed = Object.fromEntries(Object.entries(parts).filter(([name, bytes]) => stored[name] !== bytes));
     const removed = Object.keys(stored).filter((name) => !(name in parts));
     const isBackupDue = stored[indexPart] !== undefined && at - open.lastBackup >= backupLimits(this.#preferences).every;
-    const record = { ...open.record, index: readIndex(parts), savedAt: at, pictures: Object.keys(parts).filter(isPicture) };
+    const index = readIndex(parts);
+    const summary = summaryOf(parts, index);
+    const record = { ...open.record, index, summary, savedAt: at, pictures: Object.keys(parts).filter(isPicture) };
     try {
       await this.#kept.write(record, changed, removed, isBackupDue ? stored : undefined);
     } catch (error) {
       return { kind: 'problem', reason: 'failed', message: explain(error), isSafe: false };
     }
     open.stored = parts;
-    open.record = { ...open.record, index: record.index, savedAt: at, pictures: record.pictures };
+    open.record = { ...open.record, index, summary, savedAt: at, pictures: record.pictures };
     clearNote(record.id, at);
     if (isBackupDue) {
       open.lastBackup = at;
       void this.#library!.tidy(backupLimits(this.#preferences)).catch(() => {});
     }
     return { kind: 'saved', at, name: record.name, changedElsewhere: false };
+  }
+
+  async #isTaken(name: string, exceptId: string): Promise<boolean> {
+    return (await this.#library?.films())?.some((other) => other.name === name && other.id !== exceptId) ?? false;
   }
 
   async #freeName(name: string): Promise<string> {

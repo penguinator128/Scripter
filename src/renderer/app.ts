@@ -1,11 +1,11 @@
 import type { Node } from 'prosemirror-model';
 import { description, productName } from '../../package.json';
 import { coloursFor, lookOf } from '../shared/appearance';
-import type { Home, OpenSource, StartInfo } from '../shared/bridge';
+import type { FilmAction, FilmCard, Home, OpenSource, StartInfo } from '../shared/bridge';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
-import { closePanel, type Dock, groupWith, openPanel, readDock, showTab } from '../shared/dock';
-import { filmWith } from '../shared/film/film';
+import { closePanel, type Dock, group, groupWith, openPanel, readDock, showTab, split } from '../shared/dock';
+import { filmWith, readIndex, scriptIn, type Sight } from '../shared/film/film';
 import { exportNameFor } from '../shared/film/names';
 import type { Parts } from '../shared/film/parts';
 import { type PanelName, panelNames } from '../shared/panels';
@@ -38,8 +38,10 @@ export type Dialog =
   | { kind: 'save-workspace'; isFromSettings?: boolean }
   | { kind: 'cleanup' }
   | { kind: 'settings'; section?: string }
+  | { kind: 'side-by-side'; first?: Sight; second?: Sight }
   | { kind: 'message'; title: string; text: string }
-  | ({ kind: 'question' } & Question);
+  | ({ kind: 'question' } & Question)
+  | ({ kind: 'text-question' } & TextQuestion);
 
 export interface Question {
   title: string;
@@ -51,6 +53,29 @@ export interface Question {
   answer: (value: string) => void;
 }
 
+/** Asks for a few words, such as a new name. */
+export interface TextQuestion {
+  title: string;
+  label: string;
+  value: string;
+  /** What the button that accepts it says. */
+  button: string;
+  /** Null means you changed your mind. */
+  answer: (value: string | null) => void;
+}
+
+/** A small message, sometimes with something you can do about it. */
+export interface Notice {
+  text: string;
+  action?: { name: string; run: () => void };
+}
+
+/** Where an imported script goes. */
+type ImportPlace = 'film' | 'script' | 'reference';
+
+/** What still works on a film's own page. Everything else needs the script in front of you. */
+const onFilmPage = new Set<Command>(['home', 'save', 'save-as', 'new-script', 'side-by-side', 'undo', 'redo', 'light-theme']);
+
 /** Holding these down does them again and again. */
 const repeatable = new Set<Command>(['undo', 'redo', 'find-next', 'find-previous', 'zoom-in', 'zoom-out']);
 
@@ -59,12 +84,14 @@ export const zoomSteps = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5,
 /** What the window is showing, and what every menu item, shortcut and button does. */
 export class App {
   readonly session = new Store<Session | null>(null);
+  /** With a film open, whether you're on its own page or in one of its scripts. */
+  readonly view = new Store<'film' | 'script'>('film');
   readonly preferences: Store<Preferences>;
   /** The shortcuts in use, with any you've changed. */
   readonly shortcuts = new Store<Shortcuts>({});
   readonly home = new Store<Home | null>(null);
   readonly dialog = new Store<Dialog | null>(null);
-  readonly notice = new Store<string | null>(null);
+  readonly notice = new Store<Notice | null>(null);
   readonly isFinding = new Store(false);
   readonly isFocused = new Store(false);
   /** What's switched on right now, so buttons for it stay lit. */
@@ -82,7 +109,7 @@ export class App {
   #lastRun = { command: '' as Command | '', source: '', at: 0 };
   #lastMenu = '';
   #noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  #stopWatchingScript = () => {};
+  #stopWatchingFilm = () => {};
   #isOpening = false;
   /** Set while you're being asked something about the open project. */
   #isAsking = false;
@@ -126,7 +153,8 @@ export class App {
       event.preventDefault();
       if (!event.repeat || repeatable.has(command)) this.run(command, 'key');
     });
-    for (const store of [this.session, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.home]) {
+    this.view.watch(() => rememberView(this.view.value));
+    for (const store of [this.session, this.view, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.home]) {
       store.watch(() => this.#updateMenu());
     }
   }
@@ -135,7 +163,7 @@ export class App {
     await this.#refreshHome();
     await this.open({ from: 'outside' });
     const { interrupted } = this.info;
-    if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' });
+    if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' }, { view: rememberedView() });
     else if (!this.session.value && !interrupted && this.preferences.value.openLast) await this.open({ from: 'last' });
     this.#updateMenu();
   }
@@ -144,12 +172,18 @@ export class App {
     this.home.set(await window.bridge.getHome());
   }
 
-  // Opening and closing projects
+  // Opening and closing films
 
-  async newScript(): Promise<void> {
+  /** Makes a film with a blank script in it, and goes to its page. */
+  async newFilm(): Promise<void> {
     if (!(await this.#canLeave())) return;
+    await this.#create(filmWith(this.#blankScript()), 'Untitled', true);
+  }
+
+  /** A script with nothing in it, set up the way you've chosen in Settings. */
+  #blankScript(): Node {
     const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark } = this.preferences.value;
-    const script = newScript({
+    return newScript({
       paper: newPaper,
       sceneNumbers: newSceneNumbers,
       boldHeadings: newBoldHeadings,
@@ -157,18 +191,20 @@ export class App {
       footer: newFooter,
       watermark: newWatermark,
     });
-    await this.#create(filmWith(script), 'Untitled', true);
   }
 
   /** Gives a new film its own file straight away, so there's nothing to remember to save. */
   async #create(parts: Parts, name: string, isNew: boolean): Promise<void> {
     const made = await window.bridge.createFilm(parts, name, isNew);
-    await this.#show(new Session(made.film, parts, made.name, this.preferences, made.result));
+    await this.#show(new Session(made.film, parts, made.name, this.preferences, made.result), 'film');
     if (made.result.kind === 'problem') this.say(made.result.message);
   }
 
-  /** Opens a script from another app as a new project. The file it came from is never changed. */
-  async importScript(): Promise<void> {
+  /**
+   * Brings in a script from another app: as a new film, as another script in this one, or as a
+   * reference to read. The file it came from is never changed.
+   */
+  async importScript(place?: ImportPlace): Promise<void> {
     if (this.#isOpening) return;
     this.#isOpening = true;
     try {
@@ -186,10 +222,29 @@ export class App {
         const text = result.kind === 'problem' ? result.message : `“${result.name}” couldn’t be read as a script.`;
         return this.dialog.set({ kind: 'message', title: "That script wasn't imported", text });
       }
-      if (await this.#canLeave()) await this.#create(filmWith(doc), result.name, false);
+      const { name } = result;
+      const session = this.session.value;
+      const where = session ? (place ?? (await this.#askWhereItGoes(name))) : 'film';
+      if (where === 'script') {
+        session!.addScript(name, doc);
+        this.showScript();
+      } else if (where === 'reference') {
+        session!.addReference(name, doc);
+        this.say(`“${name}” is in this film’s reference scripts.`);
+      } else if (where === 'film' && (await this.#canLeave())) await this.#create(filmWith(doc), name, false);
     } finally {
       this.#isOpening = false;
     }
+  }
+
+  async #askWhereItGoes(name: string): Promise<ImportPlace | 'cancel'> {
+    const answer = await this.ask({
+      title: `Where should “${name}” go?`,
+      text: 'It can be a film of its own, a script to read beside yours, or another script in this film.',
+      choices: [['cancel', 'Cancel'], ['reference', 'As a Reference'], ['script', 'In This Film'], ['film', 'As a New Film']],
+      onCancel: 'cancel',
+    });
+    return answer as ImportPlace | 'cancel';
   }
 
   async exportScript(format: ScriptFormat): Promise<void> {
@@ -207,11 +262,16 @@ export class App {
   /** What an export is called to start with, the way you've set it up in Settings. */
   exportName(session: Session, part?: string): string {
     const { titlePage, revisions } = session.editor.snapshot.value.settings;
-    const title = titlePage.title.split('\n')[0]!.trim() || session.name.value;
+    const { scripts, open } = session.index.value;
+    const film = titlePage.title.split('\n')[0]!.trim() || session.name.value;
+    // Two scripts from one film never end up with the same name.
+    const script = scripts.length > 1 && scripts.find(({ id }) => id === open)!.name;
+    const title = script ? `${film} - ${script}` : film;
     return exportNameFor(this.preferences.value.exportName, { title, part, draft: revisions.at(-1)?.name });
   }
 
-  async open(source: OpenSource): Promise<void> {
+  /** Opens a film, on its own page unless you were in the middle of writing. */
+  async open(source: OpenSource, how: { view?: 'film' | 'script'; isContinuing?: boolean } = {}): Promise<void> {
     if (this.#isOpening) return;
     this.#isOpening = true;
     try {
@@ -239,7 +299,9 @@ export class App {
         await window.bridge.closeFilm(film, false);
         return this.#explainOpening('Part of this project is damaged, so it can’t be opened safely.');
       }
-      await this.#show(session);
+      const wasWriting = ['interrupted', 'recovery', 'last'].includes(source.from);
+      if (how.isContinuing) session.goToPlace();
+      await this.#show(session, how.view ?? (wasWriting ? 'script' : 'film'));
       if (result.note) this.say(result.note);
       if (!isRecovered) return;
       // Puts anything that only reached the safety copy back into the film's own file.
@@ -255,18 +317,29 @@ export class App {
     this.dialog.set({ kind: 'message', title: "This project didn't open", text });
   }
 
-  async #show(session: Session): Promise<void> {
+  async #show(session: Session, view: 'film' | 'script'): Promise<void> {
     const before = this.session.value;
-    this.#stopWatchingScript();
+    this.#stopWatchingFilm();
     this.isFinding.set(false);
+    this.isFocused.set(false);
     this.dialog.set(null);
     this.interrupted.set(null);
+    this.view.set(view);
+    if (session.index.value.beside.length === 0) this.#putPanelsBack();
     this.session.set(session);
     const updateTitle = () => window.bridge.setTitle(session.name.value);
     updateTitle();
-    const stops = [session.editor.snapshot.watch(() => this.#updateMenu()), session.name.watch(updateTitle)];
-    this.#stopWatchingScript = () => stops.forEach((stop) => stop());
-    session.editor.focus();
+    const updateMenu = () => this.#updateMenu();
+    let stopWatchingScript = session.editor.snapshot.watch(updateMenu);
+    const stops = [
+      session.name.watch(updateTitle),
+      session.editing.watch(() => {
+        stopWatchingScript();
+        stopWatchingScript = session.editor.snapshot.watch(updateMenu);
+        updateMenu();
+      }),
+    ];
+    this.#stopWatchingFilm = () => [...stops, stopWatchingScript].forEach((stop) => stop());
     this.copyReminder.set(null);
     void window.bridge.needsCopy(session.film).then((reminder) => {
       if (this.session.value === session) this.copyReminder.set(reminder);
@@ -274,20 +347,175 @@ export class App {
     await before?.close();
   }
 
-  /** Goes back to the first screen, once everything's saved. */
+  /** Goes straight back to the last thing you wrote in a film, right where you left off. */
+  continueWriting({ key }: FilmCard): Promise<void> {
+    return this.open({ from: 'home', key }, { view: 'script', isContinuing: true });
+  }
+
+  /** One step back: from a script to its film's page, and from there to the first screen. */
+  goBack(): Promise<void> | void {
+    if (this.view.value === 'film') return this.goHome();
+    const session = this.session.value;
+    this.#leaveScript();
+    this.view.set('film');
+    void session?.save();
+  }
+
+  /** Closes anything that only makes sense beside the script. */
+  #leaveScript(): void {
+    this.isFinding.set(false);
+    this.isFocused.set(false);
+    this.isChoosingTools.set(false);
+    this.elementMenu.set(null);
+  }
+
+  /** Goes to the first screen, once everything's saved. */
   async goHome(): Promise<void> {
     const session = this.session.value;
     if (!session || !(await this.#canLeave())) return;
-    this.#stopWatchingScript();
-    this.#stopWatchingScript = () => {};
-    this.isFinding.set(false);
-    this.isFocused.set(false);
+    this.#stopWatchingFilm();
+    this.#stopWatchingFilm = () => {};
+    this.#leaveScript();
+    this.#putPanelsBack();
     this.dialog.set(null);
     this.session.set(null);
     window.bridge.setTitle(productName);
     await session.close();
     forgetPictures();
     await this.#refreshHome();
+  }
+
+  // The scripts in a film
+
+  /** Goes to one of the film's scripts, or back to the one that's open. False if it can't be opened. */
+  showScript(id?: string): boolean {
+    const session = this.session.value;
+    if (!session) return false;
+    try {
+      if (id) session.openScript(id);
+    } catch {
+      const text = 'Part of it is damaged. An earlier copy might be in Restore Backup.';
+      this.dialog.set({ kind: 'message', title: 'That script didn’t open', text });
+      return false;
+    }
+    this.view.set('script');
+    session.editor.focus();
+    return true;
+  }
+
+  newScript(): void {
+    const session = this.session.value;
+    if (!session) return;
+    session.addScript(session.nextScriptName(), this.#blankScript());
+    this.showScript();
+  }
+
+  async renameScript(id: string): Promise<void> {
+    const session = this.session.value;
+    const script = session?.index.value.scripts.find((one) => one.id === id);
+    if (!script) return;
+    const name = await this.askFor({ title: 'Rename Script', label: 'Name', value: script.name, button: 'Rename' });
+    if (name) session!.changeScript(id, { name });
+  }
+
+  /** Keeps a backup first, and Undo puts it straight back. */
+  async deleteScript(id: string): Promise<void> {
+    const session = this.session.value;
+    const script = session?.index.value.scripts.find((one) => one.id === id);
+    if (!session || !script) return;
+    session.finishTyping();
+    await window.bridge.keepBackup(session.film, session.change());
+    const undo = session.deleteScript(id);
+    if (undo) this.say(`Took “${script.name}” out of this film. There’s a backup too.`, { name: 'Undo', run: undo });
+  }
+
+  /**
+   * Opens two things next to each other, with nothing else in the way. One of this film's scripts can
+   * be written in there, and the rest are only to read. Closing it puts your panels back.
+   */
+  openSideBySide(left: Sight, right: Sight, writing = [left, right].find(({ kind }) => kind === 'script')): void {
+    const session = this.session.value;
+    if (!session || !this.showScript(writing?.id)) return;
+    session.showBeside([left, right].filter((sight) => sight !== writing));
+    const { dock, workspace, zoom, dockBefore } = this.preferences.value;
+    const place = groupWith(dock, 'beside');
+    // A workspace of yours that already has room for it stays just as it is.
+    if (writing && place && !place.tabs.includes('script') && !dockBefore) {
+      return this.changeDock((now) => showTab(now, 'beside'));
+    }
+    const script: [Dock, number] = [group('main', 'script'), 1];
+    const beside: [Dock, number] = [group('beside', 'beside'), 1];
+    const both = writing === right ? split('row', beside, script) : split('row', script, beside);
+    this.changePreferences({
+      // With nothing to write in, they fill the window, and the script waits behind them.
+      dock: writing ? both : showTab(group('main', 'script', 'beside'), 'beside'),
+      workspace: 'Side by Side',
+      dockBefore: dockBefore ?? { dock, workspace, zoom },
+    });
+    requestAnimationFrame(() => this.#fitPage(true));
+  }
+
+  /** Reads a script, an older draft or a reference, in this film or another one. */
+  async read(sight: Sight): Promise<{ kind: 'read'; doc: Node } | { kind: 'problem'; message: string }> {
+    try {
+      if (sight.kind !== 'other') {
+        const doc = this.session.value?.read(sight);
+        return doc ? { kind: 'read', doc } : { kind: 'problem', message: 'That isn’t in this film any more.' };
+      }
+      const film = await window.bridge.lookAtFilm(sight.film);
+      if (film.kind === 'problem') return film;
+      if (!readIndex(film.parts).scripts.some(({ id }) => id === sight.id)) {
+        return { kind: 'problem', message: `That script isn’t in “${film.name}” any more.` };
+      }
+      return { kind: 'read', doc: scriptIn(film.parts, sight.id) };
+    } catch {
+      return { kind: 'problem', message: 'Part of that script is damaged, so it can’t be shown.' };
+    }
+  }
+
+  // The first screen
+
+  /** Films you've pinned or archived are remembered by their own ID, so a film's file is never touched. */
+  switchFilm(list: 'pinnedFilms' | 'archivedFilms', { id, name }: FilmCard): void {
+    const before = this.preferences.value[list];
+    const isOn = !before.includes(id);
+    const change = () => this.changePreferences({ [list]: isOn ? [...before, id] : before.filter((one) => one !== id) });
+    change();
+    if (list === 'pinnedFilms') return;
+    this.say(isOn ? `“${name}” is in Archived now.` : `“${name}” is back with your films.`, {
+      name: 'Undo',
+      run: () => this.changePreferences({ [list]: before }),
+    });
+  }
+
+  async renameFilm(film: FilmCard): Promise<void> {
+    const name = await this.askFor({ title: 'Rename Film', label: 'Title', value: film.name, button: 'Rename' });
+    if (name && name !== film.name) await this.#changeFilm(film, { kind: 'rename', name });
+  }
+
+  async duplicateFilm(film: FilmCard): Promise<void> {
+    if (await this.#changeFilm(film, { kind: 'duplicate' })) this.say(`Made a copy of “${film.name}”.`);
+  }
+
+  async deleteFilm(film: FilmCard): Promise<void> {
+    const bin = this.info.isMac ? 'the Bin' : 'the Recycle Bin';
+    const answer = await this.ask({
+      title: `Delete “${film.name}”?`,
+      text: isWebsite
+        ? 'It goes from this browser. Its last version stays in Backups for a while, in case you want it back.'
+        : `Its file goes to ${bin}, so you can still get it back from there.`,
+      choices: [['cancel', 'Cancel'], ['delete', isWebsite ? 'Delete' : `Move to ${this.info.isMac ? 'Bin' : 'Recycle Bin'}`]],
+      onCancel: 'cancel',
+    });
+    if (answer !== 'delete' || !(await this.#changeFilm(film, { kind: 'delete' }))) return;
+    this.say(isWebsite ? `Deleted “${film.name}”. Its last version is in Backups.` : `“${film.name}” is in ${bin}.`);
+  }
+
+  async #changeFilm({ key }: FilmCard, action: FilmAction): Promise<boolean> {
+    const problem = await window.bridge.changeFilm(key, action);
+    if (problem) this.dialog.set({ kind: 'message', title: 'That didn’t work', text: problem });
+    await this.#refreshHome();
+    return problem === null;
   }
 
   async #close(): Promise<void> {
@@ -341,6 +569,13 @@ export class App {
     const answer = await new Promise<string>((answer) => this.dialog.set({ kind: 'question', ...question, answer }));
     this.dialog.set(null);
     return answer;
+  }
+
+  /** Asks for a few words. Null means you changed your mind, or left it blank. */
+  async askFor(question: Omit<TextQuestion, 'answer'>): Promise<string | null> {
+    const answer = await new Promise<string | null>((answer) => this.dialog.set({ kind: 'text-question', ...question, answer }));
+    this.dialog.set(null);
+    return answer?.trim() || null;
   }
 
   async saveNow(): Promise<void> {
@@ -407,7 +642,8 @@ export class App {
       // Said below.
     }
     if (!doc) {
-      const text = result.kind === 'problem' ? result.message : 'Part of that backup is damaged.';
+      const text =
+        result.kind === 'problem' ? result.message : 'That backup is damaged, or it’s from before this script was made.';
       return this.dialog.set({ kind: 'message', title: "That backup didn't open", text });
     }
     await window.bridge.keepBackup(session.film, session.change());
@@ -419,10 +655,11 @@ export class App {
 
   // Small messages and settings
 
-  say(text: string): void {
+  say(text: string, action?: Notice['action']): void {
     clearTimeout(this.#noticeTimer);
-    this.notice.set(text);
-    this.#noticeTimer = setTimeout(() => this.notice.set(null), 6000);
+    this.notice.set({ text, action });
+    // Something you can act on stays for longer.
+    this.#noticeTimer = setTimeout(() => this.notice.set(null), action ? 12_000 : 6000);
   }
 
   changePreferences(change: Partial<Preferences>): void {
@@ -440,7 +677,6 @@ export class App {
     this.#unsent = {};
     this.#sendTimer = setTimeout(() => this.#sendPreferences(), 200);
   }
-
 
   /** Makes any setting that's just changed take effect, wherever it was changed. */
   #followPreferences(): void {
@@ -505,14 +741,30 @@ export class App {
     const place = groupWith(dock, name);
     const isShown = place && place.active === name && !place.isCollapsed && !this.isFocused.value;
     this.isFocused.set(false);
-    this.changeDock((now) => (isShown ? closePanel(now, name) : openPanel(now, name, newId())));
+    if (isShown) this.closePanel(name);
+    else this.changeDock((now) => openPanel(now, name, newId()));
+  }
+
+  closePanel(name: PanelName): void {
+    if (name === 'beside' && this.preferences.value.dockBefore) this.#putPanelsBack();
+    else this.changeDock((dock) => closePanel(dock, name));
+  }
+
+  /** Goes back to the panels you had before opening two things side by side. */
+  #putPanelsBack(): void {
+    const { dockBefore } = this.preferences.value;
+    if (dockBefore) this.changePreferences({ ...dockBefore, dockBefore: null });
   }
 
   useWorkspace(name: string): void {
     const workspace = this.workspaces.find((one) => one.name === name);
     if (!workspace) return;
     this.isFocused.set(false);
-    this.changePreferences({ workspace: name, dock: readDock(workspace.dock) ?? defaultPreferences.dock });
+    this.changePreferences({
+      workspace: name,
+      dock: readDock(workspace.dock) ?? defaultPreferences.dock,
+      dockBefore: null,
+    });
   }
 
   saveWorkspace(name: string): void {
@@ -556,13 +808,13 @@ export class App {
   }
 
   /** Makes the page as wide as the space it's in, with a little room on both sides. */
-  #fitPage(): void {
-    const desk = document.querySelector('.desk');
-    const page = document.querySelector('.desk .page');
+  #fitPage(onlySmaller = false): void {
+    const desk = document.querySelector('.desk:not(.reading)');
+    const page = desk?.querySelector('.page');
     if (!desk || !page) return;
     const wanted = (this.preferences.value.zoom * (desk.clientWidth - 40)) / page.getBoundingClientRect().width;
     const zoom = Math.floor(Math.min(zoomSteps.at(-1)!, Math.max(zoomSteps[0]!, wanted)) * 100) / 100;
-    this.changePreferences({ zoom });
+    if (!onlySmaller || zoom < this.preferences.value.zoom) this.changePreferences({ zoom });
   }
 
   /** Opens the list of elements at your cursor, so your hands stay on the keyboard. */
@@ -591,7 +843,7 @@ export class App {
   }
 
   #run(command: Command): void {
-    if (command === 'new') return void this.newScript();
+    if (command === 'new') return void this.newFilm();
     if (command === 'open') return void this.open({ from: 'dialog' });
     if (command === 'import') return void this.importScript();
     if (command.startsWith('open-recent-')) {
@@ -613,6 +865,12 @@ export class App {
 
     const session = this.session.value;
     if (!session || this.dialog.value) return;
+    if (this.view.value === 'film' && !onFilmPage.has(command)) {
+      if (!command.startsWith('panel-')) return;
+      // Its place is beside the script, so that's where it opens.
+      this.showScript();
+      return this.changeDock((dock) => openPanel(dock, command.slice(6) as PanelName, newId()));
+    }
     const { editor } = session;
     const { settings, scenes, scene } = editor.snapshot.value;
     const preferences = this.preferences.value;
@@ -638,7 +896,12 @@ export class App {
 
     switch (command) {
       case 'home':
-        return void this.goHome();
+        return void this.goBack();
+      case 'new-script':
+        return this.newScript();
+      case 'side-by-side':
+        session.finishTyping();
+        return this.dialog.set({ kind: command });
       case 'save':
         return void this.saveNow();
       case 'save-as':
@@ -678,9 +941,10 @@ export class App {
             : 'Pages locked. Anything that doesn’t fit goes on to an extra page, such as 3A.',
         );
       case 'undo':
-        return void editor.undo();
       case 'redo':
-        return void editor.redo();
+        if (this.view.value === 'script') return void editor[command]();
+        if (!editor.undoForFilm(command)) this.say('The next change was in the script. Open it to see what you’re changing.');
+        return;
       case 'bold':
       case 'italic':
       case 'underline':
@@ -733,9 +997,9 @@ export class App {
       case 'light-theme':
         return this.changePreferences({ theme: this.isLight ? 'dark' : 'light' });
       case 'next-panel':
-        return movePanel(1);
+        return moveKeyboard(1);
       case 'previous-panel':
-        return movePanel(-1);
+        return moveKeyboard(-1);
       case 'focus':
         this.isFocused.set(!this.isFocused.value);
         return editor.focus();
@@ -795,12 +1059,14 @@ export class App {
     const before = this.ticked.value;
     if (now.size !== before.size || [...now].some((command) => !before.has(command))) this.ticked.set(now);
 
+    const isBusy = this.dialog.value !== null;
     const state: MenuState = {
-      isProjectOpen: session !== null,
-      canEdit: session !== null && this.dialog.value === null,
+      place: session ? this.view.value : 'home',
+      canEdit: session !== null && this.view.value === 'script' && !isBusy,
+      canChangeFilm: session !== null && !isBusy,
       ticked: ticks.filter(([, isTicked]) => isTicked).map(([command]) => command),
       workspaces: this.workspaces.map(({ name }) => name),
-      recent: this.home.value?.recent.map(({ name }) => name) ?? [],
+      recent: this.home.value?.recent ?? [],
       shortcuts: this.shortcuts.value,
     };
     const text = JSON.stringify(state);
@@ -814,8 +1080,24 @@ export class App {
 /** Says where an export went. On the website it's always your browser's Downloads folder. */
 export const savedText = (name: string) => (isWebsite ? `Downloaded ${name}` : `Saved ${name}`);
 
+// After the website is reloaded, you're back on the same page. The desktop app always starts afresh.
+const rememberView = (view: 'film' | 'script') => {
+  try {
+    sessionStorage.setItem('view', view);
+  } catch {
+    // Not allowed, so it goes to the script.
+  }
+};
+function rememberedView(): 'film' | 'script' {
+  try {
+    return sessionStorage.getItem('view') === 'film' ? 'film' : 'script';
+  } catch {
+    return 'script';
+  }
+}
+
 /** Moves the keyboard from one part of the window to the next, because Tab belongs to the script. */
-function movePanel(step: 1 | -1): void {
+function moveKeyboard(step: 1 | -1): void {
   const places = [...document.querySelectorAll<HTMLElement>('.top-bar, .dock-group, .status-bar')]
     .map((panel) => ({
       panel,

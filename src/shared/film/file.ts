@@ -1,8 +1,9 @@
 import { unzipSync, type Zippable, zipSync } from 'fflate';
 import { productName } from '../../../package.json';
 import { newId } from '../id';
+import type { Revision } from '../script/schema';
 import { upgradeTitlePage } from '../script/title-page';
-import { fileFormat, fileVersion, newScriptEntry, writeIndex } from './film';
+import { fileFormat, fileVersion, newFilm, newScriptEntry, writeIndex } from './film';
 import { indexPart, isPicture, type Parts, pictureName, readDataAddress, readJson, scriptPart, writeJson } from './parts';
 
 /** A problem worth showing, in plain English. */
@@ -71,8 +72,10 @@ function fromOneScript(data: Record<string, unknown>, revision: string): Parts {
   if ((data.version as number) < 2 && attrs.titlePage) {
     attrs.titlePage = upgradeTitlePage(attrs.titlePage as Record<string, string>, newId);
   }
-  const entry = { ...newScriptEntry('Script 1'), createdAt: 0, editedAt: 0 };
-  parts[indexPart] = writeIndex({ id: data.id as string, scripts: [entry], open: entry.id, revision });
+  // The same ID every time, so its older backups are known to be this script.
+  const revisions = (attrs.revisions ?? []) as Revision[];
+  const entry = { ...newScriptEntry('Script 1', `${data.id}1`), revisions, createdAt: 0, editedAt: 0 };
+  parts[indexPart] = writeIndex({ ...newFilm(entry), id: data.id as string, editedAt: 0, revision });
   parts[scriptPart(entry.id)] = writeJson({ ...script, attrs: withoutPictures(attrs) });
   return parts;
 }

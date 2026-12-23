@@ -12,6 +12,28 @@ const longDate = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'long
 export const formatDate = (date: Date) => longDate.format(date);
 export const formatTime = (at: number) => time.format(at);
 export const formatDay = (at: number) => dayAndTime.format(at);
+const short = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' });
+const shortWithYear = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+/** "Today at 9:30 am", "Yesterday", "3 Mar", or "3 Mar 2025" when it was another year. */
+export function formatWhen(at: number, now = new Date()): string {
+  const date = new Date(at);
+  const days = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000);
+  if (days === 0) return `Today at ${formatTime(at)}`;
+  if (days === 1) return 'Yesterday';
+  return (date.getFullYear() === now.getFullYear() ? short : shortWithYear).format(date);
+}
+
+/** A deadline, written as 2026-12-31. Null when there isn't one. */
+export function formatDeadline(deadline: string, now = new Date()): string | null {
+  const [year, month, day] = deadline.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const date = new Date(year, month - 1, day);
+  const text = (year === now.getFullYear() ? short : shortWithYear).format(date);
+  return date < startOfDay(now) ? `Was due ${text}` : `Due ${text}`;
+}
+
 export const formatCount = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString('en-AU')} ${count === 1 ? one : many}`;
 /** "12 min" or "1 h 32 min". */

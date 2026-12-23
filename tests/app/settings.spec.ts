@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import {
-  clickMenu, closeApp, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press, savedScript, test,
+  clickMenu, closeApp, goHome, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press, savedScript, test,
 } from '../helpers/app';
 import { script } from '../helpers/script';
 
@@ -90,7 +90,7 @@ test('a script’s own page settings stay with it, and new scripts start with yo
   await press(opened, 'Mod+Z');
   await expect(page.locator('.line').first()).toHaveCSS('font-weight', '700');
 
-  await page.getByRole('button', { name: 'Home' }).click();
+  await goHome(opened);
   await newScript(opened);
   await page.keyboard.type('INT. TWO');
   await expect.poll(async () => (await savedScript(opened, 'Untitled')).attrs).toMatchObject({

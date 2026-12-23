@@ -2,7 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { settingsOf } from '../../src/shared/script/schema';
-import { chooseFile, clickMenu, linesOnPage, makeProject, newFolder, savedFilms, savedScript, savedText, saveTo, test } from '../helpers/app';
+import {
+  chooseFile, clickMenu, linesOnPage, makeProject, newFolder, savedFilms, savedScript, savedText, saveTo, startWriting, test,
+} from '../helpers/app';
 import { readPdf } from '../helpers/read-pdf';
 import { script } from '../helpers/script';
 
@@ -20,9 +22,11 @@ test('exports to Final Draft and Fountain, and imports them again', async ({ ope
 
     const films = await savedFilms(opened);
     await chooseFile(opened, path, () => clickMenu(opened, 'File > Import Final Draft or Fountain…'));
-    // An imported script becomes a project of its own, saved straight away.
+    // An imported script can be a film of its own, saved straight away.
+    await opened.page.getByRole('dialog').getByRole('button', { name: 'As a New Film' }).click();
     await expect.poll(async () => (await savedFilms(opened)).length).toBe(films.length + 1);
     const added = (await savedFilms(opened)).find((film) => !films.includes(film))!;
+    await startWriting(opened);
     await expect(opened.page.locator('.project-name')).toHaveText(added);
     await expect(opened.page.locator('.save-state')).toContainText('Saved');
     expect(await linesOnPage(opened)).toEqual(before);

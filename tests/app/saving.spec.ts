@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickMenu, goToRowEnd, makeProject, newScript, press, savedFilms, test } from '../helpers/app';
+import { clickMenu, filmCard, goHome, goToRowEnd, makeProject, newScript, openFromHome, press, savedFilms, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = script([['scene', 'INT. ROOM - DAY'], ['action', 'Rain.']]);
@@ -9,9 +9,9 @@ test('a script that’s never written in doesn’t stay', async ({ openApp }) =>
   const { page } = opened;
   await newScript(opened);
   await expect(page.locator('.save-state')).toContainText(/^Saved at/);
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Untitled' })).toHaveCount(0);
+  await goHome(opened);
+  await expect(page.getByText('Your films will be here.')).toBeVisible();
+  await expect(filmCard(opened, 'Untitled')).toHaveCount(0);
   expect(await savedFilms(opened)).toEqual([]);
 });
 
@@ -30,8 +30,8 @@ test('clicking the name renames the project and its file', async ({ openApp }) =
   await page.keyboard.type('Dust.');
   await expect(page.locator('.save-state')).toContainText(/^Saved at/);
   expect(await savedFilms(opened)).toEqual(['Attic']);
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: 'Attic' }).click();
+  await goHome(opened);
+  await openFromHome(opened, 'Attic');
   await expect(page.locator('.line')).toHaveText(['int. attic - night', 'Dust.']);
 });
 

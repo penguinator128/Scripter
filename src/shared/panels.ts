@@ -1,9 +1,10 @@
-export type PanelName = 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots' | 'board';
+export type PanelName =
+  | 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots' | 'board' | 'beside';
 
 interface Panel {
   title: string;
-  /** Where it opens. */
-  home: 'middle' | 'left' | 'right' | 'bottom';
+  /** Where it opens. "beside" shares the script's room equally. */
+  home: 'middle' | 'left' | 'right' | 'bottom' | 'beside';
   hint: string;
 }
 
@@ -18,6 +19,7 @@ export const panels: Record<PanelName, Panel> = {
   shots: { title: 'Shot List', home: 'bottom', hint: 'Every shot you’ve written, as a table' },
   board: { title: 'Node Board', home: 'bottom', hint: 'Scenes and ideas as nodes you can move and connect' },
   revisions: { title: 'Revisions', home: 'right', hint: 'Coloured revisions, and what changed in each one' },
+  beside: { title: 'Side by Side', home: 'beside', hint: 'Another script, an older draft or a reference, to read next to yours' },
 };
 
 export const panelNames = Object.keys(panels) as PanelName[];

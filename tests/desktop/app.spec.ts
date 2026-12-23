@@ -56,6 +56,7 @@ test('keeps the window locked down', async () => {
   // Electron refuses to add this bridge unless context isolation is on. Anything added to it
   // widens what the window can do, so it's listed here as well.
   expect((await page.evaluate(() => Object.keys(window.bridge))).sort()).toEqual([
+    'changeFilm',
     'changePreferences',
     'checkForUpdates',
     'chooseFolder',
@@ -66,6 +67,7 @@ test('keeps the window locked down', async () => {
     'getPlaces',
     'keepBackup',
     'listBackups',
+    'lookAtFilm',
     'needsCopy',
     'onCloseRequest',
     'onCommand',
@@ -82,6 +84,7 @@ test('keeps the window locked down', async () => {
     'setLook',
     'setMenu',
     'setTitle',
+    'showFilm',
     'showFolder',
     'showGuide',
     'showLicences',

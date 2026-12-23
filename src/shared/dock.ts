@@ -166,8 +166,8 @@ export function movePanel(dock: Dock, panel: PanelName, targetId: string, side: 
     }
     const added = group(newId, panel);
     const direction = side === 'left' || side === 'right' ? 'row' : 'column';
-    // The script keeps more of the room than whatever goes beside it.
-    const share = target.tabs.includes('script') ? 0.4 : 1;
+    // The script keeps more of the room than whatever goes beside it, unless that's another script.
+    const share = target.tabs.includes('script') && panels[panel].home !== 'beside' ? 0.4 : 1;
     return side === 'left' || side === 'top'
       ? split(direction, [added, share], [target, 1])
       : split(direction, [target, 1], [added, share]);
@@ -178,6 +178,7 @@ export function movePanel(dock: Dock, panel: PanelName, targetId: string, side: 
 export function openPanel(dock: Dock, panel: PanelName, newId: string): Dock {
   if (groupWith(dock, panel)) return showTab(dock, panel);
   const { home } = panels[panel];
+  if (home === 'beside') return movePanel(dock, panel, groupWith(dock, 'script')!.id, 'right', newId);
   const neighbour = groupsIn(dock).find(({ tabs }) => tabs.some((tab) => panels[tab].home === home));
   if (neighbour) return movePanel(dock, panel, neighbour.id, 'middle', newId);
   const added = group(newId, panel);

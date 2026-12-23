@@ -6,14 +6,16 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { BackupsDialog } from './BackupsDialog';
 import { CleanupDialog } from './CleanupDialog';
-import { MessageDialog, QuestionDialog } from './Dialog';
+import { MessageDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
 import { DockView } from './DockView';
+import { FilmPage } from './FilmPage';
 import { formatDay } from './format';
 import { HomeScreen } from './HomeScreen';
 import { MenuBar } from './MenuBar';
 import { PopupMenu } from './PopupMenu';
 import { SettingsDialog } from './settings/SettingsDialog';
+import { SideBySideDialog } from './SideBySideDialog';
 import { SpellingMenu } from './SpellingMenu';
 import { StatusBar } from './StatusBar';
 import { TitlePageDialog } from './TitlePageDialog';
@@ -23,19 +25,45 @@ import { WorkspaceDialog } from './WorkspaceDialog';
 
 export function Shell({ app }: { app: App }) {
   const session = useStore(app.session);
-  const notice = useStore(app.notice);
   const isFocused = useStore(app.isFocused);
   return (
     <>
       {isWebsite && !isFocused && <MenuBar app={app} />}
-      {session ? <Workspace key={session.film} app={app} session={session} /> : <HomeScreen app={app} />}
+      {session ? <Film key={session.film} app={app} session={session} /> : <HomeScreen app={app} />}
       <OpenDialog app={app} session={session} />
-      <p className="notice" role="status" hidden={!notice}>
-        {notice}
-      </p>
+      <SmallMessage app={app} />
       <Tooltips app={app} />
     </>
   );
+}
+
+/** Says what just happened, and sometimes offers to undo it. */
+function SmallMessage({ app }: { app: App }) {
+  const notice = useStore(app.notice);
+  return (
+    <div className="notice" role="status" hidden={!notice}>
+      {notice?.text}
+      {notice?.action && (
+        <button
+          onClick={() => {
+            app.notice.set(null);
+            notice.action!.run();
+          }}
+        >
+          {notice.action.name}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The film that's open: its own page, or one of its scripts. */
+function Film({ app, session }: { app: App; session: Session }) {
+  const view = useStore(app.view);
+  useStore(session.editing);
+  if (view === 'film') return <FilmPage app={app} session={session} />;
+  // Another script gets a writing window of its own, so nothing's left over from the last one.
+  return <Workspace key={session.script} app={app} session={session} />;
 }
 
 function Workspace({ app, session }: { app: App; session: Session }) {
@@ -104,13 +132,17 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
   const close = () => app.dialog.set(isFromSettings ? { kind: 'settings' } : null);
   // Back to writing once a dialog has gone. While it's open, nothing behind it can be focused.
   useEffect(() => {
-    if (!dialog) session?.editor.focus();
-  }, [dialog, session]);
+    if (!dialog && app.view.value === 'script') session?.editor.focus();
+  }, [app, dialog, session]);
   switch (dialog?.kind) {
     case 'message':
       return <MessageDialog title={dialog.title} text={dialog.text} onClose={close} />;
     case 'question':
       return <QuestionDialog question={dialog} />;
+    case 'text-question':
+      return <TextQuestionDialog question={dialog} />;
+    case 'side-by-side':
+      return session && <SideBySideDialog app={app} session={session} {...dialog} onClose={close} />;
     case 'title-page':
       return session && <TitlePageDialog session={session} onClose={close} />;
     case 'export-pdf':

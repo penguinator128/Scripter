@@ -10,19 +10,22 @@ import {
   TextSelection,
   type Transaction,
 } from 'prosemirror-state';
+import { DocAttrStep } from 'prosemirror-transform';
 import { EditorView } from 'prosemirror-view';
 import { choiceFor, type ElementChoice, type Extension } from '../../shared/script/elements';
+import { filmSettingsOf } from '../../shared/film/film';
 import type { Preferences } from '../../shared/preferences';
 import type { Layout } from '../../shared/script/layout';
-import { cueText, headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
-import { lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
+import { headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
+import { filmSettings, lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
+import { plainText } from './plain-text';
 import { currentLineMark } from './plugins/current-line';
 import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
 import { permanentIds } from './plugins/ids';
 import { acceptOffer, type Offer, offerIn, offers } from './plugins/offers';
-import { layoutOf, pages } from './plugins/pages';
+import { emptyLineHints, layoutOf, pages } from './plugins/pages';
 import { markRevisions, unmarked } from './plugins/revisions';
 import { setSpotlight, spotlight } from './plugins/spotlight';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
@@ -103,6 +106,7 @@ export class ScriptEditor {
         permanentIds(),
         markRevisions(),
         ...pages(),
+        emptyLineHints(),
         spelling(this.#speller, preferences().spellcheck, preferences().words),
         find(),
         spotlight(),
@@ -173,6 +177,20 @@ export class ScriptEditor {
 
   undo = () => this.run(undo);
   redo = () => this.run(redo);
+
+  /**
+   * Undoes or redoes something about the film, such as its synopsis. False when the next change was
+   * to the script, which you can't see from the film's own page.
+   */
+  undoForFilm(command: 'undo' | 'redo'): boolean {
+    let change: Transaction | undefined;
+    ({ undo, redo })[command](this.state, (tr) => (change = tr));
+    const isForFilm = change?.steps.every(
+      (step) => step instanceof DocAttrStep && (filmSettings as readonly string[]).includes(step.attr),
+    );
+    if (change && isForFilm) this.apply(change);
+    return !change || Boolean(isForFilm);
+  }
   toggleDual = () => this.run(toggleDual);
   setElement = (choice: ElementChoice) => this.run(setElement(choice));
   toggleExtension = (extension: Extension) => this.run(toggleExtension(extension));
@@ -186,10 +204,14 @@ export class ScriptEditor {
     this.apply(tr);
   }
 
-  /** Swaps in an older version as one change, so Undo brings this one back. */
+  /**
+   * Swaps in an older version as one change, so Undo brings this one back. What belongs to the whole
+   * film stays as it is.
+   */
   replaceScript(doc: Node): void {
     const tr = this.state.tr.replaceWith(0, this.doc.content.size, doc.content);
-    for (const [name, value] of Object.entries(doc.attrs)) tr.setDocAttribute(name, value);
+    const settings = { ...doc.attrs, ...filmSettingsOf(this.doc) };
+    for (const [name, value] of Object.entries(settings)) tr.setDocAttribute(name, value);
     this.apply(tr.setSelection(Selection.atStart(tr.doc)).setMeta(unmarked, true));
   }
 
@@ -326,18 +348,6 @@ function parsePlainText(text: string, line: Node): Slice {
     newLine(headingPrefix.test(part) ? 'scene' : 'action', part.replaceAll('\t', ' ')),
   );
   return new Slice(Fragment.from(nodes), isInsideLine ? 1 : 0, isInsideLine ? 1 : 0);
-}
-
-function plainText(content: Fragment): string {
-  const lines: string[] = [];
-  const add = (node: Node) => {
-    if (node.type.name === 'line') lines.push(lineOf(node).vo ? cueText(node) : node.textContent);
-    else if (node.isText || node.type.name === 'lineBreak') {
-      lines.push((lines.pop() ?? '') + node.textContent);
-    } else node.forEach(add);
-  };
-  content.forEach(add);
-  return lines.join('\n');
 }
 
 /** Typewriter mode: the page moves, and the line you're on stays in the middle. */

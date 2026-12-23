@@ -10,7 +10,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
 | Stage 3: Settings | 22 of 26 | 1 partly done, 3 not started |
-| Stage 4: Home screen and film pages | 0 of 15 | 15 not started |
+| Stage 4: Home screen and film pages | 14 of 15 | 1 partly done |
 | Stage 5: The Inspector and smart formatting | 0 of 32 | 32 not started |
 | Stage 6: Elements | 0 of 13 | 13 not started |
 | Stage 7: Shot list, storyboard and script markings | 0 of 30 | 30 not started |
@@ -54,7 +54,7 @@ Things I chose while you were asleep. Any of them can be changed.
 **Website**
 
 - It isn't online. It runs on this computer with `npm run dev:website`, and gets its finishing touches in Stage 14.
-- Browsers keep a few shortcuts for themselves, so on the website New Script is `Cmd+Option+N` (`Ctrl+Alt+N` on Windows) and Add Scene is `Cmd+Shift+Enter` (`Ctrl+Shift+Enter`). They're the same as before in the desktop app.
+- Browsers keep a few shortcuts for themselves, so on the website New Film is `Cmd+Option+N` (`Ctrl+Alt+N` on Windows) and Add Scene is `Cmd+Shift+Enter` (`Ctrl+Shift+Enter`). They're the same as before in the desktop app.
 - A film can be open in one tab at a time, so two tabs can never save over each other.
 - If you open a file and the website already has that film with newer changes, it asks which one you'd like. Neither is lost.
 - The website suggests downloading a copy after a week of changes, or a day for a film you've never downloaded. **Not Now** leaves it for three days.
@@ -70,6 +70,19 @@ Things I chose while you were asleep. Any of them can be changed.
 - Backups stay in Scripter's own folder. Settings opens it for you, and it can't be moved, so an automatic clean-up never touches a folder of yours.
 - **Reset** in each section has a **Put Mine Back** button beside it, for as long as Settings is open.
 - Settings I added: stronger contrast, labels on or off, what the bottom bar shows, lighting up the line you're on, fading the other lines in Focus, Australian, British or American spelling, curly quotes, opening your last film by itself, and what new scripts start with.
+
+**Home screen and film pages**
+
+- **New Film** makes a film with one blank script in it. **New Script** adds another script to the film you're in.
+- Clicking a film shows its page. **Continue Writing**, and opening again after a crash, go straight to the script instead.
+- Pinning and archiving are remembered on this computer. They never touch the film's file, so archived films stay exactly where they are.
+- **Delete** moves the film's file to the Bin. On the website, its last version stays in Backups.
+- The first screen lists every film in your films folder and the folders inside it, and any you've opened from somewhere else.
+- Starting a new revision keeps a copy of the draft you've just finished, so you can read it again later. Revisions from before 0.3 are listed, but there's no copy of them to open.
+- Reference scripts can only be read, so nothing in them changes by accident. Imported ones are kept inside the film's file. Ones from your other films are always the latest version.
+- Opening two things side by side hides your other panels for a while. Closing it puts them all back.
+- Deleting a script from a film keeps a backup first, and offers Undo.
+- What you write about a film, such as its logline and crew, is never printed or exported.
 
 ## Checklist for 0.3
 
@@ -163,26 +176,30 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Scripter home screen**
 
-- [ ] Not started · A real home screen with the Scripter name and version
-- [ ] Not started · All my projects, as cards or a list, with title, picture, last edited and page count
-- [ ] Not started · Search, sort, pin, rename, duplicate and archive
-- [ ] Not started · New Film, Open, Import and Settings
-- [ ] Not started · Continue Writing, which opens my latest script where I left off **(extra)**
-- [ ] Not started · Anything else useful on a home screen, without clutter
+- [x] **Done** · A real home screen with the Scripter name and version
+- [x] **Done** · All my projects, as cards or a list, with title, picture, last edited and page count
+- [x] **Done** · Search, sort, pin, rename, duplicate and archive
+  - _Delete is there too._
+- [x] **Done** · New Film, Open, Import and Settings
+- [x] **Done** · Continue Writing, which opens my latest script where I left off **(extra)**
+- [x] **Done** · Anything else useful on a home screen, without clutter
+  - _Your backups, the films folder, the guide, and a note of any file that couldn't be read._
 
 **A page for each film**
 
-- [ ] Not started · Title, picture, synopsis, description and notes
-- [ ] Not started · Other handy details: logline, genre, length, deadline, status and crew **(extra)**
-- [ ] Not started · All the scripts I've made for that film
-- [ ] Not started · Pin scripts to the top
-- [ ] Not started · All my revisions, with colour, name and date
-- [ ] Not started · Open any two scripts or revisions side by side from here
-- [ ] Not started · A tidy drop-down for reference scripts, holding:
+- [x] **Done** · Title, picture, synopsis, description and notes
+- [x] **Done** · Other handy details: logline, genre, length, deadline, status and crew **(extra)**
+- [x] **Done** · All the scripts I've made for that film
+- [x] **Done** · Pin scripts to the top
+- [x] **Done** · All my revisions, with colour, name and date
+- [x] **Done** · Open any two scripts or revisions side by side from here
+  - _Stage 10 adds more to this, such as scrolling together._
+- [x] **Done** · A tidy drop-down for reference scripts, holding:
   - scripts I've imported
   - other scripts I've made in Scripter
-- [ ] Not started · Quick links to the shot list, characters, elements and node board
-- [ ] Not started · A clear Back button: script → film page → home
+- [ ] **Partly done** · Quick links to the shot list, characters, elements and node board
+  - _The shot list and node board are there. Elements and characters get theirs in Stages 6 and 8._
+- [x] **Done** · A clear Back button: script → film page → home
 
 ### Stage 5: The Inspector and smart formatting
 

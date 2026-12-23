@@ -1,5 +1,6 @@
 import { Fragment, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Command } from '../../shared/commands';
+import { pinnedFirst } from '../../shared/film/summary';
 import { isWebsite } from '../../shared/platform';
 import { startingTopBar } from '../../shared/preferences';
 import { elementChoices } from '../../shared/script/elements';
@@ -22,8 +23,9 @@ export function TopBar({ app, session }: Props) {
   return (
     <header className="top-bar">
       <div className="title-row">
-        <BackButton app={app} label="Home" command="home" />
+        <BackButton app={app} label="Film Page" command="home" />
         <FilmName app={app} session={session} />
+        <ScriptMenu app={app} session={session} />
         <SaveState app={app} session={session} />
         <span className="spring" />
         <WorkspaceMenu app={app} />
@@ -80,6 +82,48 @@ function FilmName({ app, session }: Props) {
         session.editor.focus();
       }}
     />
+  );
+}
+
+/** Which script you're in, and a quick way to the others. It's only here once a film has more than one. */
+function ScriptMenu({ app, session }: Props) {
+  const { scripts } = useStore(session.index);
+  const [menu, setMenu] = useState<Point | null>(null);
+  if (scripts.length < 2) return null;
+  const { name } = scripts.find(({ id }) => id === session.script)!;
+  return (
+    <>
+      <button
+        className="tool with-text script-menu"
+        aria-haspopup="menu"
+        aria-label={`Script: ${name}`}
+        onClick={(event) => {
+          const { left, bottom } = event.currentTarget.getBoundingClientRect();
+          setMenu({ x: left, y: bottom + 2 });
+        }}
+        {...tip('Scripts in This Film', 'Go to another one')}
+      >
+        <span>{name}</span>
+        <Icon name="collapse" />
+      </button>
+      {menu && (
+        <PopupMenu
+          label="Scripts in this film"
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          choices={[
+            ...pinnedFirst(scripts).map((script) => ({
+              name: script.name,
+              isTicked: script.id === session.script,
+              run: () => void app.showScript(script.id),
+            })),
+            { name: 'Rename This One…', separate: true, run: () => void app.renameScript(session.script) },
+            { name: 'New Script', run: () => app.run('new-script', 'button') },
+          ]}
+        />
+      )}
+    </>
   );
 }
 

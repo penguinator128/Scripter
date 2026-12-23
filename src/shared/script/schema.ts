@@ -1,4 +1,5 @@
 import { type Node, Schema } from 'prosemirror-model';
+import { emptyDetails, type FilmDetails } from '../film/details';
 import { newId } from '../id';
 import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
@@ -72,7 +73,16 @@ export interface ScriptSettings {
   lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
   labelNames: Partial<Record<LabelColour, string>>;
+  /** What you've written about the film. */
+  details: FilmDetails;
 }
+
+/**
+ * The settings that belong to the whole film. They're with whichever script is open, so Undo covers
+ * them, but they're saved once, so every script in the film shares them.
+ */
+export const filmSettings = ['details'] as const satisfies (keyof ScriptSettings)[];
+export type FilmSettings = Pick<ScriptSettings, (typeof filmSettings)[number]>;
 
 export interface LineAttributes {
   /** Never changes, so other parts of the project can always find this line. */
@@ -107,6 +117,7 @@ export const schema = new Schema({
         boards: { default: firstBoards },
         lockedPages: { default: null },
         labelNames: { default: {} },
+        details: { default: emptyDetails },
       },
     },
     line: {

@@ -23,6 +23,11 @@ export class PreferenceFile {
     return result.catch(() => {});
   }
 
+  /** Waits until every change so far is on the disk. */
+  async finish(): Promise<void> {
+    await this.#queue;
+  }
+
   #read(): unknown {
     try {
       return JSON.parse(readFileSync(this.path, 'utf8'));

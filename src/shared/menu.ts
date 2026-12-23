@@ -32,6 +32,11 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     ...always(label, command),
     isEnabled: state.canEdit,
   });
+  /** Available on a film's own page as well. */
+  const filmItem = (label: string, command: Command): MenuItem => ({
+    ...always(label, command),
+    isEnabled: state.canChangeFilm,
+  });
   const tick = (label: string, command: Command, kind: 'tick' | 'choice' = 'tick'): MenuItem => ({
     ...item(label, command),
     kind,
@@ -39,7 +44,8 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
   });
 
   const file: MenuItem[] = [
-    always('New Script', 'new'),
+    always('New Film', 'new'),
+    filmItem('New Script in This Film', 'new-script'),
     always('Open…', 'open'),
     always('Import Final Draft or Fountain…', 'import'),
     {
@@ -48,10 +54,11 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
       submenu: state.recent.map((name, index) => always(name, `open-recent-${index}`)),
     },
     separator,
-    item('Save Now', 'save'),
-    item(isWebsite ? 'Download a Copy…' : 'Save As…', 'save-as'),
+    filmItem('Save Now', 'save'),
+    filmItem(isWebsite ? 'Download a Copy…' : 'Save As…', 'save-as'),
     always('Restore Backup…', 'restore-backup'),
-    item('Back to Home', 'home'),
+    filmItem('Side by Side…', 'side-by-side'),
+    filmItem(state.place === 'script' ? 'Back to Film Page' : 'Back to Home', 'home'),
     separator,
     item('Title Page…', 'title-page'),
     {

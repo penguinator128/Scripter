@@ -1,12 +1,22 @@
 import type { Command, MenuState } from './commands';
 import type { ScriptFormat } from './convert';
 import type { FilmChange, Parts } from './film/parts';
+import type { FilmSummary } from './film/summary';
 import type { Preferences } from './preferences';
 
-export interface RecentProject {
+/** A film on the first screen. */
+export interface FilmCard extends Omit<FilmSummary, 'title' | 'picture'> {
+  /** Stands for its file. The window never sees where that is. */
+  key: string;
   name: string;
-  folder: string;
+  /** The folder it's in, when that isn't simply your projects folder. */
+  folder: string | null;
+  /** A small JPEG. */
+  picture: Uint8Array | null;
 }
+
+/** What the first screen can do with a film without opening it. */
+export type FilmAction = { kind: 'rename'; name: string } | { kind: 'duplicate' } | { kind: 'delete' };
 
 export interface CopyInfo {
   key: string;
@@ -38,7 +48,11 @@ export interface Places {
 export type FolderName = keyof NonNullable<Places['folders']>;
 
 export interface Home {
-  recent: RecentProject[];
+  films: FilmCard[];
+  /** Files that look like films but couldn't be read, and why. */
+  problems: { name: string; message: string }[];
+  /** The names of the films you've opened lately, for the menu. */
+  recent: string[];
   /** Work that didn't reach its file before the app stopped suddenly. */
   recoverable: CopyInfo[];
 }
@@ -46,6 +60,7 @@ export interface Home {
 /** The window never sends a path. It picks from things the app has offered it. */
 export type OpenSource =
   | { from: 'dialog' }
+  | { from: 'home'; key: string }
   | { from: 'recent'; index: number }
   /** The film you were in last, opened by itself when the app starts. */
   | { from: 'last' }
@@ -93,6 +108,12 @@ export type UpdateAnswer =
 export interface Bridge {
   start(): Promise<StartInfo>;
   getHome(): Promise<Home>;
+  /** Does something to a film that isn't open. Gives back a message if it couldn't. */
+  changeFilm(key: string, action: FilmAction): Promise<string | null>;
+  /** Shows a film's file in Finder or File Explorer. */
+  showFilm(key: string): void;
+  /** Reads another film without opening it, by its own ID. */
+  lookAtFilm(id: string): Promise<{ kind: 'read'; name: string; parts: Parts } | { kind: 'problem'; message: string }>;
   /** Makes a new film in your projects folder. `isNew` means it can go again if it's left blank. */
   createFilm(parts: Parts, name: string, isNew: boolean): Promise<{ film: number; name: string; result: SaveResult }>;
   openFilm(source: OpenSource): Promise<OpenResult>;

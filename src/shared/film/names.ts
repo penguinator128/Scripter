@@ -3,6 +3,12 @@ export const extension = 'scripter';
 /** A file's name without its ending: "My Film.scripter" is My Film. */
 export const filmName = (file: string): string => file.replace(new RegExp(`\\.${extension}$`, 'i'), '');
 
+/**
+ * A film's title. A file's name can't have a question mark, so the title is kept in the film as well.
+ * If the file has been renamed by hand since, its new name wins.
+ */
+export const titleFor = (title: string, file: string): string => (title && safeFileName(title) === file ? title : file);
+
 export interface ExportDetails {
   title: string;
   /** Which part of the script it is, when it isn't the whole thing. */

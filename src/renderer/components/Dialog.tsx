@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef } from 'react';
-import type { Question } from '../app';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { Question, TextQuestion } from '../app';
 
 interface DialogProps {
   title: string;
@@ -39,6 +39,41 @@ export function MessageDialog(props: { title: string; text: string; onClose: () 
           OK
         </button>
       </footer>
+    </Dialog>
+  );
+}
+
+/** Asks for a few words. Enter accepts them. */
+export function TextQuestionDialog({ question }: { question: TextQuestion }) {
+  const { title, label, value, button, answer } = question;
+  const [text, setText] = useState(value);
+  return (
+    <Dialog title={title} className="small" onClose={() => answer(null)}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          answer(text);
+        }}
+      >
+        <label className="field">
+          {label}
+          <input
+            type="text"
+            value={text}
+            autoFocus
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </label>
+        <footer>
+          <button type="button" onClick={() => answer(null)}>
+            Cancel
+          </button>
+          <button className="main" disabled={!text.trim()}>
+            {button}
+          </button>
+        </footer>
+      </form>
     </Dialog>
   );
 }

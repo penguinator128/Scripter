@@ -36,6 +36,8 @@ export function RevisionsPanel({ app, session }: { app: App; session: Session })
       colour: nextColour,
       date: formatDate(new Date()),
     };
+    // The draft you've finished is kept as it is, so you can always read it again.
+    session.keepVersion(last?.id ?? null);
     editor.changeSettings({ revisions: [...revisions, revision], markChanges: true });
   };
   const change = (id: string, part: Partial<Revision>) =>

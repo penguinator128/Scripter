@@ -33,6 +33,10 @@ export const builtInWorkspaces: Workspace[] = [
       [split('column', [group('right', 'checks', 'revisions'), 0.5], [group('right-2', 'notes', 'details'), 0.5]), 0.28],
     ),
   },
+  {
+    name: 'Side by Side',
+    dock: split('row', [group('main', 'script'), 0.5], [group('beside', 'beside'), 0.5]),
+  },
 ];
 
 /** The built-in ones, with any you've changed, then your own. */

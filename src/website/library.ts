@@ -2,12 +2,15 @@ import type { CopyInfo } from '../shared/bridge';
 import { type BackupLimits, copiesToRemove } from '../shared/film/backups';
 import type { FilmIndex } from '../shared/film/film';
 import { isPicture, type Parts } from '../shared/film/parts';
+import type { FilmSummary } from '../shared/film/summary';
 
 /** What's known about a film without opening it. */
 export interface FilmRecord {
   id: string;
   name: string;
   index: FilmIndex;
+  /** What the first screen shows about it. */
+  summary: FilmSummary;
   createdAt: number;
   openedAt: number;
   savedAt: number;
@@ -30,7 +33,7 @@ interface PartRecord {
   bytes: Uint8Array;
 }
 
-type StoreName = 'films' | 'parts' | 'pictures' | 'backups' | 'settings';
+type StoreName = 'films' | 'parts' | 'pictures' | 'backups';
 type Stores = Record<StoreName, IDBObjectStore>;
 
 const answerTo = <T>(request: IDBRequest<T>) =>
@@ -42,7 +45,7 @@ const answerTo = <T>(request: IDBRequest<T>) =>
 const partsOf = (owner: string) => IDBKeyRange.bound([owner], [owner, []]);
 const sizeOf = (parts: Parts) => Object.values(parts).reduce((sum, bytes) => sum + bytes.length, 0);
 
-/** The films, backups and settings kept in this browser. Nothing here ever leaves the device. */
+/** The films and backups kept in this browser. Nothing here ever leaves the device. */
 export class Library {
   private constructor(private readonly database: IDBDatabase) {
     // Another tab has a newer version of the website, which needs to change how things are kept.
@@ -57,7 +60,6 @@ export class Library {
       database.createObjectStore('parts', { keyPath: ['owner', 'name'] });
       database.createObjectStore('pictures');
       database.createObjectStore('backups', { keyPath: 'key' });
-      database.createObjectStore('settings');
     };
     return new Library(await answerTo(request));
   }
@@ -74,6 +76,13 @@ export class Library {
 
   partsOfFilm({ id, pictures }: FilmRecord): Promise<Parts> {
     return this.#partsWith(id, pictures);
+  }
+
+  /** Some pictures by name, for the first screen. */
+  pictures(names: string[]): Promise<(Uint8Array | undefined)[]> {
+    return this.#read(['pictures'], ({ pictures }) =>
+      Promise.all(names.map((name) => answerTo<Uint8Array | undefined>(pictures.get(name)))),
+    );
   }
 
   /** Saves a film's new parts all together, so it's never left half-written. */
@@ -126,16 +135,6 @@ export class Library {
       const wanted = new Set(owners.flat().flatMap((owner) => owner.pictures));
       for (const name of await answerTo(pictures.getAllKeys())) if (!wanted.has(String(name))) pictures.delete(name);
     });
-  }
-
-  // Settings
-
-  setting(name: string): Promise<unknown> {
-    return this.#read(['settings'], ({ settings }) => answerTo<unknown>(settings.get(name)));
-  }
-
-  keepSetting(name: string, value: unknown): Promise<void> {
-    return this.#change(['settings'], ({ settings }) => void settings.put(value, name));
   }
 
   // The database itself

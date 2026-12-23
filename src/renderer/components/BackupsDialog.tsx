@@ -3,6 +3,7 @@ import type { CopyInfo } from '../../shared/bridge';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { tip } from './controls';
 import { Dialog } from './Dialog';
 import { formatCount, formatDay, formatSize } from './format';
 import { limits } from './settings/files';
@@ -27,17 +28,22 @@ export function BackupsDialog({ app, session, onClose }: { app: App; session: Se
         {formatDay(copy.savedAt)}
         <small>{formatSize(copy.size)}</small>
       </span>
-      <button onClick={() => void app.restoreBackup(copy.key, isThisProject)}>
-        {isThisProject ? 'Restore' : 'Open a Copy'}
+      <span className="spring" />
+      <button onClick={() => void app.restoreBackup(copy.key, false)} {...tip('Open a Copy', 'Opens it as a separate film')}>
+        Open a Copy
       </button>
+      {isThisProject && <button onClick={() => void app.restoreBackup(copy.key, true)}>Restore</button>}
     </li>
   );
+
+  const { scripts = [] } = session?.index.value ?? {};
+  const script = scripts.length > 1 && scripts.find(({ id }) => id === session?.script);
 
   return (
     <Dialog title={session ? 'Restore Backup' : 'Backups of Your Films'} onClose={onClose}>
       <p>
         {session
-          ? 'Backups are kept as you work. Restoring one replaces what’s in the script now, and the version you have now is backed up first.'
+          ? `Backups are kept as you work. Restoring one replaces what’s in ${script ? `“${script.name}”` : 'the script'} now, and the version you have now is backed up first.`
           : 'Backups are kept as you work. Opening one makes a separate film, so nothing you have now changes.'}
       </p>
       {session && backups && mine.length === 0 && <p className="empty">There are no backups of this film yet.</p>}

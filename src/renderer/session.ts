@@ -1,13 +1,20 @@
 import type { Node } from 'prosemirror-model';
 import type { SaveResult } from '../shared/bridge';
+import { type FilmDetails, hasDetails } from '../shared/film/details';
+import {
+  type FilmIndex, filmSettingsOf, newScriptEntry, readIndex, readPart, scriptIn, type ScriptEntry, type Sight, withFilmSettings,
+  writeIndex, writeScript,
+} from '../shared/film/film';
+import { titleFor } from '../shared/film/names';
+import {
+  type FilmChange, filmPart, indexPart, isPicture, type Parts, picturesIn, referencePart, scriptPart, versionPart,
+} from '../shared/film/parts';
 import { newId } from '../shared/id';
-import { type FilmIndex, readIndex, scriptIn, writeIndex, writeScript } from '../shared/film/film';
-import { type FilmChange, indexPart, isPicture, type Parts, picturesIn, scriptPart } from '../shared/film/parts';
 import { isWebsite } from '../shared/platform';
 import type { Preferences } from '../shared/preferences';
 import { count } from '../shared/script/scenes';
-import { hasTitlePage } from '../shared/script/title-page';
 import { settingsOf } from '../shared/script/schema';
+import { hasTitlePage } from '../shared/script/title-page';
 import { ScriptEditor, type SpellingMenu } from './editor/script-editor';
 import { addPictures, pictureBytes } from './pictures';
 import { Store } from './store';
@@ -20,20 +27,29 @@ const longestWait = 1000;
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
-/** The film that's open: its script, its name, and keeping it saved. */
+/** The film that's open: its scripts, everything else in it, and keeping it all saved. */
 export class Session {
-  readonly editor: ScriptEditor;
+  /** The film's title. */
   readonly name: Store<string>;
+  /** What's in the film, apart from the words. */
+  readonly index: Store<FilmIndex>;
   readonly status: Store<SaveStatus>;
   readonly spellingMenu = new Store<SpellingMenu | null>(null);
   /** Panels with something typed but not yet passed on add themselves here. */
   readonly unfinished = new Set<() => void>();
-  #index: FilmIndex;
+  /** The script that's open. Opening another one in the film swaps in a new editor. */
+  readonly editing: Store<ScriptEditor>;
   /** Scripts that aren't open, and anything else in the film's file, just as they were read. */
-  readonly #others: Parts;
+  #others: Parts;
+  /** The open script the last time it was looked at, to tell when its own words have changed. */
+  #text: string;
   /** What each part was made from the last time it was saved, to pass on only what's changed. */
   readonly #sent = new Map<string, unknown>();
-  #savedDoc: unknown;
+  /** Counts up with every change, so it's clear whether anything's happened since a save. */
+  #changes = 0;
+  #savedChanges = 0;
+  /** False when all that's changed is what you're looking at, which isn't an edit. */
+  #isEdited = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #changedAt = 0;
   #saving: Promise<SaveResult> | null = null;
@@ -46,48 +62,66 @@ export class Session {
   constructor(
     readonly film: number,
     parts: Parts,
-    name: string,
+    fileName: string,
     private readonly preferences: Store<Preferences>,
     status: SaveStatus = null,
   ) {
-    this.#index = readIndex(parts);
-    const doc = scriptIn(parts, this.#index.open);
+    const index = readIndex(parts);
+    const doc = scriptIn(parts, index.open);
     addPictures(parts);
     this.#others = Object.fromEntries(
       Object.entries(parts).filter(
-        ([part]) => part !== indexPart && part !== scriptPart(this.#index.open) && !isPicture(part),
+        ([part]) => ![indexPart, filmPart, scriptPart(index.open)].includes(part) && !isPicture(part),
       ),
     );
-    this.name = new Store(name);
+    this.name = new Store(titleFor(index.title, fileName));
+    this.index = new Store(index);
     this.status = new Store(status);
-    this.#savedDoc = doc;
-    this.editor = new ScriptEditor({
-      doc,
-      preferences: () => preferences.value,
-      onChange: () => this.#scheduleSave(),
-      onMistakeClick: (mistake, x, y) => void this.#showSpellingMenu({ mistake, x, y, suggestions: null }),
-    });
-    const { place } = this.#entry;
-    if (place && preferences.value.openAtPlace) this.editor.goToPlace(place);
+    this.#text = writeScript(doc).text;
+    this.editing = new Store(this.#edit(doc, this.#entry));
+  }
+
+  get editor(): ScriptEditor {
+    return this.editing.value;
   }
 
   get id(): string {
-    return this.#index.id;
+    return this.index.value.id;
   }
 
+  /** The ID of the script that's open. */
   get script(): string {
-    return this.#index.open;
+    return this.index.value.open;
   }
 
-  get #entry() {
-    return this.#index.scripts.find(({ id }) => id === this.#index.open)!;
+  get #entry(): ScriptEntry {
+    return this.index.value.scripts.find(({ id }) => id === this.script)!;
+  }
+
+  #edit(doc: Node, { place }: ScriptEntry): ScriptEditor {
+    const editor: ScriptEditor = new ScriptEditor({
+      doc,
+      preferences: () => this.preferences.value,
+      onChange: () => this.#touch(),
+      onMistakeClick: (mistake, x, y) => void this.#showSpellingMenu({ mistake, x, y, suggestions: null }),
+    });
+    if (place && this.preferences.value.openAtPlace) editor.goToPlace(place);
+    return editor;
+  }
+
+  /** Puts the cursor where you were last writing, even if scripts usually open at the start. */
+  goToPlace(): void {
+    const { place } = this.#entry;
+    if (place) this.editor.goToPlace(place);
   }
 
   /** True when there's nothing here to lose. */
   get isEmpty(): boolean {
     const { doc } = this.editor;
+    const { scripts, references } = this.index.value;
+    const { titlePage, details } = settingsOf(doc);
     const isBlank = !doc.textContent.trim() && doc.childCount === 1 && !doc.child(0).isAtom;
-    return isBlank && !hasTitlePage(settingsOf(doc).titlePage) && this.#index.scripts.length === 1;
+    return isBlank && scripts.length === 1 && references.length === 0 && !hasTitlePage(titlePage) && !hasDetails(details);
   }
 
   /** Passes on anything half-typed in a panel, such as a synopsis. */
@@ -95,23 +129,180 @@ export class Session {
     for (const finish of [...this.unfinished]) finish();
   }
 
+  // The scripts in the film
+
+  #changeIndex(change: Partial<FilmIndex>, isEdit = true): void {
+    this.index.set({ ...this.index.value, ...change });
+    this.#touch(isEdit);
+  }
+
+  /** Opens another script in the film. Throws if it's damaged, and stays where it is. */
+  openScript(id: string): void {
+    if (id === this.script) return;
+    this.finishTyping();
+    const film = filmSettingsOf(this.editor.doc);
+    const doc = withFilmSettings(readPart(this.#others, scriptPart(id)), film);
+    this.#describeScript();
+    // The one that was open goes back with the others.
+    const { [scriptPart(id)]: _opened, ...others } = this.#others;
+    const name = scriptPart(this.script);
+    const bytes = encode(this.#text);
+    if (this.#sent.get(name) === this.#text) this.#sent.set(name, bytes);
+    this.#others = { ...others, [name]: bytes };
+
+    const before = this.editor;
+    this.#text = writeScript(doc).text;
+    const next = this.#edit(doc, this.index.value.scripts.find((one) => one.id === id)!);
+    this.#changeIndex({ open: id }, false);
+    this.editing.set(next);
+    before.close();
+  }
+
+  /** Adds a script to the film, and opens it. */
+  addScript(name: string, doc: Node): void {
+    const entry = newScriptEntry(name);
+    this.#others = { ...this.#others, [scriptPart(entry.id)]: encode(writeScript(doc).text) };
+    this.#changeIndex({ scripts: [...this.index.value.scripts, entry] });
+    this.openScript(entry.id);
+    // So it says how long it is straight away, even before anything's typed.
+    this.#text = '';
+  }
+
+  /** A name for the next script that isn't taken: Script 2, then Script 3. */
+  nextScriptName(): string {
+    const names = new Set(this.index.value.scripts.map(({ name }) => name));
+    let number = names.size + 1;
+    while (names.has(`Script ${number}`)) number++;
+    return `Script ${number}`;
+  }
+
+  /** Changes something about a script, such as its name. */
+  changeScript(id: string, change: Partial<Pick<ScriptEntry, 'name' | 'isPinned'>>): void {
+    this.#changeIndex({ scripts: this.index.value.scripts.map((one) => (one.id === id ? { ...one, ...change } : one)) });
+  }
+
+  duplicateScript(id: string): void {
+    const { scripts } = this.index.value;
+    const at = scripts.findIndex((one) => one.id === id);
+    const text = id === this.script ? this.#describeScript().text : new TextDecoder().decode(this.#others[scriptPart(id)]);
+    const now = Date.now();
+    const { name, ...entry } = this.index.value.scripts[at]!;
+    const copy = { ...entry, id: newId(), name: `${name} copy`, isPinned: false, createdAt: now, editedAt: now };
+    this.#others = { ...this.#others, [scriptPart(copy.id)]: encode(text) };
+    this.#changeIndex({ scripts: scripts.toSpliced(at + 1, 0, copy) });
+  }
+
+  /** Takes a script out of the film, and gives back a way to undo it. A film always keeps one. */
+  deleteScript(id: string): (() => void) | null {
+    const { scripts, versions, beside } = this.index.value;
+    const at = scripts.findIndex((one) => one.id === id);
+    if (scripts.length < 2 || at < 0) return null;
+    if (id === this.script) this.openScript(scripts[at === 0 ? 1 : at - 1]!.id);
+    const part = scriptPart(id);
+    const isGoing = (name: string) => name === part || versions.some((one) => one.script === id && versionPart(one.id) === name);
+    const taken = Object.fromEntries(Object.entries(this.#others).filter(([name]) => isGoing(name)));
+    const entry = this.index.value.scripts.find((one) => one.id === id)!;
+    this.#others = Object.fromEntries(Object.entries(this.#others).filter(([name]) => !isGoing(name)));
+    this.#changeIndex({
+      scripts: this.index.value.scripts.filter((one) => one.id !== id),
+      versions: versions.filter(({ script }) => script !== id),
+      beside: beside.filter((sight) => sight.id !== id && !isGoing(versionPart(sight.id))),
+    });
+    return () => {
+      this.#others = { ...this.#others, ...taken };
+      const now = this.index.value;
+      this.#changeIndex({
+        scripts: now.scripts.toSpliced(at, 0, entry),
+        versions: [...now.versions, ...versions.filter(({ script }) => script === id)],
+      });
+    };
+  }
+
+  // Older drafts, and scripts to read beside this one
+
+  /**
+   * Keeps this script just as it is, as the end of a revision. Null means the draft before any
+   * revisions. A second one for the same revision replaces the first.
+   */
+  keepVersion(revision: string | null): void {
+    const version = { id: newId(), script: this.script, revision, savedAt: Date.now() };
+    const { versions } = this.index.value;
+    const isSame = (one: typeof version) => one.script === version.script && one.revision === revision;
+    this.#others = { ...this.#others, [versionPart(version.id)]: encode(writeScript(this.editor.doc).text) };
+    for (const old of versions.filter(isSame)) delete this.#others[versionPart(old.id)];
+    this.#changeIndex({ versions: [...versions.filter((one) => !isSame(one)), version] });
+  }
+
+  /** Changes what you've written about the film, as one step to undo. */
+  changeDetails(change: Partial<FilmDetails> | ((now: FilmDetails) => Partial<FilmDetails>)): void {
+    const { details } = settingsOf(this.editor.doc);
+    const part = typeof change === 'function' ? change(details) : change;
+    this.editor.changeSettings({ details: { ...details, ...part } });
+  }
+
+  addReference(name: string, doc: Node): string {
+    const reference = { id: newId(), name, addedAt: Date.now() };
+    this.#others = { ...this.#others, [referencePart(reference.id)]: encode(writeScript(doc).text) };
+    this.#changeIndex({ references: [...this.index.value.references, reference] });
+    return reference.id;
+  }
+
+  renameReference(id: string, name: string): void {
+    const { references } = this.index.value;
+    this.#changeIndex({ references: references.map((one) => (one.id === id ? { ...one, name } : one)) });
+  }
+
+  /** Takes a reference out, and gives back a way to undo it. */
+  removeReference(id: string): () => void {
+    const { references, beside } = this.index.value;
+    const { [referencePart(id)]: bytes, ...others } = this.#others;
+    this.#others = others;
+    this.#changeIndex({
+      references: references.filter((one) => one.id !== id),
+      beside: beside.filter((sight) => sight.id !== id),
+    });
+    return () => {
+      this.#others = { ...this.#others, [referencePart(id)]: bytes! };
+      this.#changeIndex({ references });
+    };
+  }
+
+  /** Chooses what's shown beside the script. */
+  showBeside(beside: Sight[]): void {
+    this.#changeIndex({ beside }, false);
+  }
+
+  /** Something in this film to read. Null when it isn't here any more. Throws when it's damaged. */
+  read(sight: Exclude<Sight, { kind: 'other' }>): Node | null {
+    if (sight.kind === 'script' && sight.id === this.script) return this.editor.doc;
+    const part = { script: scriptPart, version: versionPart, reference: referencePart }[sight.kind](sight.id);
+    return this.#others[part] ? readPart(this.#others, part) : null;
+  }
+
+  // Saving
+
+  /** Notes that something's different, and saves it shortly. */
+  #touch(isEdit = true): void {
+    this.#changes++;
+    this.#isEdited ||= isEdit;
+    this.#scheduleSave();
+  }
+
   /** Anything that isn't saved yet, for when the page might be about to go. */
   unsavedChange(): FilmChange | null {
     this.finishTyping();
-    return this.#isClosed || this.editor.doc === this.#savedDoc ? null : this.change();
+    return this.#isClosed || this.#changes === this.#savedChanges ? null : this.change();
   }
 
   /** Saves again even though nothing's been typed, such as after opening a safety copy. */
   keepSafe(): void {
-    this.#savedDoc = null;
-    this.#scheduleSave();
+    this.#touch();
   }
 
-  /** The version of this script that's in an older copy of the film. */
-  readVersion(parts: Parts): Node {
-    const index = readIndex(parts);
-    const same = index.scripts.find(({ id }) => id === this.#index.open);
-    const doc = scriptIn(parts, (same ?? index.scripts[0]!).id);
+  /** The version of this script that's in an older copy of the film. Null if it wasn't there yet. */
+  readVersion(parts: Parts): Node | null {
+    if (!readIndex(parts).scripts.some(({ id }) => id === this.script)) return null;
+    const doc = scriptIn(parts, this.script);
     addPictures(parts);
     return doc;
   }
@@ -122,7 +313,6 @@ export class Session {
   }
 
   #gather(): { change: FilmChange; made: Map<string, unknown> } {
-    const { doc } = this.editor;
     const change: FilmChange = { parts: {}, keep: [] };
     const made = new Map<string, unknown>();
     const add = (name: string, from: unknown, write: () => Uint8Array) => {
@@ -130,11 +320,12 @@ export class Session {
       made.set(name, from);
       if (this.#sent.get(name) !== from) change.parts[name] = write();
     };
-    const { text, settings } = writeScript(doc);
-    this.#describeScript(doc);
-    add(indexPart, JSON.stringify(this.#index), () => writeIndex(this.#index));
-    add(scriptPart(this.#index.open), doc, () => encode(text));
-    const pictures = new Set(picturesIn(settings));
+    const { text, settings, film } = this.#describeScript();
+    const index = this.index.value;
+    add(indexPart, JSON.stringify(index), () => writeIndex(index));
+    add(filmPart, film, () => encode(film));
+    add(scriptPart(index.open), text, () => encode(text));
+    const pictures = new Set([...picturesIn(settings), ...picturesIn(film)]);
     for (const [name, bytes] of Object.entries(this.#others)) {
       add(name, bytes, () => bytes);
       for (const picture of picturesInPart(bytes)) pictures.add(picture);
@@ -147,20 +338,32 @@ export class Session {
   }
 
   /** Notes down what the script is like now, for places that list it without opening it. */
-  #describeScript(doc: Node): void {
-    if (doc === this.#savedDoc) return;
-    const { layout, scenes } = this.editor.snapshot.value;
-    const details = {
-      pages: layout.pageCount,
-      scenes: scenes.length,
-      words: count(doc).words,
-      editedAt: Date.now(),
-      place: this.editor.place,
-    };
-    const scripts = this.#index.scripts.map((entry) =>
-      entry.id === this.#index.open ? { ...entry, ...details, createdAt: entry.createdAt || Date.now() } : entry,
-    );
-    this.#index = { ...this.#index, scripts, revision: newId() };
+  #describeScript(): ReturnType<typeof writeScript> {
+    const written = writeScript(this.editor.doc);
+    if (this.#changes === this.#savedChanges) return written;
+    const now = Date.now();
+    let entry: ScriptEntry = { ...this.#entry, place: this.editor.place };
+    if (written.text !== this.#text) {
+      const { layout, scenes, doc, settings } = this.editor.snapshot.value;
+      entry = {
+        ...entry,
+        pages: layout.pageCount,
+        scenes: scenes.length,
+        words: count(doc).words,
+        revisions: settings.revisions,
+        createdAt: entry.createdAt || now,
+        editedAt: now,
+      };
+      this.#text = written.text;
+    }
+    const index = this.index.value;
+    this.index.set({
+      ...index,
+      scripts: index.scripts.map((one) => (one.id === entry.id ? entry : one)),
+      ...(this.#isEdited && { editedAt: now, revision: newId() }),
+    });
+    this.#isEdited = false;
+    return written;
   }
 
   /** Saves anything new to the film's file, and waits for it to be on the disk. */
@@ -174,15 +377,15 @@ export class Session {
     this.#timer = undefined;
     if (this.#saving) await this.#saving.catch(() => {});
     if (this.#isClosed) return null;
-    const { doc } = this.editor;
+    const changes = this.#changes;
     const { kind } = this.status.value ?? {};
-    const isInFile = doc === this.#savedDoc && kind !== 'kept' && kind !== 'problem';
+    const isInFile = changes === this.#savedChanges && kind !== 'kept' && kind !== 'problem';
     if (isInFile) return this.status.value as SaveResult | null;
     if (kind !== 'problem') this.status.set({ kind: 'saving' });
     const { change, made } = this.#gather();
     const startedAt = Date.now();
     this.#saving = window.bridge.save(this.film, change, isFull);
-    const result = await this.#finishSaving(doc, made);
+    const result = await this.#finishSaving(changes, made);
     if (isFull) {
       this.#lastFull = Date.now();
       this.#tookFull = this.#lastFull - startedAt;
@@ -195,18 +398,18 @@ export class Session {
     if (this.#saving) await this.#saving.catch(() => {});
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    const { doc } = this.editor;
+    const changes = this.#changes;
     const { change, made } = this.#gather();
     const result = await window.bridge.saveAs(this.film, change, suggestedName);
     if (!result) {
-      if (doc !== this.#savedDoc) this.#scheduleSave();
+      if (changes !== this.#savedChanges) this.#scheduleSave();
       return null;
     }
     this.#saving = Promise.resolve(result);
-    return this.#finishSaving(doc, made);
+    return this.#finishSaving(changes, made);
   }
 
-  async #finishSaving(doc: Node, made: Map<string, unknown>): Promise<SaveResult> {
+  async #finishSaving(changes: number, made: Map<string, unknown>): Promise<SaveResult> {
     let result: SaveResult;
     try {
       result = await this.#saving!;
@@ -217,21 +420,28 @@ export class Session {
     this.#saving = null;
     this.#sent.clear();
     if (result.kind !== 'problem') {
-      this.#savedDoc = doc;
+      this.#savedChanges = changes;
       for (const [name, from] of made) this.#sent.set(name, from);
     }
-    if (result.kind === 'saved') this.name.set(result.name);
+    if (result.kind === 'saved') this.#nameIs(result.name);
     this.status.set(result);
-    if (this.editor.doc !== doc) this.#scheduleSave();
+    if (this.#changes !== changes) this.#scheduleSave();
     // The file itself still has to be written, even if you've stopped typing.
     else if (result.kind === 'kept') this.#wait(Math.max(quietTime, this.#nextFull - Date.now()));
     return result;
   }
 
-  async rename(name: string): Promise<string | null> {
-    const result = await window.bridge.renameFilm(this.film, name);
+  /** Its file has this name now. */
+  #nameIs(fileName: string): void {
+    this.name.set(titleFor(this.index.value.title, fileName));
+  }
+
+  /** Changes the film's title, and its file's name to match. Gives back a message if it couldn't. */
+  async rename(title: string): Promise<string | null> {
+    const result = await window.bridge.renameFilm(this.film, title);
     if (result.kind === 'problem') return result.message;
-    this.name.set(result.name);
+    this.#changeIndex({ title });
+    this.#nameIs(result.name);
     return null;
   }
 

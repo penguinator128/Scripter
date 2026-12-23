@@ -1,5 +1,6 @@
 import { isColour, normalDarkness, normalLightness } from './appearance';
-import type { Dock } from './dock';
+import { type Dock, readDock } from './dock';
+import { type FilmOrder, filmOrders } from './film/summary';
 import type { Paper } from './script/schema';
 import { builtInWorkspaces, type Workspace } from './workspaces';
 
@@ -7,10 +8,23 @@ import { builtInWorkspaces, type Workspace } from './workspaces';
 export const statusFacts = ['page', 'scene', 'words', 'scenes', 'time'] as const;
 export type StatusFact = (typeof statusFacts)[number];
 
+export interface LayoutBefore {
+  dock: Dock;
+  workspace: string;
+  zoom: number;
+}
+
 /** Settings that belong to this computer, not to a project. */
 export interface Preferences {
   /** Projects opened lately, newest first. */
   recent: string[];
+
+  // The first screen
+  filmView: 'cards' | 'list';
+  filmOrder: FilmOrder;
+  /** Films you've pinned or put away, by their own IDs. */
+  pinnedFilms: string[];
+  archivedFilms: string[];
 
   // How it looks
   /** "auto" follows the computer. */
@@ -87,6 +101,8 @@ export interface Preferences {
   dock: Dock;
   /** The workspace you last chose. */
   workspace: string;
+  /** How everything was before you opened two things side by side, to go back to afterwards. */
+  dockBefore: LayoutBefore | null;
   /** Workspaces you've saved. One with a built-in name replaces it. */
   workspaces: Workspace[];
   /** Only the shortcuts you've changed. A blank one is switched off. */
@@ -107,6 +123,11 @@ export const startingTopBar: string[] = [
 
 export const defaultPreferences: Preferences = {
   recent: [],
+
+  filmView: 'cards',
+  filmOrder: 'edited',
+  pinnedFilms: [],
+  archivedFilms: [],
 
   theme: 'dark',
   palette: 'Graphite',
@@ -155,6 +176,7 @@ export const defaultPreferences: Preferences = {
   topBar: startingTopBar,
   dock: builtInWorkspaces[0]!.dock,
   workspace: builtInWorkspaces[0]!.name,
+  dockBefore: null,
   workspaces: [],
   shortcuts: {},
 };
@@ -168,6 +190,10 @@ const allText = ((value: object) => Object.values(value).every((one) => typeof o
 /** What makes sense, for settings where being the right kind of thing isn't enough. */
 const checks: Partial<Record<keyof Preferences, Check>> = {
   recent: allText,
+  filmView: oneOf('cards', 'list'),
+  filmOrder: oneOf(...Object.keys(filmOrders)),
+  pinnedFilms: allText,
+  archivedFilms: allText,
   theme: oneOf('dark', 'light', 'auto'),
   darkness: between(0, 100),
   lightness: between(0, 100),
@@ -186,6 +212,8 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
   backupCount: between(1, 1000),
   backupLimitMB: between(1, 100_000),
   topBar: allText,
+  dockBefore: ({ dock, workspace, zoom }: LayoutBefore) =>
+    readDock(dock) !== null && typeof workspace === 'string' && typeof zoom === 'number',
   shortcuts: allText,
 };
 

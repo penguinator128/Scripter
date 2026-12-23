@@ -4,8 +4,8 @@ import { expect } from '@playwright/test';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
 import {
-  chooseFile, clickMenu, filmsInBrowser, goToRowEnd, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press,
-  readProject, savedFilms, savedScript, saveTo, test,
+  chooseFile, clickMenu, filmCard, filmsInBrowser, goHome, goToRowEnd, linesOnPage, makeProject, newFolder, newScript, type OpenApp,
+  openFromHome, press, readProject, savedFilms, savedScript, saveTo, startWriting, test,
 } from '../helpers/app';
 import { lineTexts, script } from '../helpers/script';
 
@@ -42,7 +42,7 @@ test('a reload opens the same film, with the words you had only just typed', asy
   await page.keyboard.type(' Then a creak.');
   await page.close();
   const again = await openApp({ folder: opened.folder });
-  await again.page.getByRole('button', { name: 'Untitled' }).click();
+  await openFromHome(again, 'Untitled');
   await expect(again.page.locator('.line')).toHaveText('The kettle clicks off. Nobody moves. Then a creak.');
 });
 
@@ -60,6 +60,7 @@ test('a file moves between the desktop app and the website with nothing lost', a
   const changed = script([['scene', 'INT. ROOM - DAY'], ['action', 'Rain. Thunder. Lightning.']]);
   writeFileSync(path, packFilm(filmWith(changed, index)));
   await openAnother(opened, path);
+  await startWriting(opened);
   await expect(opened.page.locator('.line').last()).toHaveText('Rain. Thunder. Lightning.');
   expect(await savedFilms(opened)).toEqual(['Kettle']);
   await clickMenu(opened, 'File > Restore Backup…');
@@ -75,10 +76,12 @@ test('asks which one you want when the film here has changes the file doesn’t'
   await openAnother(opened, path);
   const question = page.getByRole('dialog', { name: '“Kettle” is already here' });
   await question.getByRole('button', { name: 'Open the One Here' }).click();
+  await startWriting(opened);
   await expect(page.locator('.line').last()).toHaveText('Rain. Thunder.');
 
   await openAnother(opened, path);
   await question.getByRole('button', { name: 'Open the File as a Separate Film' }).click();
+  await startWriting(opened);
   await expect(page.locator('.line').last()).toHaveText('Rain.');
   expect(await savedFilms(opened)).toEqual(['Kettle', 'Kettle 2']);
 });
@@ -87,11 +90,11 @@ test('a film can only be open in one tab at a time, so two can’t save over eac
   const opened = await openFile(film());
   await addWords(opened, ' Thunder.');
   const second = await openApp({ folder: opened.folder });
-  await second.page.getByRole('button', { name: 'Kettle' }).click();
+  await filmCard(second, 'Kettle').click();
   await expect(second.page.getByRole('dialog')).toContainText('already open in another tab');
   await second.page.getByRole('button', { name: 'OK' }).click();
   await opened.page.close();
-  await second.page.getByRole('button', { name: 'Kettle' }).click();
+  await openFromHome(second, 'Kettle');
   await expect(second.page.locator('.line').last()).toHaveText('Rain. Thunder.');
 });
 
@@ -108,7 +111,7 @@ test('dropping a project on the page opens it, and a damaged one is explained', 
       { name, bytes },
     );
   await drop('Kettle.scripter', [...readFileSync(film())]);
-  await expect(page.locator('.project-name')).toHaveText('Kettle');
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Kettle');
   await drop('Broken.scripter', [1, 2, 3]);
   await expect(page.getByRole('dialog')).toContainText('damaged');
   await page.getByRole('button', { name: 'OK' }).click();
@@ -203,7 +206,24 @@ test('keeps pictures once, and lets go of ones nothing uses', async ({ openFile,
   await expect(opened.page.locator('.title-sheet image')).toHaveAttribute('href', /^blob:/);
   await opened.page.close();
   const again = await openApp({ folder: opened.folder });
-  await again.page.getByRole('button', { name: film!.name }).click();
+  await openFromHome(again, film!.name);
   await expect(again.page.locator('.title-sheet image')).toHaveAttribute('href', /^blob:/);
   expect(scriptIn(film!.parts, readIndex(film!.parts).open).childCount).toBeGreaterThan(10);
+});
+
+test('deleting a film leaves its last version in Backups, in case you want it back', async ({ openFile }) => {
+  const opened = await openFile(film());
+  const { page } = opened;
+  await addWords(opened, ' Thunder.');
+  await goHome(opened);
+  await page.getByRole('button', { name: 'More for Kettle' }).click();
+  await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(filmCard(opened, 'Kettle')).toHaveCount(0);
+  expect(await savedFilms(opened)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Backups of your films' }).click();
+  await page.getByRole('region', { name: 'Kettle' }).getByRole('button', { name: 'Open a Copy' }).first().click();
+  await startWriting(opened);
+  await expect(page.locator('.line').last()).toHaveText('Rain. Thunder.');
 });

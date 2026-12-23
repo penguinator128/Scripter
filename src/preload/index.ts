@@ -8,6 +8,9 @@ const listen = (channel: string) => (listener: (detail: never) => void) => {
 const bridge: Bridge = {
   start: () => ipcRenderer.invoke('start'),
   getHome: () => ipcRenderer.invoke('get-home'),
+  changeFilm: (key, action) => ipcRenderer.invoke('change-film', key, action),
+  showFilm: (key) => ipcRenderer.send('show-film', key),
+  lookAtFilm: (id) => ipcRenderer.invoke('look-at-film', id),
   createFilm: (parts, name, isNew) => ipcRenderer.invoke('create-film', parts, name, isNew),
   openFilm: (source) => ipcRenderer.invoke('open-film', source),
   save: (film, change, isFull) => ipcRenderer.invoke('save', film, change, isFull),

@@ -1,7 +1,8 @@
 import type { Node } from 'prosemirror-model';
 import { newId } from '../id';
-import { readScript } from '../script/schema';
-import { indexPart, type Parts, readJson, scriptPart, writeJson } from './parts';
+import { filmSettings, type FilmSettings, newScript, readScript, type Revision, schema, settingsOf } from '../script/schema';
+import { emptyDetails } from './details';
+import { filmPart, indexPart, type Parts, readJson, scriptPart, writeJson } from './parts';
 
 export const fileFormat = 'scripter-project';
 
@@ -16,35 +17,79 @@ export interface ScriptEntry {
   /** Never changes, even when it's renamed. */
   id: string;
   name: string;
+  isPinned: boolean;
   /** Counted the last time it was saved, so they can be shown without opening it. 0 means not yet. */
   pages: number;
   scenes: number;
   words: number;
+  revisions: Revision[];
   createdAt: number;
   editedAt: number;
   /** Where you were writing, to carry on from there. */
   place: { line: string; offset: number } | null;
 }
 
-/** Everything about a film apart from the words in its scripts. */
+/** A script just as it was when a revision was finished, so you can always go back and read it. */
+export interface Version {
+  id: string;
+  script: string;
+  /** The revision it was the end of. Null means the draft before any revisions. */
+  revision: string | null;
+  savedAt: number;
+}
+
+/** A script from another app, kept in the film to read beside your own. */
+export interface Reference {
+  id: string;
+  name: string;
+  addedAt: number;
+}
+
+/** Something to read beside your script. */
+export type Sight =
+  | { kind: 'script'; id: string }
+  | { kind: 'version'; id: string }
+  | { kind: 'reference'; id: string }
+  /** A script in another film. */
+  | { kind: 'other'; film: string; id: string };
+
+/** Everything about a film apart from what you've written in it. */
 export interface FilmIndex {
   /** Never changes, even when the file is renamed or moved. Backups are filed under it. */
   id: string;
+  /** Its title exactly as you typed it, because a file's name can't have everything a title can. */
+  title: string;
   scripts: ScriptEntry[];
   /** The script that was open last. */
   open: string;
+  versions: Version[];
+  references: Reference[];
+  /** What was open beside the script: nothing, one thing or two. */
+  beside: Sight[];
+  editedAt: number;
   /** New each time something in the film changes, so two copies can be compared without reading them. */
   revision: string;
 }
 
 export function newScriptEntry(name: string, id = newId()): ScriptEntry {
   const now = Date.now();
-  return { id, name, pages: 0, scenes: 0, words: 0, createdAt: now, editedAt: now, place: null };
+  return {
+    id, name, isPinned: false, pages: 0, scenes: 0, words: 0, revisions: [], createdAt: now, editedAt: now, place: null,
+  };
 }
 
-export function newFilm(): FilmIndex {
-  const script = newScriptEntry('Script 1');
-  return { id: newId(), scripts: [script], open: script.id, revision: newId() };
+export function newFilm(script = newScriptEntry('Script 1')): FilmIndex {
+  return {
+    id: newId(),
+    title: '',
+    scripts: [script],
+    open: script.id,
+    versions: [],
+    references: [],
+    beside: [],
+    editedAt: Date.now(),
+    revision: newId(),
+  };
 }
 
 export const writeIndex = (index: FilmIndex): Uint8Array =>
@@ -52,21 +97,40 @@ export const writeIndex = (index: FilmIndex): Uint8Array =>
 
 /** Reads the list of what's in a film. Anything that isn't there gets its usual value. */
 export function readIndex(parts: Parts): FilmIndex {
-  const saved = readJson(parts[indexPart]!) as Partial<FilmIndex>;
+  const { format: _format, version: _version, ...saved } = readJson(parts[indexPart]!) as Partial<FilmIndex> &
+    Record<'format' | 'version', unknown>;
   const scripts = (saved.scripts ?? []).map((entry) => ({ ...newScriptEntry('', ''), ...entry }));
   const open = scripts.some(({ id }) => id === saved.open) ? saved.open! : scripts[0]!.id;
-  return { id: saved.id!, scripts, open, revision: saved.revision ?? '' };
+  return { ...newFilm(), editedAt: 0, revision: '', ...saved, scripts, open };
 }
+
+/** The settings that belong to the whole film. */
+export function readFilmSettings(parts: Parts): FilmSettings {
+  const saved = parts[filmPart] ? (readJson(parts[filmPart]) as Partial<FilmSettings>) : {};
+  const usual = settingsOf(newScript());
+  const settings = Object.fromEntries(filmSettings.map((name) => [name, saved[name] ?? usual[name]])) as FilmSettings;
+  return { ...settings, details: { ...emptyDetails, ...settings.details } };
+}
+
+export const filmSettingsOf = (doc: Node): FilmSettings =>
+  Object.fromEntries(filmSettings.map((name) => [name, doc.attrs[name]])) as FilmSettings;
+
+/** A script with its film's own settings, so both can be changed, and undone, in one place. */
+export const withFilmSettings = (doc: Node, settings: FilmSettings): Node =>
+  schema.nodes.doc.create({ ...doc.attrs, ...settings }, doc.content);
 
 /** A new film with one script in it. Its pictures are added separately. */
 export function filmWith(doc: Node, index = newFilm()): Parts {
-  const { text } = writeScript(doc);
-  return { [indexPart]: writeIndex(index), [scriptPart(index.open)]: new TextEncoder().encode(text) };
+  const { text, film } = writeScript(doc);
+  const encode = (words: string) => new TextEncoder().encode(words);
+  return { [indexPart]: writeIndex(index), [filmPart]: encode(film), [scriptPart(index.open)]: encode(text) };
 }
 
-export function scriptIn(parts: Parts, id: string): Node {
-  return readScript(readJson(parts[scriptPart(id)]!));
-}
+/** One of the scripts in a film, by the name of its part. */
+export const readPart = (parts: Parts, name: string): Node => readScript(readJson(parts[name]!));
+
+export const scriptIn = (parts: Parts, id: string): Node =>
+  withFilmSettings(readPart(parts, scriptPart(id)), readFilmSettings(parts));
 
 const written = new WeakMap<object, string>();
 
@@ -77,14 +141,20 @@ function writeOnce(value: unknown, write = JSON.stringify as (value: unknown) =>
   return text;
 }
 
+const isForFilm = (name: string) => (filmSettings as readonly string[]).includes(name);
+
 /**
- * A script as text to save. Each line and setting is turned into text once and remembered until it
- * changes, so saving a long script while you type stays quick.
+ * A script as text to save, with its film's settings apart. Each line and setting is turned into
+ * text once and remembered until it changes, so saving a long script while you type stays quick.
  */
-export function writeScript(doc: Node): { text: string; settings: string } {
-  const settings = Object.entries(doc.attrs)
-    .map(([name, value]) => `${JSON.stringify(name)}:${writeOnce(value)}`)
-    .join(',');
+export function writeScript(doc: Node): { text: string; settings: string; film: string } {
+  const write = (belongs: (name: string) => boolean) =>
+    Object.entries(doc.attrs)
+      .filter(([name]) => belongs(name))
+      .map(([name, value]) => `${JSON.stringify(name)}:${writeOnce(value)}`)
+      .join(',');
+  const settings = write((name) => !isForFilm(name));
   const lines = doc.content.content.map((line) => writeOnce(line, () => JSON.stringify(line.toJSON())));
-  return { text: `{"type":"doc","attrs":{${settings}},"content":[${lines.join(',')}]}`, settings };
+  const text = `{"type":"doc","attrs":{${settings}},"content":[${lines.join(',')}]}`;
+  return { text, settings, film: `{${write(isForFilm)}}` };
 }

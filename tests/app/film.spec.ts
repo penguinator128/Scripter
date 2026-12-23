@@ -7,6 +7,7 @@ import {
   goToRowEnd,
   newFolder,
   newScript,
+  openFromHome,
   press,
   savedScript,
   savedText,
@@ -86,7 +87,7 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   await closeApp(first);
 
   const second = await openApp({ folder: first.folder });
-  await second.page.getByRole('button', { name: 'My Film' }).click();
+  await openFromHome(second, 'My Film');
   await expect(second.page.locator('.line').last()).toHaveText('The end. Really.');
   const saved = await savedScript(second, 'My Film');
   expect(lineTexts(saved).at(-1)).toEqual(['action', 'The end. Really.']);

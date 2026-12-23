@@ -75,6 +75,6 @@ test('a damaged layout is ignored', () => {
 test('a saved workspace can replace a built-in one', () => {
   const mine = { name: 'Review', dock: writing };
   const all = allWorkspaces([mine, { name: 'Mine', dock: writing }]);
-  expect(all.map(({ name }) => name)).toEqual(['Writing', 'Planning', 'Review', 'Mine']);
+  expect(all.map(({ name }) => name)).toEqual(['Writing', 'Planning', 'Review', 'Side by Side', 'Mine']);
   expect(all[2]).toBe(mine);
 });

@@ -6,6 +6,8 @@ import {
   answerSaveDialog,
   clickMenu,
   closeWindow,
+  filmCard,
+  goHome,
   goToRowEnd,
   linesOnPage,
   makeProject,
@@ -14,6 +16,7 @@ import {
   press,
   projectsFolder,
   readProject,
+  startWriting,
   stopSuddenly,
   test,
 } from '../helpers/app';
@@ -50,7 +53,7 @@ test('a new script has its own file at once, and force-quitting mid-sentence los
   await closeWindow(second);
   await second.app.waitForEvent('close').catch(() => {});
   const third = await openApp({ folder: first.folder });
-  await expect(third.page.getByRole('button', { name: 'Untitled' })).toBeVisible();
+  await expect(filmCard(third, 'Untitled')).toBeVisible();
   await expect(third.page.getByText('kept safe')).toHaveCount(0);
 });
 
@@ -112,20 +115,21 @@ test("never drops your words when the project's file goes missing", async ({ ope
 test('opens a project that was double-clicked, and explains one it can’t open', async ({ openApp }) => {
   const opened = await openApp();
   const { app, page } = opened;
-  await expect(page.getByRole('button', { name: 'New Script' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New Film' })).toBeVisible();
   // What the app is told when it's already running and a project is double-clicked.
   const doubleClick = (path: string) =>
     app.evaluate(({ app }, path) => void app.emit('second-instance', {}, ['app', path]), path);
 
   await doubleClick(makeProject('Film', film()));
-  await expect(page.locator('.project-name')).toHaveText('Film');
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await expect(title).toHaveValue('Film');
 
   const damaged = join(newFolder(), 'Damaged.scripter');
   await writeFile(damaged, 'not a project');
   await doubleClick(damaged);
   await expect(page.getByRole('dialog')).toContainText('damaged');
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect(page.locator('.project-name')).toHaveText('Film');
+  await expect(title).toHaveValue('Film');
 });
 
 test('keeps new films in the folder you choose, and leaves the others where they are', async ({ openApp }) => {
@@ -134,7 +138,7 @@ test('keeps new films in the folder you choose, and leaves the others where they
   await newScript(opened);
   await page.keyboard.type('Rain.');
   await expect(page.locator('.save-state')).toContainText(/^Saved at/);
-  await page.getByRole('button', { name: 'Home' }).click();
+  await goHome(opened);
 
   const folder = join(newFolder(), 'My Films');
   await mkdir(folder);
@@ -201,6 +205,7 @@ test('opens your last film by itself if you like, and backups of any film from t
   const folder = newFolder();
   const path = makeProject('Boat', film());
   const first = await openApp({ folder, args: [path], preferences: { openLast: true } });
+  await startWriting(first);
   await expect(first.page.locator('.project-name')).toHaveText('Boat');
   await first.page.locator('.line').last().click();
   await first.page.keyboard.type('More.');
@@ -211,11 +216,12 @@ test('opens your last film by itself if you like, and backups of any film from t
   const second = await openApp({ folder });
   const { page } = second;
   await expect(page.locator('.project-name')).toHaveText('Boat');
-  await page.getByRole('button', { name: 'Home' }).click();
+  await goHome(second);
   await page.getByRole('button', { name: 'Backups of your films' }).click();
   const backups = page.getByRole('dialog', { name: 'Backups of Your Films' });
   await expect(backups.getByRole('region', { name: 'Boat' })).toBeVisible();
   await backups.getByRole('button', { name: 'Open a Copy' }).first().click();
+  await startWriting(second);
   await expect(page.locator('.line')).toHaveCount(2);
   // The film itself is still exactly as it was.
   expect(wordsIn(path)[1]).toContain('More.');
