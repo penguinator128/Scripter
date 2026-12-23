@@ -1,7 +1,9 @@
 import type { Node } from 'prosemirror-model';
 import { characterName, eachLine, listScenes, type Scene } from './scenes';
 import { layOut, margins, papers, type PaperSize, rowHeight, type Span } from './layout';
-import { lineOf, schema, settingsOf, textOf, type TitlePage } from './schema';
+import { capitals } from './elements';
+import { lineOf, type RevisionColour, schema, settingsOf, textOf } from './schema';
+import { artOf, creditLinesOf, type TitlePage } from './title-page';
 import { columns, wrap } from './wrap';
 
 /** How wide every Courier Prime character is at 12 point, in points. */
@@ -10,12 +12,15 @@ export const characterWidth = (12 * 1228) / 2048;
 export const baseline = 8.64;
 const headerY = 36;
 const footerFromBottom = 36;
+const footerSize = 9;
 
 /** Some text at an exact place on the paper, in points from the top left. */
 export interface PlacedText {
   x: number;
   y: number;
   spans: Span[];
+  /** In points. Usually 12. */
+  size?: number;
 }
 
 export interface Box {
@@ -29,6 +34,29 @@ export interface Box {
 export interface Sheet {
   texts: PlacedText[];
   boxes: Box[];
+  images: (Box & { data: string })[];
+  watermark?: Watermark;
+  /** The colour of the paper, for a page with revisions on it. */
+  colour?: RevisionColour;
+}
+
+/** Large, pale words across the middle of a page, behind everything else. */
+export interface Watermark {
+  text: string;
+  size: number;
+  /** How far it turns up to the right, in degrees. */
+  angle: number;
+}
+
+export const watermarkOpacity = 0.13;
+
+function watermarkFor(text: string, paper: PaperSize): Watermark | undefined {
+  const words = text.trim();
+  if (!words) return undefined;
+  const angle = (Math.atan2(paper.height, paper.width) * 180) / Math.PI;
+  const room = Math.hypot(paper.width, paper.height) * 0.72;
+  const size = Math.min(130, (room / columns(words)) * (12 / characterWidth));
+  return { text: words, size, angle };
 }
 
 export const boxLine = 0.75;
@@ -36,7 +64,12 @@ export const boxLine = 0.75;
 const boxInset = 0.35 * rowHeight;
 
 export const textsOn = (sheets: Sheet[]): string =>
-  sheets.flatMap(({ texts }) => texts.flatMap(({ spans }) => spans.map(({ text }) => text))).join('');
+  sheets
+    .flatMap(({ texts, watermark }) => [
+      watermark?.text ?? '',
+      ...texts.flatMap(({ spans }) => spans.map(({ text }) => text)),
+    ])
+    .join('');
 
 export interface ExportOptions {
   titlePage: boolean;
@@ -61,9 +94,12 @@ export function makeSheets(doc: Node, options: ExportOptions): Sheets {
   const right = paper.width - margins.right;
   const plain = (text: string): Span[] => [{ text, bold: false, italic: false, underline: false }];
 
+  const watermark = watermarkFor(settings.watermark, paper);
+
   for (let page = 1; page <= layout.pageCount; page++) {
-    const sheet: Sheet = { texts: [], boxes: [] };
-    for (const { y, column, spans, sceneNumber, box } of layout.rowsOn(page)) {
+    const sheet: Sheet = { texts: [], boxes: [], images: [], watermark };
+    let newest = -1;
+    for (const { y, column, spans, sceneNumber, box, revision } of layout.rowsOn(page)) {
       if (box) {
         sheet.boxes.push({
           x: margins.left,
@@ -75,6 +111,9 @@ export function makeSheets(doc: Node, options: ExportOptions): Sheets {
       }
       const top = margins.top + y * rowHeight + baseline;
       sheet.texts.push({ x: margins.left + column * characterWidth, y: top, spans });
+      const index = settings.revisions.findIndex(({ id }) => id === revision);
+      if (index >= 0) sheet.texts.push({ x: right + 6, y: top, spans: plain('*') });
+      newest = Math.max(newest, index);
       if (sceneNumber) {
         sheet.texts.push({ x: margins.left / 2, y: top, spans: plain(sceneNumber) });
         sheet.texts.push({ x: right + 18, y: top, spans: plain(sceneNumber) });
@@ -82,12 +121,21 @@ export function makeSheets(doc: Node, options: ExportOptions): Sheets {
     }
     const pageNumber = page > 1 ? `${layout.labels[page - 1]}.` : '';
     const room = Math.floor((right - margins.left) / characterWidth);
-    const add = (text: string, x: number, y: number) => {
-      if (text) sheet.texts.push({ x, y: y + baseline, spans: plain(text) });
+    const add = (text: string, x: number, y: number, size?: number) => {
+      if (text) sheet.texts.push({ x, y: y + baseline, spans: plain(text), size });
     };
-    add(shorten(settings.header, room - 6), margins.left, headerY);
+    const revision = settings.revisions[newest];
+    if (revision && settings.colourPages) sheet.colour = revision.colour;
+    const revisionText = revision ? [revision.name, revision.date].filter(Boolean).join(' ') : '';
+    const header = [settings.header.trim(), revisionText].filter(Boolean).join('   ');
+    add(shorten(header, room - 6), margins.left, headerY);
     add(pageNumber, right - pageNumber.length * characterWidth, headerY);
-    add(shorten(settings.footer, room), margins.left, paper.height - footerFromBottom - rowHeight);
+    add(
+      shorten(settings.footer, Math.floor((room * 12) / footerSize)),
+      margins.left,
+      paper.height - footerFromBottom - rowHeight,
+      footerSize,
+    );
     sheets.push(sheet);
   }
   return { paper, sheets };
@@ -119,51 +167,78 @@ export function charactersIn(doc: Node): string[] {
   return [...names].sort((a, b) => a.localeCompare(b));
 }
 
-export function hasTitlePage(titlePage: TitlePage): boolean {
-  return Object.values(titlePage).some((text: string) => text.trim());
-}
-
-/** Title in the middle, a third of the way down. Contact details and date at the bottom. */
+/** Title a third of the way down, with the credits under it. Everything else is at the bottom. */
 export function titleSheet(titlePage: TitlePage, paper: PaperSize): Sheet {
-  const sheet: Sheet = { texts: [], boxes: [] };
+  const sheet: Sheet = { texts: [], boxes: [], images: [] };
   const middle = paper.width / 2;
   const lines = (text: string, width: number) =>
-    text
-      .trim()
-      .split('\n')
-      .flatMap((line) => {
-        const starts = wrap(line, width);
-        return starts.map((start, index) => line.slice(start, starts[index + 1]).trimEnd());
-      });
-
-  let row = Math.round(paper.rows / 3) - 4;
-  const place = (text: string, x: number, atRow: number, bold = false) =>
+    text.trim()
+      ? text
+          .trim()
+          .split('\n')
+          .flatMap((line) => {
+            const starts = wrap(line, width);
+            return starts.map((start, index) => line.slice(start, starts[index + 1]).trimEnd());
+          })
+      : [];
+  const place = (text: string, x: number, row: number) =>
     sheet.texts.push({
       x,
-      y: margins.top + atRow * rowHeight + baseline,
-      spans: [{ text, bold, italic: false, underline: false }],
+      y: margins.top + row * rowHeight + baseline,
+      spans: [{ text, bold: false, italic: false, underline: false }],
     });
-  const centre = (text: string, gap: number, bold = false) => {
-    if (!text.trim()) return;
-    for (const line of lines(text, 45)) {
-      place(line, middle - (columns(line) * characterWidth) / 2, row, bold);
-      row++;
-    }
-    row += gap;
-  };
-  centre(titlePage.title, 3, true);
-  centre(titlePage.credit, 1);
-  centre(titlePage.author, 3);
-  centre(titlePage.source, 0);
+  const centred = (text: string) => middle - (columns(text) * characterWidth) / 2;
 
-  const left = titlePage.contact.trim() ? lines(titlePage.contact, 32) : [];
-  const right = titlePage.date.trim() ? lines(titlePage.date, 20) : [];
-  left.forEach((line, index) => {
-    place(line, margins.left, Math.max(row + 1, paper.rows - left.length) + index);
+  let row = Math.round((paper.height / 3 - margins.top) / rowHeight);
+  const centre = (text: string, gap: number) => {
+    const rows = lines(text, 50);
+    for (const line of rows) place(line, centred(line), row++);
+    if (rows.length > 0) row += gap;
+  };
+  const art = artOf(titlePage);
+  if (art) {
+    const y = Math.max(margins.top, paper.height / 3 - art.height / 2);
+    sheet.images.push({ ...art, x: middle - art.width / 2, y });
+    row = Math.ceil((y + art.height - margins.top) / rowHeight) + 3;
+  } else centre(capitals(titlePage.title), 3);
+  for (const { text } of creditLinesOf(titlePage)) centre(text, 1);
+  if (titlePage.source.trim()) {
+    row++;
+    centre(titlePage.source, 1);
+  }
+
+  const left = lines(titlePage.contact, 30);
+  const right = lines(titlePage.date, 24);
+  const below = [
+    ...lines(titlePage.draftNote, 50),
+    ...(titlePage.draftNote.trim() && titlePage.copyright.trim() ? [''] : []),
+    ...lines(titlePage.copyright, 50),
+  ];
+  // The middle block sits level with the corners, and moves up if it would touch them.
+  const reach = (rows: string[], fromEnd: number) => columns(rows[rows.length - 1 - fromEnd] ?? '');
+  const total = (paper.width - margins.left - margins.right) / characterWidth;
+  const centreColumn = (middle - margins.left) / characterWidth;
+  const touches = below.some((_line, index) => {
+    const fromEnd = below.length - 1 - index;
+    const half = reach(below, fromEnd) / 2;
+    if (half === 0) return false;
+    const [leftWidth, rightWidth] = [reach(left, fromEnd), reach(right, fromEnd)];
+    return (
+      (leftWidth > 0 && leftWidth + 2 > centreColumn - half) ||
+      (rightWidth > 0 && total - rightWidth - 2 < centreColumn + half)
+    );
   });
+  const corner = Math.max(left.length, right.length);
+  const lift = touches ? corner + 1 : 0;
+  // A very full page keeps going down instead of printing one thing over another.
+  const bottom = Math.max(paper.rows, row + 1 + below.length + lift, row + 1 + corner);
+  left.forEach((line, index) => place(line, margins.left, bottom - left.length + index));
   right.forEach((line, index) => {
     const x = paper.width - margins.right - columns(line) * characterWidth;
-    place(line, x, Math.max(row + 1, paper.rows - right.length) + index);
+    place(line, x, bottom - right.length + index);
+  });
+  below.forEach((line, index) => {
+    if (line) place(line, centred(line), bottom - lift - below.length + index);
   });
   return sheet;
 }

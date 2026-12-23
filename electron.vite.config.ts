@@ -3,9 +3,10 @@ import { defineConfig } from 'electron-vite';
 import { productName } from './package.json';
 import { collectLicences } from './scripts/licences';
 
-// The window can only use files that ship inside the app. Anything from the internet is refused.
+// The window can only use files that ship inside the app, plus pictures already in your project.
+// Anything from the internet is refused.
 const onlyBundledFiles =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'";
 
 export default defineConfig({
   main: { plugins: [collectLicences()] },

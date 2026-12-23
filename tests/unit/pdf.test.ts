@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { type FontFiles, makePdf } from '../../src/renderer/export/pdf';
 import { layOut } from '../../src/shared/script/layout';
-import { emptyTitlePage, schema } from '../../src/shared/script/schema';
+import { schema } from '../../src/shared/script/schema';
+import { emptyTitlePage } from '../../src/shared/script/title-page';
 import { makeSheets, scenesWith } from '../../src/shared/script/sheets';
 import { readPdf } from '../helpers/read-pdf';
 import { pageText, script } from '../helpers/script';
@@ -85,13 +86,13 @@ test('keeps bold, italic and underline', async () => {
 });
 
 test('prints the title page, header and footer, and only when asked', async () => {
-  const titlePage = { ...emptyTitlePage, title: 'My Film', author: 'Someone', contact: 'one@example.com\n0400 000 000' };
+  const titlePage = { ...emptyTitlePage, title: 'My Film', credits: [{ id: 'a', role: 'written' as const, label: '', names: ['Someone'] }], contact: 'one@example.com\n0400 000 000' };
   const doc = script([['action', 'Rain.']], { titlePage, header: 'Second draft', footer: 'Please return' });
   const { pages } = await readPdf(
     await makePdf(makeSheets(doc, { titlePage: true, sceneIds: null }), details, fonts),
   );
   expect(pages.map(({ rows }) => rows)).toEqual([
-    ['My Film', 'Someone', 'one@example.com', '0400 000 000'],
+    ['MY FILM', 'Written by Someone', 'one@example.com', '0400 000 000'],
     ['Second draft', 'Rain.', 'Please return'],
   ]);
   expect(makeSheets(doc, wholeScript).sheets).toHaveLength(1);

@@ -30,7 +30,7 @@ export const builtInWorkspaces: Workspace[] = [
     dock: split(
       'row',
       [group('main', 'script'), 0.72],
-      [split('column', [group('right', 'checks'), 0.5], [group('right-2', 'notes', 'details'), 0.5]), 0.28],
+      [split('column', [group('right', 'checks', 'revisions'), 0.5], [group('right-2', 'notes', 'details'), 0.5]), 0.28],
     ),
   },
 ];

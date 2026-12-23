@@ -1,3 +1,4 @@
+import type { ScriptFormat } from './convert';
 import type { PanelName } from './panels';
 import { type ElementChoice, elementChoices, type Extension } from './script/elements';
 import type { Paper } from './script/schema';
@@ -13,6 +14,8 @@ export type Command =
   | 'title-page'
   | `paper-${Paper}`
   | 'export-pdf'
+  | `export-${ScriptFormat}`
+  | 'import'
   | 'undo'
   | 'redo'
   | 'find'

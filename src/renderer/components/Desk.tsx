@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dualColumns, papers } from '../../shared/script/layout';
-import { hasTitlePage, titleSheet } from '../../shared/script/sheets';
+import { titleSheet } from '../../shared/script/sheets';
+import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
 import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
 import type { Session } from '../session';

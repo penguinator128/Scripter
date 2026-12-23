@@ -3,7 +3,8 @@ import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { elementChoices, choiceFor } from '../../../shared/script/elements';
 import { continuedCue, type Layout, layOut, more, type PageBreak } from '../../../shared/script/layout';
-import { lineOf, settingsOf, textOf } from '../../../shared/script/schema';
+import { eachLine } from '../../../shared/script/scenes';
+import { lineOf, type RevisionColour, settingsOf, textOf } from '../../../shared/script/schema';
 import { keepTogether } from '../../../shared/script/wrap';
 import { highlightAll, type Highlight, updateHighlights } from './line-decorations';
 
@@ -89,11 +90,33 @@ function drawPages(doc: Node): PagesState {
       decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'data-number': number }));
     }
   });
+  const revisions = new Map(settingsOf(doc).revisions.map(({ id, colour }) => [id, colour]));
+  if (revisions.size > 0) {
+    eachLine(doc, (line, pos) => {
+      const colour = revisions.get(lineOf(line).revision ?? '');
+      if (colour) decorations.push(drawMark(pos + 1, colour));
+    });
+  }
   for (const pos of layout.stacked) {
     const size = doc.nodeAt(pos)!.nodeSize;
     decorations.push(Decoration.node(pos, pos + size, { class: 'dual-stacked' }));
   }
   return { layout, decorations: DecorationSet.create(doc, decorations) };
+}
+
+/** The star in the margin beside a line that's changed. */
+function drawMark(pos: number, colour: RevisionColour): Decoration {
+  return Decoration.widget(
+    pos,
+    () => {
+      const mark = document.createElement('span');
+      mark.className = 'revision-mark';
+      mark.dataset.colour = colour;
+      mark.title = 'Changed in a revision';
+      return mark;
+    },
+    { side: -2, marks: [], ignoreSelection: true, key: `revision|${colour}` },
+  );
 }
 
 function drawBreak(pageBreak: PageBreak, { paper }: Layout): Decoration {

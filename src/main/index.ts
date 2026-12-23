@@ -40,7 +40,7 @@ const projects = new Projects(dataFolder, preferences, () => window);
 function run(command: Command): void {
   // On a Mac the menu stays when the window is closed, so New and Open bring a window back.
   if (!window) {
-    if (command !== 'new' && command !== 'open' && !command.startsWith('open-recent')) return;
+    if (command !== 'new' && command !== 'open' && command !== 'import' && !command.startsWith('open-recent')) return;
     createWindow();
     ipcMain.once('set-menu', () => window?.webContents.send('command', command));
     return;
@@ -211,8 +211,11 @@ if (!app.requestSingleInstanceLock()) {
     // On Windows, Electron's spellchecker downloads a dictionary from Google for each language it's
     // given, even while it's switched off. No languages means no download.
     session.defaultSession.setSpellCheckerLanguages([]);
-    // The app never needs the camera, location, notifications or anything else that asks.
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+    // The only thing the window may ask for is the list of installed fonts, for the title page. The
+    // app never needs the camera, location, notifications or anything else.
+    const isFonts = (permission: string) => permission === 'local-fonts';
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(isFonts(permission)));
+    session.defaultSession.setPermissionCheckHandler((_contents, permission) => isFonts(permission));
 
     ipcMain.handle('start', startInfo);
     ipcMain.on('set-menu', (_event, state: MenuState) => {

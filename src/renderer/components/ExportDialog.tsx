@@ -2,13 +2,21 @@ import { useMemo, useState } from 'react';
 import { productName } from '../../../package.json';
 import { unprintable } from '../../shared/script/checks';
 import { settingsOf } from '../../shared/script/schema';
-import { charactersIn, hasTitlePage, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
+import { charactersIn, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
+import { joinWithAnd } from '../../shared/script/credits';
+import { hasTitlePage, type TitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { Dialog } from './Dialog';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
+
+/** Kept in the PDF's details, for whoever wrote it. */
+function authorOf(titlePage: TitlePage): string {
+  const written = titlePage.credits.find(({ role }) => role === 'written') ?? titlePage.credits[0];
+  return written ? joinWithAnd(written.names.map((name) => name.trim()).filter(Boolean)) : '';
+}
 
 type Part = 'all' | 'scenes' | 'character';
 
@@ -45,11 +53,11 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
       const title = settings.titlePage.title.split('\n')[0]!.trim() || session.name.value;
       const contents = await makePdf(
         { paper, sheets },
-        { title, author: settings.titlePage.author.trim(), app: productName },
+        { title, author: authorOf(settings.titlePage), app: productName },
         fontFiles(),
       );
       const ending = part === 'character' ? ` - ${character}` : part === 'scenes' ? ' - chosen scenes' : '';
-      const result = await window.bridge.savePdf(contents, `${title}${ending}`);
+      const result = await window.bridge.saveExport(contents, `${title}${ending}`, 'pdf');
       if (result?.kind === 'saved') {
         app.say(`Saved ${result.name}`);
         onClose();
@@ -129,6 +137,16 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
               <option value="letter">US Letter</option>
             </select>
           </label>
+          <h3>On the script pages</h3>
+          <label>
+            Watermark
+            <input
+              type="text"
+              value={settings.watermark}
+              placeholder="Such as DRAFT, or your name"
+              onChange={(event) => editor.changeSettings({ watermark: event.target.value })}
+            />
+          </label>
           <label>
             Header
             <input
@@ -147,6 +165,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
               onChange={(event) => editor.changeSettings({ footer: event.target.value })}
             />
           </label>
+          <p className="quiet">These are never printed on the title page.</p>
         </div>
         <div className="preview" tabIndex={0} role="group" aria-label="Preview">
           {isNothing ? (

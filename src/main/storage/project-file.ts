@@ -1,7 +1,8 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { productName } from '../../../package.json';
 import type { Project } from '../../shared/project';
-import { readScript } from '../../shared/script/schema';
+import { newId, readScript } from '../../shared/script/schema';
+import { upgradeTitlePage } from '../../shared/script/title-page';
 
 /**
  * A .scripter file is an ordinary zip with project.json inside. Images will sit next to it later.
@@ -9,10 +10,18 @@ import { readScript } from '../../shared/script/schema';
  * When the format changes, add 1 to this number and add a step to `upgrades`, so older projects
  * always open.
  */
-export const fileVersion = 1;
+export const fileVersion = 2;
 
 /** upgrades[1] turns version 1 into version 2, and so on. */
-const upgrades: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {};
+const upgrades: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {
+  1: (data) => {
+    const script = data.script as { attrs?: Record<string, unknown> };
+    const titlePage = script?.attrs?.titlePage as Record<string, string> | undefined;
+    if (!titlePage) return data;
+    const attrs = { ...script.attrs, titlePage: upgradeTitlePage(titlePage, newId) };
+    return { ...data, script: { ...script, attrs } };
+  },
+};
 
 const format = 'scripter-project';
 

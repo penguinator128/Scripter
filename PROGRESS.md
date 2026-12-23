@@ -20,18 +20,25 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - Panels you can drag, resize, stack as tabs, fold and close
   - Writing, Planning and Review workspaces, plus any you save yourself. The app reopens the way you left it.
   - A neutral dark grey window, with a light one under **View**
+- **Milestone D: title page, credits, export and watermark**
+  - A Title Page window with a live preview: plain Courier, any font on your Mac, or a PNG or SVG logo
+  - Credits that join up by themselves, such as "Written and Directed by". You can reword any line.
+  - Contact details, date with a calendar and Today button, draft note and copyright
+  - Watermark, header and footer on the script pages, never on the title page
+  - Coloured revisions with dates, stars in the margin and coloured pages
+  - **File → Import** and **Export** for Final Draft (.fdx) and Fountain
 
 ## In progress
 
-- **Milestone D:** title page, credits, watermark, revisions, Final Draft and Fountain files
+- **Milestone E:** scene navigator, tags and tracker
 
 ## Next
 
-- **E:** scene navigator, tags and tracker
 - **F:** Cleanup and shot list
 - **G:** scene nodes
 
 ## Known issues
 
+- Final Draft and Fountain have no Audio, On-screen Text or Subheader element of their own. The words are kept, but audio and on-screen text come back as Action.
 - The reference images mentioned in the plan aren't in this repository, so the formatting follows the written measurements
 - The app isn't signed with a paid Apple certificate, so macOS asks before opening it the first time. The README has the steps.

@@ -69,7 +69,10 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   await page.getByRole('tab', { name: 'Insert' }).click();
   await page.getByRole('button', { name: 'Title Page' }).click();
   await page.getByLabel('Title', { exact: true }).fill('My Film');
-  await page.getByLabel('Author').fill('A Writer');
+  await page.getByLabel('Add credit').selectOption('written');
+  await page.getByLabel('Written, name 1').fill('A Writer');
+  await page.getByLabel('Add credit').selectOption('directed');
+  await page.getByLabel('Directed, name 1').fill('a writer');
   await page.screenshot({ path: 'test-results/title-page.png' });
   await page.getByRole('button', { name: 'Done' }).click();
 
@@ -107,7 +110,7 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   const layout = layOut(readProject(projectPath));
   expect(pdf.title).toBe('My Film');
   expect(pdf.pages).toHaveLength(8);
-  expect(pdf.pages[0]!.rows).toEqual(['My Film', 'A Writer']);
+  expect(pdf.pages[0]!.rows).toEqual(['MY FILM', 'Written and Directed by A Writer']);
   for (let number = 1; number <= 7; number++) {
     const { rows, width, height } = pdf.pages[number]!;
     expect([width, height]).toEqual([595.28, 841.89]);

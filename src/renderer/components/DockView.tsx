@@ -23,6 +23,7 @@ import { Desk } from './Desk';
 import { DetailsPanel } from './DetailsPanel';
 import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
+import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
 
 const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>> = {
@@ -31,6 +32,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   details: DetailsPanel,
   notes: NotesPanel,
   checks: ChecksPanel,
+  revisions: RevisionsPanel,
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });

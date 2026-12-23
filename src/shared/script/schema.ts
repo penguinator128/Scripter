@@ -1,5 +1,6 @@
 import { type Node, Schema } from 'prosemirror-model';
 import type { ElementType } from './elements';
+import { emptyTitlePage, type TitlePage } from './title-page';
 
 export const labelColours = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'] as const;
 export type LabelColour = (typeof labelColours)[number];
@@ -17,23 +18,19 @@ export interface SceneInfo {
 
 export const emptySceneInfo: SceneInfo = { synopsis: '', notes: '', label: null, status: null };
 
-export interface TitlePage {
-  title: string;
-  credit: string;
-  author: string;
-  source: string;
-  contact: string;
+/** The colours each new version of a script is printed on, in their usual order. */
+export const revisionColours = [
+  'white', 'blue', 'pink', 'yellow', 'green', 'goldenrod', 'buff', 'salmon', 'cherry',
+] as const;
+export type RevisionColour = (typeof revisionColours)[number];
+
+export interface Revision {
+  id: string;
+  name: string;
+  colour: RevisionColour;
+  /** Written the way you want it printed. */
   date: string;
 }
-
-export const emptyTitlePage: TitlePage = {
-  title: '',
-  credit: '',
-  author: '',
-  source: '',
-  contact: '',
-  date: '',
-};
 
 /** The first words on a locked page. */
 export interface LockedPage {
@@ -51,9 +48,15 @@ export interface ScriptSettings {
   /** Whether notes are printed. This moves page breaks, so the editor and the PDF share it. */
   printNotes: boolean;
   sceneNumbers: boolean;
-  /** Printed at the top and bottom of every page. */
+  /** Printed at the top and bottom of every script page, and across it. Never on the title page. */
   header: string;
   footer: string;
+  watermark: string;
+  revisions: Revision[];
+  /** Whether anything you change is marked with the newest revision. */
+  markChanges: boolean;
+  /** Whether pages with changes are printed in the revision's colour. */
+  colourPages: boolean;
   /** Where each page started when the pages were locked, or null while they're free to move. */
   lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
@@ -67,6 +70,8 @@ export interface LineAttributes {
   /** The V.O. marker on a Character line. */
   vo: boolean;
   scene: SceneInfo | null;
+  /** The revision this line last changed in. */
+  revision: string | null;
 }
 
 export const schema = new Schema({
@@ -80,6 +85,10 @@ export const schema = new Schema({
         sceneNumbers: { default: true, validate: 'boolean' },
         header: { default: '', validate: 'string' },
         footer: { default: '', validate: 'string' },
+        watermark: { default: '', validate: 'string' },
+        revisions: { default: [] },
+        markChanges: { default: false, validate: 'boolean' },
+        colourPages: { default: true, validate: 'boolean' },
         lockedPages: { default: null },
         labelNames: { default: {} },
       },
@@ -92,6 +101,7 @@ export const schema = new Schema({
         type: { default: 'action', validate: 'string' },
         vo: { default: false, validate: 'boolean' },
         scene: { default: null },
+        revision: { default: null, validate: 'string|null' },
       },
       // Keeps the element type when a whole line is pasted.
       defining: true,
@@ -103,6 +113,7 @@ export const schema = new Schema({
             type: element.dataset.type,
             vo: element.dataset.vo === 'true',
             scene: element.dataset.scene ? JSON.parse(element.dataset.scene) : null,
+            revision: element.dataset.revision ?? null,
           }),
         },
         ...['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'].map((tag) => ({ tag })),
@@ -114,6 +125,7 @@ export const schema = new Schema({
           'data-type': node.attrs.type,
           'data-id': node.attrs.id,
           ...(node.attrs.vo && { 'data-vo': 'true' }),
+          ...(node.attrs.revision && { 'data-revision': node.attrs.revision }),
           ...(node.attrs.scene && { 'data-scene': JSON.stringify(node.attrs.scene) }),
         },
         0,

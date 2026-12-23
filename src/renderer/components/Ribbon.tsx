@@ -156,6 +156,9 @@ function LayoutTab({ app, session }: Props) {
       <CommandButton app={app} command="lock-pages" name="Lock Pages" icon={isLocked ? 'lock' : 'unlock'} isOn={isLocked}>
         Lock Pages
       </CommandButton>
+      <CommandButton app={app} command="export-pdf" name="Watermark" hint="Watermark, header and footer, with a preview" icon="watermark">
+        Watermark and Header
+      </CommandButton>
       <CommandButton app={app} command="print-notes" name="Print Notes" icon="note" isOn={settings.printNotes}>
         Print Notes
       </CommandButton>
@@ -172,6 +175,9 @@ function ReviewTab({ app }: Props) {
       </CommandButton>
       <CommandButton app={app} command="panel-checks" name="Formatting" hint="List layout slips, such as a character with no dialogue" icon="check" isOn={groupWith(dock, 'checks') !== undefined}>
         Formatting
+      </CommandButton>
+      <CommandButton app={app} command="panel-revisions" name="Revisions" hint="Coloured revisions, and what changed in each one" icon="revision" isOn={groupWith(dock, 'revisions') !== undefined}>
+        Revisions
       </CommandButton>
       <CommandButton app={app} command="find" name="Find and Replace" icon="find">
         Find and Replace

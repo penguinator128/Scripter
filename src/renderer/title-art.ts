@@ -1,0 +1,90 @@
+import type { Art, TitleFont } from '../shared/script/title-page';
+
+interface LocalFont {
+  family: string;
+}
+declare global {
+  interface Window {
+    queryLocalFonts?: () => Promise<LocalFont[]>;
+  }
+}
+
+/** The names of the fonts installed on this computer. */
+export async function installedFonts(): Promise<string[]> {
+  try {
+    const fonts = (await window.queryLocalFonts?.()) ?? [];
+    // Names that start with a dot are the system's own, and aren't meant for documents.
+    const families = new Set(fonts.map(({ family }) => family).filter((name) => !name.startsWith('.')));
+    return [...families].sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+/** Dots for each point, which is 432 to an inch: sharper than most printers. */
+const sharpness = 6;
+
+function canvasOf(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(width);
+  canvas.height = Math.ceil(height);
+  return { canvas, pen: canvas.getContext('2d')! };
+}
+
+/** Draws the title in one of your fonts. It gets smaller only if it wouldn't fit across the page. */
+export function drawTitle(title: string, font: TitleFont, widest: number): Art | null {
+  const rows = title.trim().split('\n');
+  if (!title.trim() || !font.family) return null;
+  const { pen: ruler } = canvasOf(1, 1);
+  const styleAt = (size: number) =>
+    `${font.italic ? 'italic ' : ''}${font.bold ? 700 : 400} ${size * sharpness}px ${JSON.stringify(font.family)}, serif`;
+  const measure = (size: number) => {
+    ruler.font = styleAt(size);
+    return rows.map((row) => ruler.measureText(row));
+  };
+  const inkWidth = (row: TextMetrics) => row.actualBoundingBoxLeft + row.actualBoundingBoxRight;
+  const wanted = Math.max(6, Math.min(300, font.size || 48));
+  const full = Math.max(...measure(wanted).map(inkWidth), 1);
+  const size = Math.min(wanted, (wanted * widest * sharpness) / full);
+
+  const measured = measure(size);
+  const step = size * 1.15 * sharpness;
+  const top = Math.max(...measured.map((row) => row.actualBoundingBoxAscent)) + sharpness;
+  const last = measured.at(-1)!;
+  const width = Math.max(...measured.map(inkWidth)) + sharpness * 2;
+  const height = top + step * (rows.length - 1) + Math.max(0, last.actualBoundingBoxDescent) + sharpness;
+  if (!(width > 1 && height > 1)) return null;
+
+  const { canvas, pen } = canvasOf(width, height);
+  pen.font = styleAt(size);
+  pen.fillStyle = '#000';
+  rows.forEach((row, index) => {
+    const ink = measured[index]!;
+    pen.fillText(row, (width - inkWidth(ink)) / 2 + ink.actualBoundingBoxLeft, top + step * index);
+  });
+  return { data: canvas.toDataURL('image/png'), width: width / sharpness, height: height / sharpness };
+}
+
+const biggest = 2400;
+
+/** Reads a PNG or SVG, and keeps only its picture. Null means it couldn't be read. */
+export async function readLogo(file: File, startingWidth: number): Promise<Art | null> {
+  const address = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    // Some SVGs don't say how big they are.
+    const { naturalWidth: width = 0, naturalHeight: height = 0 } = image;
+    const shape = width > 0 && height > 0 ? height / width : 0.5;
+    const isDrawing = file.type === 'image/svg+xml';
+    const dots = isDrawing ? biggest : Math.min(biggest, width || biggest);
+    const { canvas, pen } = canvasOf(dots, dots * shape);
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return { data: canvas.toDataURL('image/png'), width: startingWidth, height: startingWidth * shape };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(address);
+  }
+}

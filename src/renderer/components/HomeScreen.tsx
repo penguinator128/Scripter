@@ -31,6 +31,9 @@ export function HomeScreen({ app }: { app: App }) {
         <button onClick={() => app.run('open', 'button')} title="Open a project from your computer">
           Open…
         </button>
+        <button onClick={() => app.run('import', 'button')} title="Bring in a script from Final Draft or a Fountain app">
+          Import…
+        </button>
       </div>
 
       <section>

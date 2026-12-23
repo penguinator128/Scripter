@@ -1,7 +1,8 @@
 import { Fragment, type Node } from 'prosemirror-model';
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
-import { listScenes, type Scene } from '../../shared/script/scenes';
-import { newId, newLine, type SceneInfo, schema } from '../../shared/script/schema';
+import { eachLine, listScenes, type Scene } from '../../shared/script/scenes';
+import { lineOf, newId, newLine, type SceneInfo, schema, settingsOf } from '../../shared/script/schema';
+import { unmarked } from './plugins/revisions';
 
 // Each of these is one change to the script, so Undo reverses it in one step.
 
@@ -112,4 +113,15 @@ export function changeSceneInfo(
 /** The scene the cursor is in. */
 export function sceneAt(scenes: Scene[], pos: number): Scene | undefined {
   return scenes.findLast((scene) => scene.from <= pos);
+}
+
+/** Forgets a revision, and takes its marks off every line. The words stay as they are. */
+export function removeRevision(state: EditorState, id: string): Transaction {
+  const revisions = settingsOf(state.doc).revisions.filter((revision) => revision.id !== id);
+  const tr = state.tr.setDocAttribute('revisions', revisions);
+  if (revisions.length === 0) tr.setDocAttribute('markChanges', false);
+  eachLine(state.doc, (line, pos) => {
+    if (lineOf(line).revision === id) tr.setNodeAttribute(pos, 'revision', null);
+  });
+  return tr.setMeta(unmarked, true);
 }

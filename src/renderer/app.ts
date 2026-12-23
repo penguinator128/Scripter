@@ -1,5 +1,7 @@
+import type { Node } from 'prosemirror-model';
 import type { Home, OpenSource, StartInfo } from '../shared/bridge';
 import type { Command, MenuState } from '../shared/commands';
+import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
 import { closePanel, type Dock, groupWith, openPanel, readDock, showTab } from '../shared/dock';
 import { type PanelName, panelNames } from '../shared/panels';
 import { defaultPreferences, type Preferences } from '../shared/preferences';
@@ -88,6 +90,47 @@ export class App {
     if (!(await this.#canLeave())) return;
     await window.bridge.newProject();
     this.#show(new Session(null, 'Untitled', true, this.preferences.value));
+  }
+
+  /** Opens a script from another app as a new project. The file it came from is never changed. */
+  async importScript(): Promise<void> {
+    if (this.#isOpening) return;
+    this.#isOpening = true;
+    try {
+      const result = await window.bridge.readImport();
+      if (result.kind === 'cancelled') return;
+      let doc: Node | null = null;
+      if (result.kind === 'read') {
+        try {
+          doc = readImport(result.text, result.format);
+        } catch {
+          // Said below, the same as any other file that can't be read.
+        }
+      }
+      if (result.kind === 'problem' || !doc) {
+        const text = result.kind === 'problem' ? result.message : `“${result.name}” couldn’t be read as a script.`;
+        return this.dialog.set({ kind: 'message', title: "That script wasn't imported", text });
+      }
+      if (!(await this.#canLeave())) return;
+      await window.bridge.newProject();
+      const session = new Session({ id: newId(), script: doc.toJSON() }, result.name, true, this.preferences.value);
+      this.#show(session);
+      session.keepSafe();
+    } finally {
+      this.#isOpening = false;
+    }
+  }
+
+  async exportScript(format: ScriptFormat): Promise<void> {
+    const session = this.session.value;
+    if (!session) return;
+    session.finishTyping();
+    const contents = new TextEncoder().encode(exportScript(session.editor.doc, format));
+    const result = await window.bridge.saveExport(contents, session.name.value, format);
+    if (result?.kind === 'saved') this.say(`Saved ${result.name}`);
+    if (result?.kind === 'problem') {
+      this.dialog.set({ kind: 'message', title: "The script wasn't exported", text: result.message });
+    }
   }
 
   async open(source: OpenSource): Promise<void> {
@@ -341,6 +384,7 @@ export class App {
   #run(command: Command): void {
     if (command === 'new') return void this.newScript();
     if (command === 'open') return void this.open({ from: 'dialog' });
+    if (command === 'import') return void this.importScript();
     if (command.startsWith('open-recent-')) {
       return void this.open({ from: 'recent', index: Number(command.slice(12)) });
     }
@@ -388,6 +432,10 @@ export class App {
       case 'export-pdf':
         session.finishTyping();
         return this.dialog.set({ kind: command });
+      case 'export-fdx':
+        return void this.exportScript('fdx');
+      case 'export-fountain':
+        return void this.exportScript('fountain');
       case 'paper-a4':
         return editor.changeSettings({ paper: 'a4' });
       case 'paper-letter':

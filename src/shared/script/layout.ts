@@ -57,6 +57,8 @@ export interface Row {
   sceneNumber?: string;
   /** How many rows tall the box around this is, when it has one. The box starts at y. */
   box?: number;
+  /** The revision the words on this row last changed in. */
+  revision?: string;
 }
 
 /** Where a page ends in the script, and what the editor draws there. */
@@ -502,11 +504,12 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
         const left = sideIndex * (paper.columns - dualColumns(paper));
         let sideY = y;
         side.forEach((line) => {
-          const { type } = lineOf(line);
+          const { type, revision: changed } = lineOf(line);
+          const revision = changed ?? undefined;
           const starts = wrapLine(line, dualWidth(type, paper));
           const column = left + (dualLayouts[type]?.indent ?? 0);
           starts.forEach((_start, row) => {
-            rows.push({ y: sideY++, column, spans: spansOf(line, starts, row) });
+            rows.push({ y: sideY++, column, spans: spansOf(line, starts, row), revision });
           });
         });
       });
@@ -524,6 +527,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
           column: right ? Math.max(0, paper.columns - width) : indent,
           spans,
           sceneNumber: row === 0 ? sceneNumber : undefined,
+          revision: lineOf(block.node).revision ?? undefined,
         });
       }
     }

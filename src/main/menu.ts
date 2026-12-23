@@ -46,6 +46,7 @@ export function menuTemplate(options: MenuOptions): Item[] {
     submenu: [
       always('New Script', 'new'),
       always('Open…', 'open'),
+      always('Import Final Draft or Fountain…', 'import'),
       {
         label: 'Open Recent',
         enabled: state.recent.length > 0,
@@ -64,6 +65,8 @@ export function menuTemplate(options: MenuOptions): Item[] {
       },
       separator,
       item('Export PDF…', 'export-pdf'),
+      item('Export Final Draft…', 'export-fdx'),
+      item('Export Fountain…', 'export-fountain'),
       separator,
       isMac ? { role: 'close' } : { role: 'quit', label: 'Exit' },
     ],

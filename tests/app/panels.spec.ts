@@ -43,7 +43,7 @@ test('drags, resizes, folds and saves panels, and remembers them next time', asy
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: /^Mine/ }).click();
   await page.getByRole('menuitem', { name: 'Review' }).click();
-  await expect.poll(() => layout(opened)).toEqual(['Script', 'Formatting', 'Notes+Inspector']);
+  await expect.poll(() => layout(opened)).toEqual(['Script', 'Formatting+Revisions', 'Notes+Inspector']);
   await page.getByRole('button', { name: /^Review/ }).click();
   await page.getByRole('menuitem', { name: 'Mine' }).click();
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);

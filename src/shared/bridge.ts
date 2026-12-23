@@ -1,4 +1,5 @@
 import type { Command, MenuState } from './commands';
+import type { ScriptFormat } from './convert';
 import type { Preferences } from './preferences';
 import type { Project } from './project';
 
@@ -43,6 +44,13 @@ export type OpenResult =
   | { kind: 'cancelled' }
   | { kind: 'problem'; message: string };
 
+export type ImportResult =
+  | { kind: 'read'; name: string; format: ScriptFormat; text: string }
+  | { kind: 'cancelled' }
+  | { kind: 'problem'; message: string };
+
+export type ExportFormat = 'pdf' | ScriptFormat;
+
 export type SaveResult =
   | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean }
   | { kind: 'draft'; at: number }
@@ -62,7 +70,10 @@ export interface Bridge {
   listBackups(): Promise<CopyInfo[]>;
   /** Reads an older version, after keeping a copy of the version you have now. */
   readBackup(key: string, current: Project): Promise<OpenResult>;
-  savePdf(contents: Uint8Array, suggestedName: string): Promise<SaveResult | null>;
+  /** Asks for a script from another app, and gives back the words in it. */
+  readImport(): Promise<ImportResult>;
+  /** Asks where to put a copy in another format. Null means you changed your mind. */
+  saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat): Promise<SaveResult | null>;
   changePreferences(change: Partial<Preferences>): Promise<void>;
   setMenu(state: MenuState): void;
   setTitle(title: string): void;

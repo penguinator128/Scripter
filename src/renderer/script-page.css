@@ -203,6 +203,23 @@
   box-shadow: -9ch 0 0 var(--note);
 }
 
+/* Drawn with CSS, so the star never counts as one of your words. */
+.revision-mark {
+  position: absolute;
+  top: 0;
+  left: calc((var(--columns) - var(--indent)) * 1ch + 6 * var(--pt));
+  font-style: normal;
+  font-weight: 400;
+  cursor: default;
+  user-select: none;
+}
+.revision-mark::before {
+  content: '*';
+}
+.dual-side .revision-mark {
+  left: -1.5ch;
+}
+
 [data-number]::before,
 [data-number]::after {
   content: attr(data-number);
@@ -351,6 +368,7 @@
   fill: var(--ink);
   font: 12px 'Courier Prime', monospace;
   font-kerning: none;
+  white-space: pre;
   font-variant-ligatures: none;
   text-rendering: geometricPrecision;
   white-space: pre;

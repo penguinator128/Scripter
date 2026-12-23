@@ -20,6 +20,7 @@ import { Store } from '../store';
 import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
 import { permanentIds } from './plugins/ids';
 import { layoutOf, pages } from './plugins/pages';
+import { markRevisions, unmarked } from './plugins/revisions';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
 import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
 import { goToScene, sceneAt } from './scene-commands';
@@ -92,6 +93,7 @@ export class ScriptEditor {
         // Undo goes all the way back to when you opened the project.
         history({ depth: Infinity }),
         permanentIds(),
+        markRevisions(),
         ...pages(),
         spelling(this.#speller, options.spellcheck, options.words),
         find(),
@@ -177,7 +179,7 @@ export class ScriptEditor {
   replaceScript(doc: Node): void {
     const tr = this.state.tr.replaceWith(0, this.doc.content.size, doc.content);
     for (const [name, value] of Object.entries(doc.attrs)) tr.setDocAttribute(name, value);
-    this.apply(tr.setSelection(Selection.atStart(tr.doc)));
+    this.apply(tr.setSelection(Selection.atStart(tr.doc)).setMeta(unmarked, true));
   }
 
   showScene(id: string): void {

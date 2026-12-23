@@ -1,7 +1,8 @@
 import type { SaveResult } from '../shared/bridge';
 import type { Preferences } from '../shared/preferences';
 import type { Project } from '../shared/project';
-import { emptyTitlePage, newId, newScript, readScript, settingsOf } from '../shared/script/schema';
+import { hasTitlePage } from '../shared/script/title-page';
+import { newId, newScript, readScript, settingsOf } from '../shared/script/schema';
 import { ScriptEditor, type SpellingMenu } from './editor/script-editor';
 import { Store } from './store';
 
@@ -47,9 +48,7 @@ export class Session {
   /** True when there's nothing here to lose. */
   get isEmpty(): boolean {
     const { doc } = this.editor;
-    const { titlePage } = settingsOf(doc);
-    const hasTitle = Object.keys(emptyTitlePage).some((key) => titlePage[key as keyof typeof titlePage]);
-    return !hasTitle && !doc.textContent.trim() && doc.childCount === 1 && !doc.child(0).isAtom;
+    return !hasTitlePage(settingsOf(doc).titlePage) && !doc.textContent.trim() && doc.childCount === 1 && !doc.child(0).isAtom;
   }
 
   /** Passes on anything half-typed in a panel, such as a synopsis. */
@@ -102,6 +101,12 @@ export class Session {
     this.status.set(result);
     if (this.editor.doc !== doc) this.#scheduleSave();
     return result;
+  }
+
+  /** Keeps a recovery copy of something that's only just arrived, before you've changed it. */
+  keepSafe(): void {
+    this.#savedDoc = null;
+    this.#scheduleSave();
   }
 
   /** Saves shortly after you stop typing, and every few seconds while you keep going. */

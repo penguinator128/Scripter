@@ -16,7 +16,9 @@ const bridge: Bridge = {
   discardDraft: (projectId) => ipcRenderer.invoke('discard-draft', projectId),
   listBackups: () => ipcRenderer.invoke('list-backups'),
   readBackup: (key, current) => ipcRenderer.invoke('read-backup', key, current),
-  savePdf: (contents, suggestedName) => ipcRenderer.invoke('save-pdf', contents, suggestedName),
+  readImport: () => ipcRenderer.invoke('read-import'),
+  saveExport: (contents, suggestedName, format) =>
+    ipcRenderer.invoke('save-export', contents, suggestedName, format),
   changePreferences: (change) => ipcRenderer.invoke('change-preferences', change),
   setMenu: (state) => ipcRenderer.send('set-menu', state),
   setTitle: (title) => ipcRenderer.send('set-title', title),

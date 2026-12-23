@@ -1,8 +1,11 @@
-import { basename, dirname, join } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
 import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import type {
   CopyInfo,
+  ExportFormat,
   Home,
+  ImportResult,
   OpenResult,
   OpenSource,
   RecentProject,
@@ -18,6 +21,14 @@ import { safeWrite } from './storage/safe-write';
 
 const mostRecent = 8;
 const projectFilter = { name: `${app.name} project`, extensions: [extension] };
+
+/** The only kinds of file the window can save. */
+const exportFilters: Record<ExportFormat, { name: string; extensions: string[] }> = {
+  pdf: { name: 'PDF', extensions: ['pdf'] },
+  fdx: { name: 'Final Draft', extensions: ['fdx'] },
+  fountain: { name: 'Fountain', extensions: ['fountain'] },
+};
+const biggestImport = 50e6;
 
 /** Connects the window's requests to the project files. Every path is chosen here, never by the window. */
 export class Projects {
@@ -58,7 +69,10 @@ export class Projects {
     answer('discard-draft', (projectId: string) => this.#store.discardDraft(projectId));
     answer('list-backups', (): Promise<CopyInfo[]> => this.#store.backups.list());
     answer('read-backup', (key: string, current: Project) => this.#readBackup(key, current));
-    answer('save-pdf', (contents: Uint8Array, name: string) => this.#savePdf(contents, name));
+    answer('read-import', () => this.#readImport());
+    answer('save-export', (contents: Uint8Array, name: string, format: ExportFormat) =>
+      this.#saveExport(contents, name, format),
+    );
     answer('change-preferences', async (change: Partial<Preferences>) => {
       // The list of recent files is only ever changed here, because it's used to open them.
       const { recent: _recent, ...allowed } = change;
@@ -171,18 +185,46 @@ export class Projects {
     }
   }
 
-  async #savePdf(contents: Uint8Array, suggestedName: string): Promise<SaveResult | null> {
-    const folder = this.#store.path ? dirname(this.#store.path) : app.getPath('documents');
-    const path = await this.#askWhere(join(folder, fileNameFor(suggestedName, 'pdf')), {
-      name: 'PDF',
-      extensions: ['pdf'],
+  async #readImport(): Promise<ImportResult> {
+    const { filePaths } = await dialog.showOpenDialog(this.getWindow()!, {
+      filters: [{ name: 'Final Draft or Fountain', extensions: ['fdx', 'fountain', 'spmd', 'txt'] }],
+      properties: ['openFile'],
     });
+    const path = filePaths[0];
+    if (!path) return { kind: 'cancelled' };
+    try {
+      if ((await stat(path)).size > biggestImport) {
+        return { kind: 'problem', message: 'That file is too big to be a script.' };
+      }
+      const bytes = await readFile(path);
+      const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8';
+      const ending = extname(path);
+      return {
+        kind: 'read',
+        name: basename(path, ending),
+        format: ending.toLowerCase() === '.fdx' ? 'fdx' : 'fountain',
+        text: new TextDecoder(encoding).decode(bytes),
+      };
+    } catch (error) {
+      return { kind: 'problem', message: explainOpening(error) };
+    }
+  }
+
+  async #saveExport(
+    contents: Uint8Array,
+    suggestedName: string,
+    format: ExportFormat,
+  ): Promise<SaveResult | null> {
+    const filter = exportFilters[format];
+    if (!filter) throw new Error('Unknown format');
+    const folder = this.#store.path ? dirname(this.#store.path) : app.getPath('documents');
+    const path = await this.#askWhere(join(folder, fileNameFor(suggestedName, filter.extensions[0]!)), filter);
     if (!path) return null;
     try {
       await safeWrite(path, contents);
       return { kind: 'saved', at: Date.now(), name: basename(path), changedElsewhere: false };
     } catch {
-      const message = "The PDF couldn't be saved there. If it's open in another app, close it first.";
+      const message = "The file couldn't be saved there. If it's open in another app, close it first.";
       return { kind: 'problem', reason: 'failed', message, isSafe: true };
     }
   }

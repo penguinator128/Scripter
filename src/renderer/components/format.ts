@@ -7,6 +7,9 @@ const dayAndTime = new Intl.DateTimeFormat('en-AU', {
   minute: '2-digit',
 });
 
+const longDate = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+
+export const formatDate = (date: Date) => longDate.format(date);
 export const formatTime = (at: number) => time.format(at);
 export const formatDay = (at: number) => dayAndTime.format(at);
 export const formatCount = (count: number, one: string, many = `${one}s`) =>
