@@ -87,7 +87,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           className="tool"
           aria-label="Filter"
           aria-pressed={filters !== null}
-          title="Show only some scenes"
+          data-tip="Show only some scenes"
           onClick={() => setFilters(filters ? null : noFilters)}
         >
           <Icon name="filter" />
@@ -223,7 +223,7 @@ function SceneItem(props: {
         props.onMenu(event.clientX, event.clientY);
       }}
     >
-      <button aria-current={props.isCurrent || undefined} onClick={props.onOpen} title="Go to this scene">
+      <button aria-current={props.isCurrent || undefined} onClick={props.onOpen} data-tip="Go to this scene">
         <span className="number">{scene.number}</span>
         <span className="heading">{scene.heading || 'Untitled scene'}</span>
         {info.synopsis && <span className="synopsis">{info.synopsis}</span>}
@@ -245,7 +245,7 @@ function SceneItem(props: {
       <button
         className="more"
         aria-label={`More for scene ${scene.number}`}
-        title="Move, duplicate, omit or delete"
+        data-tip="Move, duplicate, omit or delete"
         onClick={(event) => {
           const { left, bottom } = event.currentTarget.getBoundingClientRect();
           props.onMenu(left, bottom);

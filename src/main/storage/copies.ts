@@ -1,5 +1,8 @@
 import { readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unzipSync } from 'fflate';
+import { packFilm, unpackFilm } from '../../shared/film/file';
+import { isPicture, type Parts, readJson, writeJson } from '../../shared/film/parts';
 import { safeWrite } from './safe-write';
 
 /** A saved copy of a project, kept in the app's own folder. */
@@ -12,13 +15,33 @@ export interface Copy {
   size: number;
 }
 
+/** Where the film itself was when this copy was made, and what its file looked like. */
+export interface CameFrom {
+  path: string;
+  seen: string | null;
+}
+
+interface CopyDetails {
+  pictures: string[];
+  from: CameFrom | null;
+}
+
 const newestToKeep = 30;
 const day = 24 * 60 * 60 * 1000;
 const fileName = /^(\d+) ([a-z0-9]+) (.*)\.scripter$/;
+const detailsPart = 'copy.json';
 
-/** A folder of copies named by time, project and name, such as "1766478000000 k3j9 My Film.scripter". */
+/**
+ * A folder of copies named by time, project and name, such as "1766478000000 k3j9 My Film.scripter".
+ * Pictures are kept beside them in `Pictures`, once each, so many copies of a film stay small.
+ */
 export class CopyFolder {
-  constructor(readonly folder: string) {}
+  readonly #pictures: string;
+  readonly #havePictures = new Set<string>();
+
+  constructor(readonly folder: string) {
+    this.#pictures = join(folder, 'Pictures');
+  }
 
   async list(): Promise<Copy[]> {
     const names = await readdir(this.folder).catch(() => []);
@@ -40,19 +63,41 @@ export class CopyFolder {
     return copies.sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  async add(projectId: string, projectName: string, contents: Uint8Array): Promise<Copy> {
-    const savedAt = Date.now();
-    const safeName = projectName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 80);
-    const key = `${savedAt} ${projectId} ${safeName || 'Untitled'}.scripter`;
-    await safeWrite(join(this.folder, key), contents);
-    return { key, projectId, projectName: safeName, savedAt, size: contents.length };
+  async add(projectId: string, projectName: string, parts: Parts, from: CameFrom | null = null): Promise<Copy> {
+    const pictures = Object.keys(parts).filter(isPicture);
+    for (const name of pictures) {
+      const file = this.#pictureFile(name);
+      if (this.#havePictures.has(name)) continue;
+      if (!(await stat(file).catch(() => null))) await safeWrite(file, parts[name]!);
+      this.#havePictures.add(name);
+    }
+    const words = Object.fromEntries(Object.entries(parts).filter(([name]) => !isPicture(name)));
+    const details: CopyDetails = { pictures, from };
+    return this.addFile(projectId, projectName, packFilm({ ...words, [detailsPart]: writeJson(details) }));
+  }
+
+  /** Keeps a file just as it is, whatever's in it. */
+  async addFile(projectId: string, projectName: string, contents: Uint8Array): Promise<Copy> {
+    const safeName = projectName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 80) || 'Untitled';
+    let savedAt = Date.now();
+    const keyAt = () => `${savedAt} ${projectId} ${safeName}.scripter`;
+    // Two copies made at the same moment both stay.
+    while (await stat(join(this.folder, keyAt())).catch(() => null)) savedAt++;
+    await safeWrite(join(this.folder, keyAt()), contents);
+    return { key: keyAt(), projectId, projectName: safeName, savedAt, size: contents.length };
   }
 
   /** Only reads files that are really in this folder, whatever it's asked for. */
-  async read(key: string): Promise<Uint8Array> {
+  async read(key: string): Promise<{ copy: Copy; parts: Parts; from: CameFrom | null }> {
     const copy = (await this.list()).find((copy) => copy.key === key);
     if (!copy) throw new Error('That copy is no longer there.');
-    return readFile(join(this.folder, copy.key));
+    const { [detailsPart]: saved, ...parts } = unpackFilm(await readFile(join(this.folder, copy.key)));
+    const { pictures = [], from = null } = saved ? (readJson(saved) as CopyDetails) : {};
+    for (const name of pictures) {
+      const picture = await readFile(this.#pictureFile(name)).catch(() => null);
+      if (picture) parts[name] = picture;
+    }
+    return { copy, parts, from };
   }
 
   async remove(copies: Copy[]): Promise<void> {
@@ -64,8 +109,35 @@ export class CopyFolder {
    * the oldest go first, but every project always keeps its newest copy.
    */
   async tidy(limitInBytes: number): Promise<void> {
-    const copies = await this.list();
-    await this.remove(copiesToRemove(copies, limitInBytes));
+    const unwanted = copiesToRemove(await this.list(), limitInBytes);
+    if (unwanted.length === 0) return;
+    await this.remove(unwanted);
+    await this.clearPictures();
+  }
+
+  /** Removes pictures that no copy uses any more. */
+  async clearPictures(): Promise<void> {
+    const files = await readdir(this.#pictures).catch(() => []);
+    if (files.length === 0) return;
+    const wanted = new Set<string>();
+    for (const { key } of await this.list()) {
+      const file = await readFile(join(this.folder, key));
+      try {
+        const saved = unzipSync(file, { filter: ({ name }) => name === detailsPart })[detailsPart];
+        if (saved) for (const name of (readJson(saved) as CopyDetails).pictures) wanted.add(this.#pictureFile(name));
+      } catch {
+        // A damaged copy has no pictures to look after.
+      }
+    }
+    this.#havePictures.clear();
+    for (const name of files) {
+      const file = join(this.#pictures, name);
+      if (!wanted.has(file)) await rm(file, { force: true });
+    }
+  }
+
+  #pictureFile(name: string): string {
+    return join(this.#pictures, name.slice(name.lastIndexOf('/') + 1));
   }
 }
 

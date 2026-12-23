@@ -39,7 +39,7 @@ export function TrackerPanel({ app, session }: { app: App; session: Session }) {
                   <button
                     key={scene.id}
                     className={mentioned.includes(scene) ? 'chip faint' : 'chip'}
-                    title={`${scene.heading}${mentioned.includes(scene) ? ' (named in the action)' : ''}`}
+                    data-tip={`${scene.heading}${mentioned.includes(scene) ? ' (named in the action)' : ''}`}
                     aria-label={`Scene ${scene.number}, ${scene.heading}`}
                     onClick={() => app.goToScene(scene.id)}
                   >

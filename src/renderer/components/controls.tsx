@@ -1,6 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { type Command, shortcuts } from '../../shared/commands';
+import { type Command, commandList, isKnownCommand, shortcuts } from '../../shared/commands';
 import type { App } from '../app';
+import { useStore } from '../store';
+import { iconFor } from '../tools';
 import { Icon, type IconName } from './Icon';
 
 const macKeys: Record<string, string> = { CmdOrCtrl: '⌘', Alt: '⌥', Shift: '⇧', Up: '↑', Down: '↓' };
@@ -17,31 +19,44 @@ export function shortcutText(command: Command, isMac: boolean): string {
   return held.join('') + (macKeys[key] ?? key);
 }
 
+/** What the label says when you point at something. Tooltips.tsx draws it. */
+export const tip = (name: string, hint?: string, keys?: string) => ({
+  'data-tip': name,
+  'data-tip-hint': hint,
+  'data-tip-keys': keys || undefined,
+});
+
+export function commandTip(app: App, command: Command, name?: string, hint?: string) {
+  const info = isKnownCommand(command) ? commandList[command] : null;
+  return tip(name ?? info?.name ?? '', hint ?? info?.hint, shortcutText(command, app.info.isMac));
+}
+
 /** Keeps the cursor in the script while you click a button. */
 export const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/** A button that runs a command. It shows its shortcut when you point at it. */
+/** A button that runs a command. Its name, what it does and its shortcut show when you point at it. */
 export function CommandButton(props: {
   app: App;
   command: Command;
-  name: string;
-  /** What it does, when the name doesn't say it all. */
+  name?: string;
   hint?: string;
   icon?: IconName;
-  isOn?: boolean;
   isDisabled?: boolean;
   /** Text to show, next to the icon if there is one. */
   children?: ReactNode;
 }) {
-  const { app, command, name, hint, icon, isOn, isDisabled, children } = props;
-  const shortcut = shortcutText(command, app.info.isMac);
+  const { app, command, hint, isDisabled, children } = props;
+  const ticked = useStore(app.ticked);
+  const name = props.name ?? (isKnownCommand(command) ? commandList[command].name : '');
+  const isOn = ticked.has(command);
+  const icon = props.icon ?? iconFor(command, isOn);
   return (
     <button
       className={children ? 'tool with-text' : 'tool'}
       aria-label={children ? undefined : name}
-      aria-pressed={isOn}
+      aria-pressed={canBeTicked(command) ? isOn : undefined}
       disabled={isDisabled}
-      title={`${hint ?? name}${shortcut ? ` (${shortcut})` : ''}`}
+      {...commandTip(app, command, name, hint)}
       onMouseDown={keepFocus}
       onClick={() => app.run(command, 'button')}
     >
@@ -50,3 +65,12 @@ export function CommandButton(props: {
     </button>
   );
 }
+
+const switches = new Set<Command>([
+  'bold', 'italic', 'underline', 'paper-a4', 'paper-letter', 'scene-numbers', 'print-notes', 'lock-pages',
+  'spellcheck', 'light-theme', 'focus', 'page-view', 'typewriter', 'dark-page',
+]);
+
+/** Whether a command turns something on and off, so its button can stay lit. */
+export const canBeTicked = (command: Command) =>
+  switches.has(command) || command.startsWith('element-') || command.startsWith('panel-');

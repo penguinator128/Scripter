@@ -43,7 +43,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });
 
-/** Everything between the ribbon and the status bar: panels you can drag, resize, stack and fold. */
+/** Everything between the top bar and the status bar: panels you can drag, resize, stack and fold. */
 export function DockView({ app, session }: { app: App; session: Session }) {
   const { dock } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
@@ -135,7 +135,7 @@ function GroupView(props: {
                 role="tab"
                 aria-selected={panel === active && !isCollapsed}
                 draggable
-                title="Drag to move this panel"
+                data-tip="Drag to move this panel"
                 onClick={() => show(panel)}
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = 'move';
@@ -153,7 +153,7 @@ function GroupView(props: {
             <button
               className="tiny"
               aria-label={`Close ${panels[active].title}`}
-              title="Close this panel. View > Panels brings it back."
+              data-tip="Close this panel. View > Panels brings it back."
               onClick={() => app.changeDock((dock) => closePanel(dock, active))}
             >
               <Icon name="close" />
@@ -164,7 +164,7 @@ function GroupView(props: {
               className="tiny fold"
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? 'Unfold' : 'Fold'} ${panels[active].title}`}
-              title={isCollapsed ? 'Unfold' : 'Fold away'}
+              data-tip={isCollapsed ? 'Unfold' : 'Fold away'}
               onClick={() => app.changeDock((dock) => foldGroup(dock, id))}
             >
               <Icon name="collapse" />

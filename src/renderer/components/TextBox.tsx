@@ -29,15 +29,19 @@ export function TextBox(props: {
 
   useEffect(() => {
     const element = box.current!;
+    let startedAt = 0;
     const finish = () => {
       clearTimeout(timer.current);
+      startedAt = 0;
       if (element.value === passedOn.current) return;
       passedOn.current = element.value;
       change.current(element.value);
     };
     const wait = () => {
       clearTimeout(timer.current);
-      timer.current = setTimeout(finish, 700);
+      startedAt ||= Date.now();
+      // Long bits of typing are passed on every few seconds too, so they're saved as you go.
+      timer.current = setTimeout(finish, Math.max(0, Math.min(700, startedAt + 3000 - Date.now())));
     };
     element.addEventListener('input', wait);
     element.addEventListener('blur', finish);

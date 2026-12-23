@@ -1,5 +1,5 @@
 import fontkit from '@pdf-lib/fontkit';
-import { degrees, PDFDocument, type PDFFont, rgb } from 'pdf-lib';
+import { degrees, PDFDocument, type PDFFont, type PDFImage, rgb } from 'pdf-lib';
 import { paperColours } from '../../shared/script/paper-colours';
 import type { Span } from '../../shared/script/layout';
 import { boxLine, characterWidth, type Sheets, watermarkOpacity } from '../../shared/script/sheets';
@@ -15,6 +15,8 @@ export async function makePdf(
   { paper, sheets }: Sheets,
   details: { title: string; author: string; app: string },
   files: FontFiles,
+  /** Finds a picture by its name. */
+  readPicture: (name: string) => Uint8Array | null = () => null,
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -31,6 +33,18 @@ export async function makePdf(
     const options = { subset: true, features: { liga: false, kern: false } };
     fonts.set(style, await pdf.embedFont(files[style], options));
   }
+
+  // A picture that's used more than once only goes in once.
+  const pictures = new Map<string, PDFImage | null>();
+  const embed = async (name: string): Promise<PDFImage | null> => {
+    const known = pictures.get(name);
+    if (known !== undefined) return known;
+    const bytes = readPicture(name);
+    const isPng = bytes?.[0] === 0x89 && bytes[1] === 0x50;
+    const picture = bytes && (await (isPng ? pdf.embedPng(bytes) : pdf.embedJpg(bytes)));
+    pictures.set(name, picture);
+    return picture;
+  };
 
   for (const sheet of sheets) {
     const page = pdf.addPage([paper.width, paper.height]);
@@ -54,7 +68,8 @@ export async function makePdf(
       });
     }
     for (const { x, y, width, height, data } of sheet.images) {
-      page.drawImage(await pdf.embedPng(data), { x, y: paper.height - y - height, width, height });
+      const picture = await embed(data);
+      if (picture) page.drawImage(picture, { x, y: paper.height - y - height, width, height });
     }
     for (const { x, y, width, height } of sheet.boxes) {
       page.drawRectangle({ x, y: paper.height - y - height, width, height, borderWidth: boxLine });

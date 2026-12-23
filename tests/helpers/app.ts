@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
 import type { Node } from 'prosemirror-model';
-import { decodeProject, encodeProject } from '../../src/main/storage/project-file';
-import { newId, readScript } from '../../src/shared/script/schema';
+import type { Preferences } from '../../src/shared/preferences';
+import { packFilm, unpackFilm } from '../../src/shared/film/file';
+import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -18,11 +19,18 @@ export const newFolder = () => mkdtempSync(join(tmpdir(), 'app-test-'));
 /** Writes a script to a real project file, and gives back where it is. */
 export function makeProject(name: string, doc: Node): string {
   const path = join(newFolder(), `${name}.scripter`);
-  writeFileSync(path, encodeProject({ id: newId(), script: doc.toJSON() }));
+  writeFileSync(path, packFilm(filmWith(doc)));
   return path;
 }
 
-export const readProject = (path: string) => readScript(decodeProject(readFileSync(path)).script);
+/** The script that was open last in a project file. */
+export function readProject(path: string): Node {
+  const parts = unpackFilm(readFileSync(path));
+  return scriptIn(parts, readIndex(parts).open);
+}
+
+/** Where a copy of the app that's being tested keeps new projects. It's never your real folder. */
+export const projectsFolder = ({ folder }: { folder: string }) => join(folder, 'Projects');
 
 export interface OpenApp {
   app: ElectronApplication;
@@ -34,10 +42,17 @@ export interface OpenApp {
 interface OpenOptions {
   folder?: string;
   args?: string[];
+  /** Settings to start with, the first time a folder is used. */
+  preferences?: Partial<Preferences>;
 }
 
 /** Most tests use `openApp` below, which closes everything it opened. */
-export async function start({ folder = newFolder(), args = [] }: OpenOptions): Promise<OpenApp> {
+export async function start({ folder = newFolder(), args = [], preferences }: OpenOptions): Promise<OpenApp> {
+  const settings = join(folder, 'settings.json');
+  if (!existsSync(settings)) {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(settings, JSON.stringify({ projectsFolder: projectsFolder({ folder }), ...preferences }));
+  }
   const all = [`--user-data-dir=${folder}`, ...args];
   if (!installedCopy) all.unshift('.');
   // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked.
@@ -82,6 +97,12 @@ export const test = base.extend<{
     });
   },
 });
+
+/** Starts a new script from the first screen, and waits until you could type in it. */
+export async function newScript({ page }: OpenApp): Promise<void> {
+  await page.getByRole('button', { name: 'New Script' }).click();
+  await page.locator('.ProseMirror-focused').waitFor();
+}
 
 /** Clicks something in the menu bar, such as "File > Save As…". */
 export async function clickMenu({ app }: OpenApp, path: string): Promise<void> {

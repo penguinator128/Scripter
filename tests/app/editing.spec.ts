@@ -6,6 +6,7 @@ import {
   goToRowStart,
   linesOnPage,
   makeProject,
+  newScript,
   type OpenApp,
   press,
   readProject,
@@ -84,7 +85,7 @@ test('keeps scene details with the scene', async ({ openFile }) => {
   await page.locator('.scene').nth(1).click();
   await press(opened, 'Mod+Alt+ArrowUp');
   await expect(page.locator('.scene').nth(0)).toContainText('Sam speaks.');
-  await expect(page.locator('.save-state')).toContainText(/^Saved \d/);
+  await expect(page.locator('.save-state')).toContainText(/^Saved at/);
   expect(readProject(path).child(0).attrs.scene).toMatchObject({ synopsis: 'Sam speaks.', label: 'blue' });
 });
 
@@ -150,7 +151,7 @@ test('checks spelling without the internet, and remembers your own words', async
   await page.getByRole('menuitem', { name: 'weird' }).click();
   await expect(page.locator('.misspelled')).toHaveCount(0);
   expect(await linesOnPage(first)).toEqual(['The colour of the harbour looked weird to Zibbo.']);
-  await expect(page.locator('.save-state')).toContainText(/^Saved \d/);
+  await expect(page.locator('.save-state')).toContainText(/^Saved at/);
   await stopSuddenly(first);
 
   const other = makeProject('Other', script([['action', 'Zibbo and Zabbo.']]));
@@ -176,7 +177,7 @@ test('finds and replaces, and one Undo puts everything back', async ({ openFile 
 test('pastes text from other apps without their fonts or layout', async ({ openApp }) => {
   const opened = await openApp();
   const { page } = opened;
-  await page.getByRole('button', { name: 'New Script' }).click();
+  await newScript(opened);
   // Sent straight to the page, so tests running side by side don't share one clipboard.
   await page.locator('.ProseMirror').evaluate((script) => {
     const clipboardData = new DataTransfer();
@@ -193,25 +194,68 @@ test('pastes text from other apps without their fonts or layout', async ({ openA
   await expect(page.locator('.line').first()).toHaveAttribute('data-type', 'scene');
 });
 
-test('offers names already in the script, and never fills one in by itself', async ({ openFile }) => {
+test('offers names and places already in the script: Enter or Tab uses one, Escape ignores it', async ({ openFile }) => {
+  const opened = await openFile(makeProject('Film', script(threeScenes)));
+  const { page } = opened;
+  const offered = page.locator('.suggestions [role=option]');
+  const last = async () => (await linesOnPage(opened)).at(-1);
+  await page.locator('.line').last().click();
+  await goToRowEnd(opened);
+  await page.keyboard.press('Enter');
+
+  // On a new line, before it's a character name. Enter uses it, and goes on to what they say.
+  await page.keyboard.type('sa');
+  await expect(offered).toHaveText(['SAM']);
+  await page.keyboard.press('Enter');
+  expect((await linesOnPage(opened)).slice(-2)).toEqual(['SAM', '']);
+  await expect(page.locator('.line').last()).toHaveAttribute('data-type', 'dialogue');
+  await page.keyboard.type('Hello.');
+  // Undo goes back to exactly what was typed.
+  for (let step = 0; step < 6 && (await last()) !== 'sa'; step++) await press(opened, 'Mod+Z');
+  expect(await last()).toBe('sa');
+  await expect(page.locator('.line').last()).toHaveAttribute('data-type', 'action');
+  await expect(offered).toHaveCount(0);
+
+  await page.keyboard.type('m');
+  await expect(offered).toHaveCount(0);
+  await page.keyboard.press('Backspace');
+  await expect(offered).toHaveText(['SAM']);
+  await page.keyboard.press('Tab');
+  expect(await last()).toBe('SAM');
+
+  await page.keyboard.press('Enter');
+  await press(opened, 'Mod+3');
+  await page.keyboard.type('s');
+  await expect(offered).toHaveText(['SAM']);
+  await page.keyboard.press('Escape');
+  await expect(offered).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  expect((await linesOnPage(opened)).slice(-2)).toEqual(['s', '']);
+
+  // Places and times are only ones that are already here. "Attic" and "Evening" aren't.
+  await press(opened, 'Mod+1');
+  await page.keyboard.type('int. a');
+  await expect(offered).toHaveCount(0);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('t');
+  await expect(offered).toHaveText(['TWO', 'THREE']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  expect(await last()).toBe('int. THREE');
+  await page.keyboard.type(' - e');
+  await expect(offered).toHaveCount(0);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('n');
+  await expect(offered).toHaveText(['NIGHT']);
+  await page.keyboard.press('Enter');
+  expect((await linesOnPage(opened)).slice(-2)).toEqual(['int. THREE - NIGHT', '']);
+});
+
+test('the list of suggestions opens upwards at the bottom of the window', async ({ openFile }) => {
   const opened = await openFile(makeProject('Film', script(threeScenes)));
   const { page } = opened;
   await page.locator('.line').last().click();
   await goToRowEnd(opened);
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('s');
-  await expect(page.getByRole('option', { name: 'SAM' })).toBeVisible();
-  await page.keyboard.press('Enter');
-  expect((await linesOnPage(opened)).at(-2)).toBe('s');
-
-  await press(opened, 'Mod+3');
-  await page.keyboard.type('sa');
-  await page.keyboard.press('Tab');
-  expect((await linesOnPage(opened)).at(-1)).toBe('SAM');
-
-  // At the bottom of the window, the list opens upwards so you can see all of it.
-  await page.keyboard.press('Enter');
   for (let line = 0; line < 14; line++) await page.keyboard.type('More.\n');
   await press(opened, 'Mod+3');
   await page.keyboard.type('sa');
@@ -243,20 +287,30 @@ test('the icon for the line you are on is lit, and clicking one changes the line
     makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.'], ['voiceover', 'SAM'], ['dialogue', 'Hi.']])),
   );
   const { page } = opened;
-  const icons = page.getByRole('group', { name: 'Elements' });
-  const lit = () => icons.locator('[aria-pressed=true]').evaluateAll((all) => all.map((icon) => icon.ariaLabel));
+  const icons = page.getByRole('toolbar', { name: 'Tools' });
+  const isLit = (name: string) => icons.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]'));
+  const litElements = () =>
+    icons.locator('[data-tool^=element-] [aria-pressed=true]').evaluateAll((all) => all.map((icon) => icon.ariaLabel));
   await page.locator('.line').nth(1).click();
-  await expect.poll(lit).toEqual(['Action', 'Scene Numbers']);
+  await expect.poll(litElements).toEqual(['Action']);
   await page.locator('.line').nth(2).click();
-  await expect.poll(lit).toEqual(['Character', 'Scene Numbers']);
+  await expect.poll(litElements).toEqual(['Voiceover']);
   await page.locator('.line').nth(1).click();
   await icons.getByRole('button', { name: 'Quote' }).click();
   await expect(page.locator('.line').nth(1)).toHaveAttribute('data-type', 'quote');
-  await expect.poll(lit).toEqual(['Quote', 'Scene Numbers']);
+  await expect.poll(litElements).toEqual(['Quote']);
   // The cursor stays in the script, so you can keep typing.
   await page.keyboard.type('Heavy ');
   expect((await linesOnPage(opened))[1]).toContain('Heavy');
-  await expect(icons.getByRole('button', { name: 'Shot' })).toHaveAttribute('title', /^Shot \(.+\)$/);
+  await expect(isLit('Scene Numbers')).toHaveCount(1);
+  await expect(isLit('Lock Pages')).toHaveCount(0);
   await icons.getByRole('button', { name: 'Lock Pages' }).click();
-  await expect.poll(lit).toEqual(['Quote', 'Scene Numbers', 'Lock Pages']);
+  await expect(isLit('Lock Pages')).toHaveCount(1);
+
+  // The shortcut opens the same list at the cursor, and typing a letter jumps to a choice.
+  await press(opened, 'Mod+K');
+  await expect(page.getByRole('menu', { name: 'Element' })).toBeVisible();
+  await page.keyboard.press('t');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.line').nth(1)).toHaveAttribute('data-type', 'transition');
 });

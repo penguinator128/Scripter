@@ -2,7 +2,7 @@ import { type Credit, creditLines, type CreditOverride, readCredit } from './cre
 
 /** A picture of the title, drawn in one of your fonts or uploaded as a logo. */
 export interface Art {
-  /** A PNG, written as a data: address so it's saved inside the project. */
+  /** The name of a PNG that's kept in the film. */
   data: string;
   /** In points. */
   width: number;

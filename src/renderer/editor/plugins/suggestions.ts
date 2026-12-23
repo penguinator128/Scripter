@@ -1,21 +1,25 @@
-import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
+import { closeHistory } from 'prosemirror-history';
+import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { capitals, extensions } from '../../../shared/script/elements';
 import { characterName, eachLine, headingPrefix, parseHeading } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
 
+/** What's being offered, which decides what happens once it's used. */
+type Kind = 'name' | 'extension' | 'place' | 'time';
+
 export interface Suggestions {
+  kind: Kind;
   /** The part of the line that would be replaced. */
   from: number;
   to: number;
   items: string[];
-  /** The one picked with the arrow keys, or -1 while you're still just typing. */
+  /** The one that Enter or Tab would use. */
   picked: number;
 }
 
-const standardPrefixes = ['INT.', 'EXT.', 'INT./EXT.'];
-const standardTimes = ['DAY', 'NIGHT', 'MORNING', 'AFTERNOON', 'EVENING', 'LATER', 'CONTINUOUS'];
 const mostShown = 6;
+const longestName = 60;
 
 const key = new PluginKey<Suggestions | null>('suggestions');
 const dismiss = 'dismiss';
@@ -25,8 +29,8 @@ export function suggestionsIn(state: EditorState): Suggestions | null {
 }
 
 /**
- * Offers names, places and times that are already in this project, plus the standard terms above.
- * Nothing is filled in unless you choose it: Enter always keeps exactly what you typed.
+ * Offers names, places and times that are already in this project, and nothing else. Enter or Tab
+ * uses the one that's lit, and Escape keeps exactly what you typed.
  */
 export function suggestions(): Plugin<Suggestions | null> {
   return new Plugin<Suggestions | null>({
@@ -37,7 +41,9 @@ export function suggestions(): Plugin<Suggestions | null> {
         const change = tr.getMeta(key) as typeof dismiss | { picked: number } | undefined;
         if (change === dismiss) return null;
         if (change && value) return { ...value, picked: change.picked };
-        if (tr.docChanged) return tr.getMeta('uiEvent') === 'paste' ? null : suggest(state);
+        // Pasting and undoing aren't typing, so they never open the list.
+        const isTyping = tr.getMeta('uiEvent') !== 'paste' && !tr.getMeta('history$');
+        if (tr.docChanged) return isTyping ? suggest(state) : null;
         return tr.selectionSet ? null : value;
       },
     },
@@ -45,23 +51,25 @@ export function suggestions(): Plugin<Suggestions | null> {
       handleKeyDown(view, event) {
         const current = key.getState(view.state);
         if (!current || event.isComposing) return false;
-        const pick = (picked: number) => view.dispatch(view.state.tr.setMeta(key, { picked }));
+        const pick = (step: number) => {
+          const picked = (current.picked + step + current.items.length) % current.items.length;
+          view.dispatch(view.state.tr.setMeta(key, { picked }));
+          return true;
+        };
         switch (event.key) {
           case 'ArrowDown':
-            pick((current.picked + 1) % current.items.length);
-            return true;
+            return pick(1);
           case 'ArrowUp':
-            pick(current.picked <= 0 ? current.items.length - 1 : current.picked - 1);
-            return true;
+            return pick(-1);
           case 'Tab':
             if (event.shiftKey) return false;
-            accept(view, Math.max(0, current.picked));
+            accept(view, current.picked);
             return true;
           case 'Enter':
-            // Carries on to the usual Enter afterwards, so one press finishes the line.
-            if (current.picked >= 0) accept(view, current.picked);
-            else view.dispatch(view.state.tr.setMeta(key, dismiss));
-            return false;
+            if (event.shiftKey) return false;
+            accept(view, current.picked);
+            // A name or a time finishes its line, so Enter moves on too. A place still needs its time.
+            return current.kind === 'place' || current.kind === 'extension';
           case 'Escape':
             view.dispatch(view.state.tr.setMeta(key, dismiss));
             return true;
@@ -82,13 +90,19 @@ export function accept(view: EditorView, index: number): void {
   const current = key.getState(view.state);
   const item = current?.items[index];
   if (!current || item === undefined) return;
-  const tr: Transaction = view.state.tr;
+  // Its own step to undo, so one Undo gives back what you typed.
+  const tr = closeHistory(view.state.tr);
   const line = view.state.doc.resolve(current.from);
+  const pos = line.before();
   if (item === '(V.O.)' && lineOf(line.parent).type === 'character') {
     // The V.O. marker is part of the line, not something typed in it.
     const name = textOf(line.parent).slice(0, line.parentOffset).trimEnd().length;
-    tr.delete(line.start() + name, current.to).setNodeAttribute(line.before(), 'vo', true);
-  } else tr.insertText(item, current.from, current.to);
+    tr.delete(line.start() + name, current.to).setNodeAttribute(pos, 'vo', true);
+  } else {
+    tr.insertText(item, current.from, current.to);
+    // A name typed on a new line is someone about to speak.
+    if (current.kind === 'name') tr.setNodeAttribute(pos, 'type', 'character');
+  }
   view.dispatch(tr.setMeta(key, dismiss).scrollIntoView());
 }
 
@@ -100,40 +114,40 @@ function suggest(state: EditorState): Suggestions | null {
   const text = textOf(line);
   const start = $head.start();
 
-  const offer = (typed: string, known: Iterable<string>): Suggestions | null => {
+  const offer = (kind: Kind, typed: string, known: Iterable<string>): Suggestions | null => {
     const wanted = capitals(typed.trimStart());
     if (!wanted) return null;
     const items = [...new Set(known)].filter((item) => item.startsWith(wanted));
     // Nothing to offer once you've typed the whole thing.
     if (items.length === 0 || items.includes(wanted)) return null;
     const from = start + text.length - typed.trimStart().length;
-    return { from, to: $head.pos, items: items.slice(0, mostShown), picked: -1 };
+    return { kind, from, to: $head.pos, items: items.slice(0, mostShown), picked: 0 };
   };
 
-  if (type === 'character') {
-    const extension = /\S\s*(\([^)]*)$/.exec(text)?.[1];
-    if (extension) return offer(extension, extensions);
+  if (type === 'character' || type === 'action') {
+    const extension = type === 'character' && /\S\s*(\([^)]*)$/.exec(text)?.[1];
+    if (extension) return offer('extension', extension, extensions);
+    // Most new lines start as Action, so a name on its own is offered there too.
+    if (type === 'action' && (text.trim().length < 2 || text.length > longestName)) return null;
     const names: string[] = [];
     eachLine(state.doc, (other) => {
       if (other !== line && lineOf(other).type === 'character') names.push(characterName(textOf(other)));
     });
-    return offer(text, names.filter(Boolean));
+    return offer('name', text, names.filter(Boolean));
   }
-  if (type !== 'scene') return null;
+  if (type !== 'scene' || !headingPrefix.test(text)) return null;
 
-  if (!headingPrefix.test(text)) return offer(text, standardPrefixes);
-  const locations: string[] = [];
+  const places: string[] = [];
   const times: string[] = [];
   eachLine(state.doc, (other) => {
     if (other === line || lineOf(other).type !== 'scene') return;
-    const heading = parseHeading(textOf(other));
-    if (heading.location) locations.push(heading.location);
-    if (heading.time) times.push(heading.time);
+    const { location, time } = parseHeading(textOf(other));
+    if (location) places.push(location);
+    if (time) times.push(time);
   });
   const time = /\s[-–—]\s+([^-–—]*)$/.exec(text)?.[1];
-  const rest = text.replace(headingPrefix, '');
   return (
-    offer(rest, locations) ??
-    (time === undefined ? null : offer(time, [...times, ...standardTimes]))
+    offer('place', text.replace(headingPrefix, ''), places) ??
+    (time === undefined ? null : offer('time', time, times))
   );
 }

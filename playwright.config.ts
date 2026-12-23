@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
-// Dragging uses the computer's one real pointer, so another window opening can interrupt it.
+// Dragging and pointing need the window in front, so another one opening can interrupt them.
 // These files wait until the others have finished, then run one at a time.
-const dragging = /(panels|board)\.spec\.ts/;
+const dragging = /(panels|board|topbar)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests/app',

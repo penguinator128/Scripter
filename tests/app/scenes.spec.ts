@@ -1,14 +1,15 @@
 import { expect } from '@playwright/test';
-import { makeProject, test } from '../helpers/app';
+import { clickMenu, makeProject, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 test('tags scenes, filters by them, and tracks who appears where', async ({ openFile }) => {
-  const { page } = await openFile(
+  const opened = await openFile(
     makeProject('Tags', script([
       ['scene', 'INT. HALL - DAY'], ['voiceover', 'SAM'], ['dialogue', 'Hello.'],
       ['scene', 'EXT. PARK - DAY'], ['action', 'Sam runs.'],
     ])),
   );
+  const { page } = opened;
   const items = page.locator('.scene');
   await expect(items.nth(0)).toContainText('Page 1');
   await expect(items.nth(0)).toContainText('VO');
@@ -23,8 +24,7 @@ test('tags scenes, filters by them, and tracks who appears where', async ({ open
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(items).toHaveCount(2);
 
-  await page.getByRole('tab', { name: 'Review', exact: true }).click();
-  await page.getByRole('button', { name: 'Tracker', exact: true }).click();
+  await clickMenu(opened, 'View > Panels > Tracker');
   const sam = page.locator('.tracker-list li', { hasText: 'SAM' });
   await expect(sam).toContainText('1 scene, 1 speech');
   await sam.getByRole('button', { name: 'Scene 2' }).click();

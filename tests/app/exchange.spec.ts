@@ -1,9 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { expect } from '@playwright/test';
-import { decodeProject } from '../../src/main/storage/project-file';
-import { readScript, settingsOf } from '../../src/shared/script/schema';
-import { answerSaveDialog, clickMenu, linesOnPage, makeProject, newFolder, test } from '../helpers/app';
+import { settingsOf } from '../../src/shared/script/schema';
+import { answerSaveDialog, clickMenu, linesOnPage, makeProject, newFolder, projectsFolder, readProject, test } from '../helpers/app';
 import { readPdf } from '../helpers/read-pdf';
 import { script } from '../helpers/script';
 
@@ -21,14 +20,13 @@ test('exports to Final Draft and Fountain, and imports them again', async ({ ope
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) as never;
     }, path);
     await clickMenu(opened, 'File > Import Final Draft or Fountain…');
-    await expect(opened.page.locator('.save-state')).toContainText('Kept safe');
-    expect(await linesOnPage(opened)).toEqual(before);
-    // Back to a saved project, so the next import doesn't ask about this one.
-    const saved = join(newFolder(), 'Swap.scripter');
-    await answerSaveDialog(opened, saved);
-    await clickMenu(opened, 'File > Save As…');
+    // An imported script becomes a project of its own, with a file straight away.
+    const saved = join(projectsFolder(opened), ending === 'fdx' ? 'Swap.scripter' : 'Swap 2.scripter');
+    await expect.poll(() => existsSync(saved)).toBe(true);
+    await expect(opened.page.locator('.project-name')).toHaveText(basename(saved, '.scripter'));
     await expect(opened.page.locator('.save-state')).toContainText('Saved');
-    expect(settingsOf(readScript(decodeProject(readFileSync(saved)).script)).paper).toBe('a4');
+    expect(await linesOnPage(opened)).toEqual(before);
+    expect(settingsOf(readProject(saved)).paper).toBe('a4');
   }
 });
 
@@ -47,8 +45,7 @@ test('says so when a file isn’t a script', async ({ openFile }) => {
 test('prints the watermark, header, footer and revision on script pages only', async ({ openFile }) => {
   const opened = await openFile(makeProject('Marked', script([['scene', 'INT. HALL - DAY'], ['action', 'Rain.']])));
   const { page } = opened;
-  await page.getByRole('tab', { name: 'Review', exact: true }).click();
-  await page.getByRole('button', { name: 'Revisions', exact: true }).click();
+  await clickMenu(opened, 'View > Panels > Revisions');
   await page.getByRole('button', { name: 'Start a Blue Revision' }).click();
   await page.getByText('Rain.').click();
   await page.keyboard.press('End');

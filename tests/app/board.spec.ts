@@ -15,7 +15,7 @@ test('scenes are nodes you can move, connect and put in order', async ({ openFil
   const opened = await openFile(path);
   const { page } = opened;
   await page.getByRole('button', { name: /^Writing/ }).click();
-  await page.getByRole('menuitem', { name: 'Planning' }).click();
+  await page.getByRole('menuitemradio', { name: 'Planning' }).click();
   const node = (name: string) => page.getByRole('group', { name });
   await expect(page.locator('.board-node')).toHaveCount(3);
 

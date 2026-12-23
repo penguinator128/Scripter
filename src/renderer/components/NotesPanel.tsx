@@ -39,7 +39,7 @@ export function NotesPanel({ app, session }: { app: App; session: Session }) {
         <ol className="jump-list">
           {notes.map(({ id, text, number }) => (
             <li key={id}>
-              <button title="Go to this note" onClick={() => app.goToLine(id)}>
+              <button data-tip="Go to this note" onClick={() => app.goToLine(id)}>
                 {number && <span className="quiet">{number}. </span>}
                 {text}
               </button>

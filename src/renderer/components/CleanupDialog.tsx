@@ -65,7 +65,7 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
   const apply = async () => {
     setIsSaving(true);
     try {
-      await window.bridge.keepBackup(session.project);
+      await window.bridge.keepBackup(session.film, session.change());
     } catch {
       setIsSaving(false);
       app.dialog.set({

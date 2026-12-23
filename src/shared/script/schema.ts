@@ -1,8 +1,11 @@
 import { type Node, Schema } from 'prosemirror-model';
+import { newId } from '../id';
 import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
 import { emptyShotList, type ShotList } from './shot-list';
 import { emptyTitlePage, type TitlePage } from './title-page';
+
+export { newId };
 
 export const labelColours = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'] as const;
 export type LabelColour = (typeof labelColours)[number];
@@ -207,11 +210,6 @@ export const schema = new Schema({
     },
   },
 });
-
-export function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  return Array.from(bytes, (byte) => (byte % 36).toString(36)).join('');
-}
 
 export function newLine(type: ElementType, text = '', attributes: Partial<LineAttributes> = {}): Node {
   return schema.nodes.line.create(

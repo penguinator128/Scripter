@@ -1,4 +1,5 @@
 import type { Art, TitleFont } from '../shared/script/title-page';
+import { keepPicture } from './pictures';
 
 interface LocalFont {
   family: string;
@@ -31,8 +32,15 @@ function canvasOf(width: number, height: number) {
   return { canvas, pen: canvas.getContext('2d')! };
 }
 
+/** Keeps what's been drawn as one of the film's pictures, and gives back its name. */
+async function keep(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg'): Promise<string> {
+  const drawn = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.85));
+  if (!drawn) throw new Error('That picture is too big to keep.');
+  return keepPicture(new Uint8Array(await drawn.arrayBuffer()), type);
+}
+
 /** Draws the title in one of your fonts. It gets smaller only if it wouldn't fit across the page. */
-export function drawTitle(title: string, font: TitleFont, widest: number): Art | null {
+export async function drawTitle(title: string, font: TitleFont, widest: number): Promise<Art | null> {
   const rows = title.trim().split('\n');
   if (!title.trim() || !font.family) return null;
   const { pen: ruler } = canvasOf(1, 1);
@@ -62,10 +70,10 @@ export function drawTitle(title: string, font: TitleFont, widest: number): Art |
     const ink = measured[index]!;
     pen.fillText(row, (width - inkWidth(ink)) / 2 + ink.actualBoundingBoxLeft, top + step * index);
   });
-  return { data: canvas.toDataURL('image/png'), width: width / sharpness, height: height / sharpness };
+  return { data: await keep(canvas, 'image/png'), width: width / sharpness, height: height / sharpness };
 }
 
-/** Reads a photo or drawing, and makes it small enough to keep inside the project. */
+/** Reads a photo or drawing, makes it small enough to keep in the project, and gives back its name. */
 export async function readPicture(file: File, widest: number): Promise<string | null> {
   const address = URL.createObjectURL(file);
   try {
@@ -77,7 +85,7 @@ export async function readPicture(file: File, widest: number): Promise<string | 
     pen.fillStyle = '#fff';
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85);
+    return await keep(canvas, 'image/jpeg');
   } catch {
     return null;
   } finally {
@@ -101,7 +109,7 @@ export async function readLogo(file: File, startingWidth: number): Promise<Art |
     const dots = isDrawing ? biggest : Math.min(biggest, width || biggest);
     const { canvas, pen } = canvasOf(dots, dots * shape);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return { data: canvas.toDataURL('image/png'), width: startingWidth, height: startingWidth * shape };
+    return { data: await keep(canvas, 'image/png'), width: startingWidth, height: startingWidth * shape };
   } catch {
     return null;
   } finally {

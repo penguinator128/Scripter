@@ -1,0 +1,168 @@
+import { type Command, type MenuState, shortcuts } from './commands';
+import { panelNames, panels } from './panels';
+import { elementChoices, extensions } from './script/elements';
+
+/** Things the app does itself, even with no window open. */
+export type AppAction = 'check-for-updates' | 'licences' | 'about';
+/** Things every app has, which the computer or the browser does. */
+export type SystemAction = 'cut' | 'copy' | 'paste' | 'paste-plain' | 'select-all' | 'full-screen' | 'close' | 'quit';
+
+/** One line in the menu bar. The desktop app hands these to the computer, and the website draws them. */
+export interface MenuItem {
+  label: string;
+  keys?: string;
+  command?: Command;
+  app?: AppAction;
+  system?: SystemAction;
+  kind?: 'separator' | 'tick' | 'choice';
+  isTicked?: boolean;
+  isEnabled?: boolean;
+  tip?: string;
+  submenu?: MenuItem[];
+}
+
+const separator: MenuItem = { label: '', kind: 'separator' };
+
+/** The menu bar, without the menus only a Mac has. Only add an item here once it does something. */
+export function menuBar(state: MenuState, where: { appName: string; isMac: boolean; isWebsite?: boolean }): MenuItem[] {
+  const { appName, isMac, isWebsite } = where;
+  const always = (label: string, command: Command): MenuItem => ({ label, command, keys: shortcuts[command] });
+  /** Only available while you're working on a script. */
+  const item = (label: string, command: Command): MenuItem => ({
+    ...always(label, command),
+    isEnabled: state.canEdit,
+  });
+  const tick = (label: string, command: Command, kind: 'tick' | 'choice' = 'tick'): MenuItem => ({
+    ...item(label, command),
+    kind,
+    isTicked: state.ticked.includes(command),
+  });
+
+  const file: MenuItem[] = [
+    always('New Script', 'new'),
+    always('Open…', 'open'),
+    always('Import Final Draft or Fountain…', 'import'),
+    {
+      label: 'Open Recent',
+      isEnabled: state.recent.length > 0,
+      submenu: state.recent.map((name, index) => always(name, `open-recent-${index}`)),
+    },
+    separator,
+    item('Save Now', 'save'),
+    item(isWebsite ? 'Download a Copy…' : 'Save As…', 'save-as'),
+    item('Restore Backup…', 'restore-backup'),
+    item('Back to Home', 'home'),
+    separator,
+    item('Title Page…', 'title-page'),
+    {
+      label: 'Page Size',
+      isEnabled: state.canEdit,
+      submenu: [tick('A4', 'paper-a4', 'choice'), tick('US Letter', 'paper-letter', 'choice')],
+    },
+    separator,
+    item('Export PDF…', 'export-pdf'),
+    item('Export Final Draft…', 'export-fdx'),
+    item('Export Fountain…', 'export-fountain'),
+  ];
+  if (!isWebsite) file.push(separator, isMac ? { label: 'Close', system: 'close' } : { label: 'Exit', system: 'quit' });
+
+  const edit: MenuItem[] = [
+    always('Undo', 'undo'),
+    always('Redo', 'redo'),
+    separator,
+    { label: 'Cut', system: 'cut' },
+    { label: 'Copy', system: 'copy' },
+    { label: 'Paste', system: 'paste' },
+    { label: 'Paste Without Formatting', system: 'paste-plain' },
+    { label: 'Select All', system: 'select-all' },
+    separator,
+    item('Find and Replace…', 'find'),
+    item('Find Next', 'find-next'),
+    item('Find Previous', 'find-previous'),
+    separator,
+    tick('Check Spelling', 'spellcheck'),
+  ];
+
+  const format: MenuItem[] = [
+    item('Choose Element…', 'choose-element'),
+    ...elementChoices.map(({ choice, name }) => item(name, `element-${choice}`)),
+    separator,
+    item('Bold', 'bold'),
+    item('Italic', 'italic'),
+    item('Underline', 'underline'),
+    separator,
+    item('Dual Dialogue', 'dual'),
+    {
+      label: 'After a Name',
+      isEnabled: state.canEdit,
+      submenu: extensions.map((extension) => item(extension, `extension-${extension}`)),
+    },
+    separator,
+    item('Cleanup…', 'cleanup'),
+    item('Restore Original Text', 'restore-original'),
+  ];
+
+  const scene: MenuItem[] = [
+    item('Add Scene', 'add-scene'),
+    item('Duplicate Scene', 'duplicate-scene'),
+    item('Omit or Restore Scene', 'omit-scene'),
+    item('Delete Scene', 'delete-scene'),
+    separator,
+    item('Move Scene Up', 'move-scene-up'),
+    item('Move Scene Down', 'move-scene-down'),
+    separator,
+    tick('Show Scene Numbers', 'scene-numbers'),
+    tick('Print Notes', 'print-notes'),
+    tick('Lock Pages', 'lock-pages'),
+  ];
+
+  const view: MenuItem[] = [
+    {
+      label: 'Panels',
+      isEnabled: state.canEdit,
+      submenu: panelNames.filter((name) => name !== 'script').map((name) => tick(panels[name].title, `panel-${name}`)),
+    },
+    {
+      label: 'Workspace',
+      isEnabled: state.canEdit,
+      submenu: [
+        ...state.workspaces.map((name, index) => tick(name, `workspace-${index}`, 'choice')),
+        separator,
+        item('Save Workspace…', 'save-workspace'),
+        item('Reset Workspace', 'reset-workspace'),
+      ],
+    },
+    item('All Tools…', 'all-tools'),
+    separator,
+    tick('Focus', 'focus'),
+    item('Next Panel', 'next-panel'),
+    item('Previous Panel', 'previous-panel'),
+    separator,
+    tick('Page View', 'page-view'),
+    tick('Typewriter Mode', 'typewriter'),
+    tick('Dark Page', 'dark-page'),
+    tick('Light Window', 'light-theme'),
+    separator,
+    item('Bigger Text', 'zoom-in'),
+    item('Smaller Text', 'zoom-out'),
+    item('Normal Text Size', 'zoom-reset'),
+    item('Fit Page Width', 'zoom-fit'),
+    separator,
+    { label: 'Full Screen', system: 'full-screen' },
+  ];
+
+  const help: MenuItem[] = [
+    { label: 'Check for Updates', app: 'check-for-updates', tip: 'Opens the Releases page in your browser' },
+    { label: 'Open-Source Licences', app: 'licences', tip: 'Shows the licences of the free software this app is built with' },
+  ];
+  if (!isMac) help.push(separator, { label: `About ${appName}`, app: 'about' });
+
+  return [
+    { label: 'File', submenu: file },
+    { label: 'Edit', submenu: edit },
+    { label: 'Format', submenu: format },
+    { label: 'Scene', submenu: scene },
+    { label: 'View', submenu: view },
+    { label: 'Help', submenu: help },
+  ];
+}

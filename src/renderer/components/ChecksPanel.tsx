@@ -26,7 +26,7 @@ export function ChecksPanel({ app, session }: { app: App; session: Session }) {
     <ol className="jump-list">
       {problems.map(({ id, message }, index) => (
         <li key={`${id}${message}`}>
-          <button title="Go to this line" onClick={() => app.goToLine(id)}>
+          <button data-tip="Go to this line" onClick={() => app.goToLine(id)}>
             {index + 1}. {message}
           </button>
         </li>
@@ -44,7 +44,7 @@ function NeedsInfo({ app, session, unnamed }: { app: App; session: Session; unna
       <h4>Needs info</h4>
       {unnamed.map(({ id, words, isVoiceover }) => (
         <div key={id}>
-          <button className="link" title="Go to this line" onClick={() => app.goToLine(id)}>
+          <button className="link" data-tip="Go to this line" onClick={() => app.goToLine(id)}>
             {isVoiceover ? 'Voiceover: ' : ''}“{words}”
           </button>
           <form

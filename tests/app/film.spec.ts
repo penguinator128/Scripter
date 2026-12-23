@@ -8,6 +8,7 @@ import {
   closeWindow,
   goToRowEnd,
   newFolder,
+  newScript,
   press,
   readProject,
   test,
@@ -27,7 +28,7 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
 
   const first = await openApp();
   const { page } = first;
-  await page.getByRole('button', { name: 'New Script' }).click();
+  await newScript(first);
   const { keyboard } = page;
   for (let scene = 1; scene <= scenes; scene++) {
     // Real key presses wherever the editor reacts to them, and whole sentences elsewhere.
@@ -66,7 +67,6 @@ test('writes a 7-page film, closes, reopens and exports a correct PDF', async ({
   expect(numberHeights).toHaveLength(scenes * 2);
   for (const rows of numberHeights) expect(rows).toBeCloseTo(1, 1);
 
-  await page.getByRole('tab', { name: 'Insert' }).click();
   await page.getByRole('button', { name: 'Title Page' }).click();
   await page.getByLabel('Title', { exact: true }).fill('My Film');
   await page.getByLabel('Add credit').selectOption('written');

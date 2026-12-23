@@ -7,7 +7,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 <!-- table -->
 | Stage | Done | Still to do |
 |---|---|---|
-| Stage 1: Autosave and everyday basics | 0 of 14 | 14 not started |
+| Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 0 of 7 | 7 not started |
 | Stage 3: Settings | 0 of 26 | 26 not started |
 | Stage 4: Home screen and film pages | 0 of 15 | 15 not started |
@@ -31,7 +31,25 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 
 Things I chose while you were asleep. Any of them can be changed.
 
-- Nothing yet
+**Saving**
+
+- New films go straight into a Scripter folder inside your Documents. Your Mac may ask once if that's OK. A film you never write anything in is tidied away again when you leave it.
+- Clicking a film's name in the top bar renames it, and its file too.
+- After a crash, the film you were in opens again by itself. If opening it ever goes wrong, it waits on the first screen instead, so you're never stuck.
+- If your folder can't be written to, the top bar says "Couldn't save" with a button to choose somewhere else. A safety copy is kept meanwhile.
+- Films saved by 0.3 need 0.3 or newer. Version 0.2 says so instead of opening them. Films from 0.1 and 0.2 open in 0.3 with everything in them.
+
+**Top bar**
+
+- The tabs of icons are now one row that you choose yourself. **All Tools** at the end of the row has every tool, with a search. The pin adds or removes one, and you can drag them in, along and out.
+- The Back button is always in the top left corner of the window.
+- Text size moved from the bottom of the window into the top bar.
+- `Cmd+K` (`Ctrl+K` on Windows) opens the list of elements right where you're typing.
+
+**Autocomplete**
+
+- Suggestions only come from your film, so the built-in list of INT., EXT., DAY and NIGHT is gone. Typing "(" after a name still offers (V.O.) and the others, as those are formatting.
+- Enter on a name or a time uses it and moves to the next line, because that's what you'd press next anyway. Undo gives back exactly what you typed.
 
 ## Checklist for 0.3
 
@@ -39,27 +57,28 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Autosave**
 
-- [ ] Not started · Autosave while I write, including new scripts I haven't named yet
-- [ ] Not started · A clear status: Saving, Saved at 5:42 pm, or Couldn't save
-- [ ] Not started · New projects are saved into my projects folder straight away, so I never have to remember to save
-- [ ] Not started · Recover my work after a crash or flat battery. Test this by force-quitting mid-sentence.
+- [x] **Done** · Autosave while I write, including new scripts I haven't named yet
+- [x] **Done** · A clear status: Saving, Saved at 5:42 pm, or Couldn't save
+- [x] **Done** · New projects are saved into my projects folder straight away, so I never have to remember to save
+- [x] **Done** · Recover my work after a crash or flat battery. Test this by force-quitting mid-sentence.
+  - _Tested by force-quitting in the middle of a sentence. It loses about a second of typing at most._
 
 **Top bar**
 
-- [ ] Not started · When I hover over an icon, a neat label pops up quickly with its name, what it does and its shortcut
-- [ ] Not started · I can choose which icons are in my top bar, such as the ones I use often
-- [ ] Not started · Drag to reorder them, and reset to the default
-- [ ] Not started · All the icons live together in one spot, not spread around
-- [ ] Not started · Add a text size control
+- [x] **Done** · When I hover over an icon, a neat label pops up quickly with its name, what it does and its shortcut
+- [x] **Done** · I can choose which icons are in my top bar, such as the ones I use often
+- [x] **Done** · Drag to reorder them, and reset to the default
+- [x] **Done** · All the icons live together in one spot, not spread around
+- [x] **Done** · Add a text size control
   - It changes the size on screen only. Exported scripts stay at the standard 12 pt.
-- [ ] Not started · Keep the back button easy to find on every screen. I missed it at first.
-- [ ] Not started · Keep Dark Page and Focus mode as they are. I like both.
+- [x] **Done** · Keep the back button easy to find on every screen. I missed it at first.
+- [x] **Done** · Keep Dark Page and Focus mode as they are. I like both.
 
 **Typing**
 
-- [ ] Not started · Autocomplete character names and locations, so typing "nar" offers NARRATOR
-- [ ] Not started · Enter or Tab accepts it, and Escape ignores it
-- [ ] Not started · Only suggest names and places already in the project
+- [x] **Done** · Autocomplete character names and locations, so typing "nar" offers NARRATOR
+- [x] **Done** · Enter or Tab accepts it, and Escape ignores it
+- [x] **Done** · Only suggest names and places already in the project
 
 ### Stage 2: Set up the website version
 

@@ -7,6 +7,7 @@ import {
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { pictureUrl } from '../pictures';
 import { readPicture } from '../title-art';
 import { formatCount } from './format';
 import { Icon } from './Icon';
@@ -51,7 +52,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
   return (
     <div className="shots">
       <header>
-        <button className="tool with-text" title="Add a shot of your own at the end" onClick={() => add(shots.length)}>
+        <button className="tool with-text" data-tip="Add a shot of your own at the end" onClick={() => add(shots.length)}>
           <Icon name="add" />
           Add Shot
         </button>
@@ -68,7 +69,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
         <button
           className="tool with-text"
           aria-pressed={list.isLocked}
-          title="Keep every shot’s number. New ones become 2A, 2B and so on."
+          data-tip="Keep every shot’s number. New ones become 2A, 2B and so on."
           onClick={() => change((now, all) => lockShots(now, all, !now.isLocked))}
         >
           <Icon name={list.isLocked ? 'lock' : 'unlock'} />
@@ -149,7 +150,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
                       className="shot-number"
                       draggable
                       aria-label={`Shot ${shot.number}`}
-                      title="Drag to move. Click for more."
+                      data-tip="Drag to move. Click for more."
                       onDragStart={(event) => {
                         event.dataTransfer.effectAllowed = 'move';
                         event.dataTransfer.setData('text/plain', '');
@@ -170,7 +171,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
                   {columns.map(({ key }) => (
                     <td key={key}>
                       {key === 'image' ? (
-                        <Picture shot={shot} onChange={(data) => change((now, all) => changeCell(now, all, shot.id, 'image', data))} />
+                        <Picture shot={shot} onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))} />
                       ) : (
                         <TextBox
                           label={`${shotColumns[key]}, shot ${shot.number}`}
@@ -244,7 +245,7 @@ function ColumnHeader(props: {
     <th
       ref={header}
       draggable
-      title="Drag to move this column"
+      data-tip="Drag to move this column"
       onDragStart={(event) => {
         if (start.current) return event.preventDefault();
         event.dataTransfer.effectAllowed = 'move';
@@ -285,18 +286,18 @@ function ColumnHeader(props: {
   );
 }
 
-function Picture({ shot, onChange }: { shot: Shot; onChange: (data: string) => void }) {
+function Picture({ shot, onChange }: { shot: Shot; onChange: (name: string) => void }) {
   const { image } = shot.cells;
   return (
-    <label className="shot-picture" title={image ? 'Choose another picture' : 'Choose a picture'}>
-      {image ? <img src={image} alt={`Reference for shot ${shot.number}`} /> : '+ Picture'}
+    <label className="shot-picture" data-tip={image ? 'Choose another picture' : 'Choose a picture'}>
+      {image ? <img src={pictureUrl(image)} alt={`Reference for shot ${shot.number}`} /> : '+ Picture'}
       <input
         type="file"
         accept="image/*"
         onChange={async (event) => {
           const file = event.target.files?.[0];
-          const data = file && (await readPicture(file, 640));
-          if (data) onChange(data);
+          const name = file && (await readPicture(file, 640));
+          if (name) onChange(name);
         }}
       />
       {image && (

@@ -20,7 +20,7 @@ test('sorts rough notes, asking once who the narrator is, and undoes it in one s
   await page.getByRole('button', { name: 'Apply' }).click();
 
   await expect(page.getByRole('dialog', { name: 'Anything to add to this shot?' })).toBeVisible();
-  await page.getByLabel('Size').fill('Close up');
+  await page.getByLabel('Size', { exact: true }).fill('Close up');
   await page.getByRole('button', { name: 'Apply' }).click();
   // Nothing has changed yet.
   expect((await linesOnPage(opened)).slice(1)).toEqual(rough);

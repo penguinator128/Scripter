@@ -95,7 +95,7 @@ export function RevisionsPanel({ app, session }: { app: App; session: Session })
               <ol className="jump-list">
                 {lines.map((line) => (
                   <li key={line.id}>
-                    <button title="Go to this line" onClick={() => app.goToLine(line.id)}>
+                    <button data-tip="Go to this line" onClick={() => app.goToLine(line.id)}>
                       {line.text || 'Empty line'}
                     </button>
                   </li>

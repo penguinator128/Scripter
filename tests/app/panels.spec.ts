@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { makeProject, newFolder, type OpenApp, stopSuddenly, test } from '../helpers/app';
+import { clickMenu, makeProject, newFolder, type OpenApp, stopSuddenly, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () => makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.'], ['note', 'Buy a kettle']]));
@@ -49,10 +49,10 @@ test('drags, resizes, folds and saves panels, and remembers them next time', asy
   await page.getByRole('textbox', { name: 'Name' }).fill('Mine');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: /^Mine/ }).click();
-  await page.getByRole('menuitem', { name: 'Review' }).click();
+  await page.getByRole('menuitemradio', { name: 'Review' }).click();
   await expect.poll(() => layout(opened)).toEqual(['Script', 'Formatting+Revisions', 'Notes+Inspector']);
   await page.getByRole('button', { name: /^Review/ }).click();
-  await page.getByRole('menuitem', { name: 'Mine' }).click();
+  await page.getByRole('menuitemradio', { name: 'Mine' }).click();
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);
 
   await page.waitForTimeout(300);
@@ -66,16 +66,56 @@ test('closes and reopens panels, and Focus leaves only the script', async ({ ope
   const { page } = opened;
   await page.getByRole('button', { name: 'Close Scenes' }).click();
   await expect.poll(() => layout(opened)).toEqual(['Script', 'Inspector+Notes']);
-  await page.getByRole('tab', { name: 'View', exact: true }).click();
-  await page.getByRole('button', { name: 'Scenes', exact: true }).click();
+  await clickMenu(opened, 'View > Panels > Scenes');
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Script', 'Inspector+Notes']);
 
   await page.getByRole('button', { name: 'Focus' }).click();
   await expect(page.locator('.dock-group')).toHaveCount(1);
-  await expect(page.locator('.ribbon')).toHaveCount(0);
+  await expect(page.locator('.top-bar')).toHaveCount(0);
   await page.getByRole('button', { name: 'Leave Focus' }).click();
   await expect(page.locator('.dock-group')).toHaveCount(3);
 
-  await page.getByRole('button', { name: 'Light Window' }).click();
+  await clickMenu(opened, 'View > Light Window');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('drags icons along the top bar, in from the list of tools, and out again', async ({ openFile }) => {
+  const opened = await openFile(film());
+  const { page } = opened;
+  const tools = () => page.locator('.tool-slot').evaluateAll((all) => all.map((slot) => (slot as HTMLElement).dataset.tool!));
+  const middle = async (selector: string) => {
+    const { x, y, width, height } = (await page.locator(selector).first().boundingBox())!;
+    return { x: x + width / 2, y: y + height / 2, left: x + 2 };
+  };
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+  };
+
+  const undo = await middle('[data-tool=undo]');
+  await drag(await middle('[data-tool=cleanup]'), { x: undo.left, y: undo.y });
+  await expect(page.locator('.drop-line')).toBeVisible();
+  await page.mouse.up();
+  expect((await tools()).slice(0, 3)).toEqual(['cleanup', 'undo', 'redo']);
+  // Letting go doesn't press the button as well.
+  await expect(page.getByRole('dialog', { name: 'Cleanup' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'All Tools' }).click();
+  const list = page.getByRole('dialog', { name: 'All Tools' });
+  await list.getByLabel('Search tools').fill('typewriter');
+  await drag(await middle('.tool-groups li .use'), { x: undo.left, y: undo.y });
+  await page.mouse.up();
+  expect((await tools()).slice(0, 3)).toEqual(['typewriter', 'cleanup', 'undo']);
+
+  // Off the bar while the list is open takes it out. Otherwise it stays where it was.
+  await drag(await middle('[data-tool=typewriter]'), { x: 500, y: 500 });
+  await page.mouse.up();
+  expect((await tools()).slice(0, 2)).toEqual(['cleanup', 'undo']);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await drag(await middle('[data-tool=cleanup]'), { x: 500, y: 500 });
+  await page.mouse.up();
+  expect((await tools()).slice(0, 2)).toEqual(['cleanup', 'undo']);
 });

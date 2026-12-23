@@ -2,6 +2,7 @@ import type { PaperSize } from '../../shared/script/layout';
 import { paperColours } from '../../shared/script/paper-colours';
 import { boxLine, characterWidth, type Sheet, watermarkOpacity } from '../../shared/script/sheets';
 import { columns } from '../../shared/script/wrap';
+import { pictureUrl } from '../pictures';
 
 /** A finished page, drawn from the same positions the PDF uses. */
 export function SheetView({ sheet, paper, label }: { sheet: Sheet; paper: PaperSize; label: string }) {
@@ -22,7 +23,7 @@ export function SheetView({ sheet, paper, label }: { sheet: Sheet; paper: PaperS
         </text>
       )}
       {sheet.images.map(({ data, ...place }, index) => (
-        <image key={index} href={data} {...place} />
+        <image key={index} href={pictureUrl(data)} {...place} />
       ))}
       {sheet.boxes.map((box, index) => (
         <rect key={index} {...box} fill="none" stroke="currentColor" strokeWidth={boxLine} />

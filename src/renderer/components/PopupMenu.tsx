@@ -4,6 +4,8 @@ export interface MenuChoice {
   name: string;
   run: () => void;
   separate?: boolean;
+  /** Given for choices that can be on or off. */
+  isTicked?: boolean;
 }
 
 /** A small menu at a point in the window. Arrow keys move, Escape or a click elsewhere closes it. */
@@ -26,7 +28,7 @@ export function PopupMenu(props: {
   }, [x, y, choices.length]);
 
   useEffect(() => {
-    element.current!.focus();
+    (element.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? element.current!).focus();
     const closeOutside = (event: Event) => {
       if (!element.current?.contains(event.target as Node)) onClose();
     };
@@ -38,10 +40,14 @@ export function PopupMenu(props: {
     };
   }, [onClose]);
 
-  const move = (step: number) => {
+  const move = (step: number, canStop = (_button: HTMLButtonElement) => true) => {
     const buttons = [...element.current!.querySelectorAll('button')];
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    buttons[index < 0 ? (step > 0 ? 0 : buttons.length - 1) : (index + step + buttons.length) % buttons.length]?.focus();
+    const start = index < 0 && step < 0 ? 0 : index;
+    for (let away = 1; away <= buttons.length; away++) {
+      const button = buttons[(start + step * away + buttons.length * 2) % buttons.length]!;
+      if (canStop(button)) return button.focus();
+    }
   };
 
   return (
@@ -55,16 +61,21 @@ export function PopupMenu(props: {
         if (event.key === 'Escape' || event.key === 'Tab') onClose();
         else if (event.key === 'ArrowDown') move(1);
         else if (event.key === 'ArrowUp') move(-1);
+        else if (/^[a-z0-9]$/i.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          // Typing a letter jumps to the next choice that starts with it.
+          move(1, ({ textContent }) => textContent.toLowerCase().startsWith(event.key.toLowerCase()));
+        }
         else return;
         event.preventDefault();
       }}
     >
       {message && <p>{message}</p>}
-      {choices.map(({ name, run, separate }, index) => (
+      {choices.map(({ name, run, separate, isTicked }, index) => (
         <button
           // Never reused for another choice, so a click can't land on something that's just appeared.
           key={`${name} ${choices.slice(0, index).filter((other) => other.name === name).length}`}
-          role="menuitem"
+          role={isTicked === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={isTicked}
           className={separate ? 'separate' : undefined}
           onClick={() => {
             onClose();

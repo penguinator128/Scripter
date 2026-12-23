@@ -33,8 +33,8 @@ export function Desk({ app, session }: { app: App; session: Session }) {
 
   useLayoutEffect(() => {
     page.current!.append(editor.view.dom);
-    // Starts at the script, with the title page just above.
-    page.current!.scrollIntoView();
+    // Starts where you left off. A script that's never been written in has the title page just above.
+    if (!editor.showCursor()) page.current!.scrollIntoView();
   }, [editor]);
 
   return (
@@ -45,7 +45,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
           {pageView && hasTitlePage(settings.titlePage) && (
             <button
               className="title-sheet"
-              title="Edit the title page"
+              data-tip="Edit the title page"
               onClick={() => app.run('title-page', 'button')}
             >
               <SheetView sheet={titleSheet(settings.titlePage, paper)} paper={paper} label="Title page" />
@@ -104,7 +104,7 @@ function SuggestionList({ session }: { session: Session }) {
         </li>
       ))}
       <li className="tip" role="presentation">
-        Tab to use
+        Enter or Tab to use · Esc to ignore
       </li>
     </ul>
   );
@@ -169,10 +169,10 @@ function FindBar({ app, session }: { app: App; session: Session }) {
             if (event.key === 'Enter') editor.selectMatch(event.shiftKey ? -1 : 1);
           }}
         />
-        <button title="Previous match" aria-label="Previous match" onClick={() => editor.selectMatch(-1)}>
+        <button data-tip="Previous match" aria-label="Previous match" onClick={() => editor.selectMatch(-1)}>
           ↑
         </button>
-        <button title="Next match" aria-label="Next match" onClick={() => editor.selectMatch(1)}>
+        <button data-tip="Next match" aria-label="Next match" onClick={() => editor.selectMatch(1)}>
           ↓
         </button>
         <label className="tick">
@@ -187,7 +187,7 @@ function FindBar({ app, session }: { app: App; session: Session }) {
           {found}
         </span>
         <span className="spring" />
-        <button title="Close (Esc)" aria-label="Close find" onClick={close}>
+        <button data-tip="Close" data-tip-keys="Esc" aria-label="Close find" onClick={close}>
           ✕
         </button>
       </div>
@@ -202,10 +202,10 @@ function FindBar({ app, session }: { app: App; session: Session }) {
             if (event.key === 'Enter') replaceOne();
           }}
         />
-        <button disabled={matches.length === 0} title="Replace this match" onClick={replaceOne}>
+        <button disabled={matches.length === 0} data-tip="Replace this match" onClick={replaceOne}>
           Replace
         </button>
-        <button disabled={matches.length === 0} title="Replace every match" onClick={replaceAll}>
+        <button disabled={matches.length === 0} data-tip="Replace every match" onClick={replaceAll}>
           Replace All
         </button>
       </div>

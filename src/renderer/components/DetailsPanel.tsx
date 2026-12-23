@@ -65,7 +65,7 @@ function SceneDetails({ scene, session }: { scene: Scene; session: Session }) {
       <fieldset>
         <legend>Label</legend>
         <div className="swatches">
-          <button aria-pressed={!info.label} title="No label" onClick={() => change({ label: null })}>
+          <button aria-pressed={!info.label} data-tip="No label" onClick={() => change({ label: null })}>
             None
           </button>
           {labelColours.map((label) => (
@@ -75,7 +75,7 @@ function SceneDetails({ scene, session }: { scene: Scene; session: Session }) {
               data-label={label}
               aria-pressed={info.label === label}
               aria-label={settings.labelNames[label] || label}
-              title={settings.labelNames[label] || label}
+              data-tip={settings.labelNames[label] || label}
               onClick={() => change({ label })}
             />
           ))}

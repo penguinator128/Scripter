@@ -1,93 +1,137 @@
 import type { ScriptFormat } from './convert';
-import type { PanelName } from './panels';
-import { type ElementChoice, elementChoices, type Extension } from './script/elements';
+import { type PanelName, panelNames, panels } from './panels';
+import { type ElementChoice, elementChoices, type Extension, extensions } from './script/elements';
 import type { Paper } from './script/schema';
 
-/** Everything the menus can ask the window to do. */
-export type Command =
-  | 'new'
-  | 'open'
-  | `open-recent-${number}`
-  | 'save'
-  | 'save-as'
-  | 'restore-backup'
-  | 'title-page'
-  | `paper-${Paper}`
-  | 'export-pdf'
-  | `export-${ScriptFormat}`
-  | 'import'
-  | 'undo'
-  | 'redo'
-  | 'find'
-  | 'find-next'
-  | 'find-previous'
-  | 'spellcheck'
-  | `element-${ElementChoice}`
-  | 'choose-element'
-  | 'bold'
-  | 'italic'
-  | 'underline'
-  | 'dual'
-  | `extension-${Extension}`
-  | 'lock-pages'
-  | 'cleanup'
-  | 'restore-original'
-  | 'add-scene'
-  | 'duplicate-scene'
-  | 'omit-scene'
-  | 'delete-scene'
-  | 'move-scene-up'
-  | 'move-scene-down'
-  | 'scene-numbers'
-  | 'print-notes'
-  | `panel-${PanelName}`
-  | `workspace-${number}`
-  | 'save-workspace'
-  | 'reset-workspace'
-  | 'light-theme'
-  | 'focus'
-  | 'next-panel'
-  | 'previous-panel'
-  | 'page-view'
-  | 'typewriter'
-  | 'dark-page'
-  | 'zoom-in'
-  | 'zoom-out'
-  | 'zoom-reset';
+export const commandGroups = ['Film', 'Text', 'Elements', 'Scenes', 'Page', 'Review', 'Panels', 'View'] as const;
+export type CommandGroup = (typeof commandGroups)[number];
 
-const elementShortcuts = Object.fromEntries(
-  elementChoices.map(({ choice, shortcut }) => [`element-${choice}`, shortcut]),
-);
+export interface CommandInfo {
+  name: string;
+  /** What it does, when the name doesn't say it all. */
+  hint?: string;
+  group: CommandGroup;
+  shortcut?: string;
+}
+
+/** Everything the menus, icons and shortcuts can do, apart from the lists further down. */
+const simple = {
+  new: { group: 'Film', name: 'New Script', hint: 'Start a new script. It’s saved in your projects folder straight away.', shortcut: 'CmdOrCtrl+N' },
+  open: { group: 'Film', name: 'Open', hint: 'Open a project from your computer', shortcut: 'CmdOrCtrl+O' },
+  import: { group: 'Film', name: 'Import', hint: 'Bring in a script from Final Draft or a Fountain app' },
+  home: { group: 'Film', name: 'Back to Home', hint: 'Go back to the first screen. Everything’s saved first.', shortcut: 'CmdOrCtrl+[' },
+  save: { group: 'Film', name: 'Save Now', hint: 'Scripter saves by itself as you write. This saves this second.', shortcut: 'CmdOrCtrl+S' },
+  'save-as': { group: 'Film', name: 'Save As', hint: 'Choose another place or name for this project', shortcut: 'CmdOrCtrl+Shift+S' },
+  'restore-backup': { group: 'Film', name: 'Restore Backup', hint: 'Bring back an earlier version' },
+  'title-page': { group: 'Film', name: 'Title Page', hint: 'Title, credits and contact details' },
+  'export-pdf': { group: 'Film', name: 'Export PDF', hint: 'Preview and save a PDF', shortcut: 'CmdOrCtrl+E' },
+  'export-fdx': { group: 'Film', name: 'Export Final Draft', hint: 'Save a copy that Final Draft can open' },
+  'export-fountain': { group: 'Film', name: 'Export Fountain', hint: 'Save a copy as Fountain, a plain text format' },
+
+  undo: { group: 'Text', name: 'Undo', hint: 'Take back the last thing you did', shortcut: 'CmdOrCtrl+Z' },
+  redo: { group: 'Text', name: 'Redo', hint: 'Do it again after Undo', shortcut: 'CmdOrCtrl+Shift+Z' },
+  bold: { group: 'Text', name: 'Bold', hint: 'Make the words you’ve selected bold', shortcut: 'CmdOrCtrl+B' },
+  italic: { group: 'Text', name: 'Italic', hint: 'Make the words you’ve selected italic', shortcut: 'CmdOrCtrl+I' },
+  underline: { group: 'Text', name: 'Underline', hint: 'Underline the words you’ve selected', shortcut: 'CmdOrCtrl+U' },
+  find: { group: 'Text', name: 'Find and Replace', hint: 'Look for words in the script, and swap them', shortcut: 'CmdOrCtrl+F' },
+  'find-next': { group: 'Text', name: 'Find Next', hint: 'Go to the next match', shortcut: 'CmdOrCtrl+G' },
+  'find-previous': { group: 'Text', name: 'Find Previous', hint: 'Go to the match before', shortcut: 'CmdOrCtrl+Shift+G' },
+
+  'choose-element': { group: 'Elements', name: 'Choose Element', hint: 'Say what kind of line this is', shortcut: 'CmdOrCtrl+K' },
+  dual: { group: 'Elements', name: 'Dual Dialogue', hint: 'Put two speeches side by side, or split them again', shortcut: 'CmdOrCtrl+D' },
+
+  'add-scene': { group: 'Scenes', name: 'Add Scene', hint: 'Add a scene after this one', shortcut: 'CmdOrCtrl+Shift+N' },
+  'duplicate-scene': { group: 'Scenes', name: 'Duplicate Scene', hint: 'Copy this scene, just after it' },
+  'omit-scene': { group: 'Scenes', name: 'Omit or Restore Scene', hint: 'Take a scene out but keep its number, or bring it back' },
+  'delete-scene': { group: 'Scenes', name: 'Delete Scene', hint: 'Take this scene out. Undo brings it back.' },
+  'move-scene-up': { group: 'Scenes', name: 'Move Scene Up', hint: 'Put this scene before the one above', shortcut: 'CmdOrCtrl+Alt+Up' },
+  'move-scene-down': { group: 'Scenes', name: 'Move Scene Down', hint: 'Put this scene after the one below', shortcut: 'CmdOrCtrl+Alt+Down' },
+  'scene-numbers': { group: 'Scenes', name: 'Scene Numbers', hint: 'Show scene numbers on both sides' },
+
+  'paper-a4': { group: 'Page', name: 'A4', hint: 'The usual paper in Australia and most of the world' },
+  'paper-letter': { group: 'Page', name: 'US Letter', hint: 'The usual paper in the United States' },
+  'lock-pages': { group: 'Page', name: 'Lock Pages', hint: 'Keep the page numbers, so extra pages become 2A, 2B' },
+  'print-notes': { group: 'Page', name: 'Print Notes', hint: 'Include your notes when you export' },
+
+  spellcheck: { group: 'Review', name: 'Check Spelling', hint: 'Underline words that might be misspelt. It works offline.' },
+  cleanup: { group: 'Review', name: 'Cleanup', hint: 'Sort rough notes into dialogue, shots and so on', shortcut: 'CmdOrCtrl+Shift+L' },
+  'restore-original': { group: 'Review', name: 'Restore Original Text', hint: 'Put a line back to how it was before Cleanup' },
+
+  'save-workspace': { group: 'Panels', name: 'Save Workspace', hint: 'Keep the way your panels are laid out now' },
+  'reset-workspace': { group: 'Panels', name: 'Reset Workspace', hint: 'Put the panels back to how this workspace started' },
+  'next-panel': { group: 'Panels', name: 'Next Panel', hint: 'Move the keyboard to the next panel', shortcut: 'F6' },
+  'previous-panel': { group: 'Panels', name: 'Previous Panel', hint: 'Move the keyboard to the panel before', shortcut: 'Shift+F6' },
+
+  focus: { group: 'View', name: 'Focus', hint: 'Only the script', shortcut: 'CmdOrCtrl+Shift+F' },
+  'dark-page': { group: 'View', name: 'Dark Page', hint: 'Light words on a dark page. Exports stay black on white.' },
+  'page-view': { group: 'View', name: 'Pages', hint: 'See the script as pages, or as one long page' },
+  typewriter: { group: 'View', name: 'Typewriter', hint: 'Keep the line you’re on in the middle' },
+  'light-theme': { group: 'View', name: 'Light Window', hint: 'Make the window light or dark' },
+  'zoom-in': { group: 'View', name: 'Bigger Text', hint: 'Only on screen. Exports stay at 12 pt.', shortcut: 'CmdOrCtrl+=' },
+  'zoom-out': { group: 'View', name: 'Smaller Text', hint: 'Only on screen. Exports stay at 12 pt.', shortcut: 'CmdOrCtrl+-' },
+  'zoom-reset': { group: 'View', name: 'Normal Text Size', hint: 'Back to 100%', shortcut: 'CmdOrCtrl+0' },
+  'zoom-fit': { group: 'View', name: 'Fit Page Width', hint: 'Make the page as wide as the space it’s in' },
+  'all-tools': { group: 'View', name: 'All Tools', hint: 'Every tool in one place. Choose which ones are in your top bar.', shortcut: 'CmdOrCtrl+Shift+K' },
+} as const satisfies Record<string, CommandInfo>;
+
+type SimpleCommand = keyof typeof simple;
+type KnownCommand =
+  | SimpleCommand
+  | `element-${ElementChoice}`
+  | `extension-${Extension}`
+  | `panel-${PanelName}`
+  | `paper-${Paper}`
+  | `export-${ScriptFormat}`;
+
+/** Everything the menus can ask the window to do. */
+export type Command = KnownCommand | `open-recent-${number}` | `workspace-${number}`;
+
+const elementHints: Partial<Record<ElementChoice, string>> = {
+  scene: 'Where and when, such as INT. KITCHEN - DAY',
+  action: 'What we see and hear',
+  character: 'Who’s speaking',
+  parenthetical: 'A short direction inside a speech',
+  dialogue: 'What they say',
+  transition: 'How we move on, such as CUT TO:',
+  shot: 'What the camera sees',
+  voiceover: 'A character we hear but don’t see speaking',
+  audio: 'A sound or a piece of music',
+  text: 'Words that appear on the screen',
+  quote: 'A quotation in a thin box',
+  note: 'A note to yourself',
+  general: 'Anything else, with no special layout',
+  fade: 'FADE IN: at the start',
+  subheader: 'A smaller heading inside a scene',
+  intercut: 'Cutting between two places at once',
+};
+
+export const commandList = {
+  ...simple,
+  ...Object.fromEntries(
+    elementChoices.map(({ choice, name, shortcut }) => [
+      `element-${choice}`,
+      { group: 'Elements', name, hint: elementHints[choice], shortcut },
+    ]),
+  ),
+  ...Object.fromEntries(
+    extensions.map((extension) => [
+      `extension-${extension}`,
+      { group: 'Elements', name: extension, hint: `Add or remove ${extension} after a character’s name` },
+    ]),
+  ),
+  ...Object.fromEntries(
+    panelNames
+      .filter((name) => name !== 'script')
+      .map((name) => [`panel-${name}`, { group: 'Panels', name: panels[name].title, hint: panels[name].hint }]),
+  ),
+} as Record<KnownCommand, CommandInfo>;
+
+export const isKnownCommand = (name: string): name is KnownCommand => name in commandList;
 
 /** Written the way Electron's menus write them. CmdOrCtrl is Command on a Mac and Ctrl elsewhere. */
-export const shortcuts: Partial<Record<Command, string>> = {
-  new: 'CmdOrCtrl+N',
-  open: 'CmdOrCtrl+O',
-  save: 'CmdOrCtrl+S',
-  'save-as': 'CmdOrCtrl+Shift+S',
-  'export-pdf': 'CmdOrCtrl+E',
-  undo: 'CmdOrCtrl+Z',
-  redo: 'CmdOrCtrl+Shift+Z',
-  find: 'CmdOrCtrl+F',
-  'find-next': 'CmdOrCtrl+G',
-  'find-previous': 'CmdOrCtrl+Shift+G',
-  'choose-element': 'CmdOrCtrl+K',
-  ...elementShortcuts,
-  bold: 'CmdOrCtrl+B',
-  italic: 'CmdOrCtrl+I',
-  underline: 'CmdOrCtrl+U',
-  dual: 'CmdOrCtrl+D',
-  cleanup: 'CmdOrCtrl+Shift+L',
-  'add-scene': 'CmdOrCtrl+Shift+N',
-  'move-scene-up': 'CmdOrCtrl+Alt+Up',
-  'move-scene-down': 'CmdOrCtrl+Alt+Down',
-  'next-panel': 'F6',
-  'previous-panel': 'Shift+F6',
-  focus: 'CmdOrCtrl+Shift+F',
-  'zoom-in': 'CmdOrCtrl+=',
-  'zoom-out': 'CmdOrCtrl+-',
-  'zoom-reset': 'CmdOrCtrl+0',
-};
+export const shortcuts = Object.fromEntries(
+  Object.entries(commandList).flatMap(([command, { shortcut }]) => (shortcut ? [[command, shortcut]] : [])),
+) as Partial<Record<Command, string>>;
 
 /** What the menus need to know to tick and grey out the right items. */
 export interface MenuState {

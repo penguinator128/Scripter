@@ -184,19 +184,39 @@ export class ScriptEditor {
     this.apply(tr.setSelection(Selection.atStart(tr.doc)).setMeta(unmarked, true));
   }
 
+  /** Where the cursor is, in a way that still makes sense after the script changes. */
+  get place(): { line: string; offset: number } | null {
+    const { $head } = this.state.selection;
+    const id = $head.parent.attrs.id as string | undefined;
+    return id ? { line: id, offset: $head.parentOffset } : null;
+  }
+
+  /** Puts the cursor back where it was. */
+  goToPlace({ line, offset }: { line: string; offset: number }): void {
+    const found = this.#find(line);
+    if (!found || found.node.type.name !== 'line') return;
+    const position = found.pos + 1 + Math.min(offset, found.node.content.size);
+    this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, position)));
+  }
+
+  #find(id: string): { node: Node; pos: number } | null {
+    let found: { node: Node; pos: number } | null = null;
+    this.doc.descendants((node, pos) => {
+      if (!found && node.attrs.id === id) found = { node, pos };
+      return !found;
+    });
+    return found;
+  }
+
   showScene(id: string): void {
     if (!this.apply(goToScene(this.state, id))) return;
     this.#scrollToSelection();
   }
 
   showLine(id: string): void {
-    let found = -1;
-    this.doc.descendants((node, pos) => {
-      if (node.attrs.id === id) found = pos;
-      return found < 0;
-    });
-    if (found < 0) return;
-    const end = found + this.doc.nodeAt(found)!.nodeSize - 1;
+    const found = this.#find(id);
+    if (!found) return;
+    const end = found.pos + found.node.nodeSize - 1;
     this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, end)));
     this.#scrollToSelection();
   }
@@ -205,6 +225,15 @@ export class ScriptEditor {
   light(id: string | null): void {
     this.apply(setSpotlight(this.state, id));
     if (id) this.view.dom.querySelector('.spotlight')?.scrollIntoView({ block: 'center' });
+  }
+
+  /** Brings your place into view when a script opens. False when that's just the first line. */
+  showCursor(): boolean {
+    const { $head } = this.state.selection;
+    if ($head.pos <= Selection.atStart(this.doc).from) return false;
+    const line = this.view.nodeDOM($head.before());
+    if (line instanceof HTMLElement) line.scrollIntoView({ block: 'center' });
+    return true;
   }
 
   #scrollToSelection(): void {

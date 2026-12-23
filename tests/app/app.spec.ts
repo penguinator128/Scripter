@@ -1,7 +1,7 @@
 import { createServer, type AddressInfo } from 'node:net';
 import { expect } from '@playwright/test';
 import { homepage, productName, version } from '../../package.json';
-import { clickMenu, installedCopy, type OpenApp, start, stopSuddenly, test } from '../helpers/app';
+import { clickMenu, installedCopy, newScript, type OpenApp, start, stopSuddenly, test } from '../helpers/app';
 
 const outsideConnections: string[] = [];
 
@@ -56,20 +56,20 @@ test('keeps the window locked down', async () => {
   // Electron refuses to add this bridge unless context isolation is on. Anything added to it
   // widens what the window can do, so it's listed here as well.
   expect((await page.evaluate(() => Object.keys(window.bridge))).sort()).toEqual([
-    'askAboutDraft',
     'changePreferences',
-    'discardDraft',
+    'closeFilm',
+    'createFilm',
     'finishClosing',
     'getHome',
     'keepBackup',
     'listBackups',
-    'newProject',
     'onCloseRequest',
     'onCommand',
     'onOpenFromOutside',
-    'openProject',
+    'openFilm',
     'readBackup',
     'readImport',
+    'renameFilm',
     'save',
     'saveAs',
     'saveExport',
@@ -132,7 +132,7 @@ test('refuses to load anything from the internet', async () => {
 
 test('never tries to contact the internet, even while writing and exporting', async () => {
   const { page } = opened;
-  await page.getByRole('button', { name: 'New Script' }).click();
+  await newScript(opened);
   await page.keyboard.type('int. room - day');
   await page.keyboard.press('Enter');
   await page.keyboard.type('A mispeled word.');

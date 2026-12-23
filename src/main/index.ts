@@ -17,7 +17,7 @@ import { installAdvice } from './install-advice';
 import { menuTemplate } from './menu';
 import { Projects } from './projects';
 import { PreferenceFile } from './storage/preferences';
-import { extension } from './storage/project-store';
+import { extension } from './storage/film-store';
 
 const isMac = process.platform === 'darwin';
 const releasesPage = `${homepage}/releases`;
@@ -86,6 +86,7 @@ function startInfo(): StartInfo {
       isInApplicationsFolder: isMac && app.isPackaged ? app.isInApplicationsFolder() : null,
       isTranslated: app.runningUnderARM64Translation,
     }),
+    interrupted: projects.interrupted(),
   };
 }
 

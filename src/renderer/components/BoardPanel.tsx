@@ -9,6 +9,7 @@ import type { App } from '../app';
 import { changeLineText, changeSceneInfo } from '../editor/scene-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { pictureUrl } from '../pictures';
 import { readPicture } from '../title-art';
 import { BoardOrderDialog } from './BoardOrderDialog';
 import { Dialog } from './Dialog';
@@ -380,21 +381,21 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
             <option key={id} value={id}>{name}</option>
           ))}
         </select>
-        <button className="tool" aria-label="Board options" title="Board options" aria-haspopup="menu" onClick={(event) => openMenu(event, boardChoices)}>⋯</button>
-        <button className="tool with-text" aria-haspopup="menu" title="Add a node. You can also double-click an empty space." onClick={(event) => openMenu(event, (open) => addChoices(middle(), open))}>
+        <button className="tool" aria-label="Board options" data-tip="Board options" aria-haspopup="menu" onClick={(event) => openMenu(event, boardChoices)}>⋯</button>
+        <button className="tool with-text" aria-haspopup="menu" data-tip="Add a node. You can also double-click an empty space." onClick={(event) => openMenu(event, (open) => addChoices(middle(), open))}>
           <Icon name="add" />
           Add Node
         </button>
-        <button className="tool with-text" title="Put the scenes in your script in the order they’re connected here" onClick={() => setIsOrdering(true)}>
+        <button className="tool with-text" data-tip="Put the scenes in your script in the order they’re connected here" onClick={() => setIsOrdering(true)}>
           Apply Board Order…
         </button>
         <input type="search" placeholder="Search" aria-label="Search the board" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && showNextMatch()} />
         <span className="space" />
-        <button className="tool with-text" aria-pressed={isSnapping} title="Line nodes up with the dots" onClick={() => setIsSnapping(!isSnapping)}>Snap</button>
+        <button className="tool with-text" aria-pressed={isSnapping} data-tip="Line nodes up with the dots" onClick={() => setIsSnapping(!isSnapping)}>Snap</button>
         <button className="tool" aria-label="Zoom out" onClick={() => zoomTo(view.zoom / 1.25)}>−</button>
-        <button className="tool with-text" title="Back to 100%" onClick={() => zoomTo(1)}>{Math.round(view.zoom * 100)}%</button>
+        <button className="tool with-text" data-tip="Back to 100%" onClick={() => zoomTo(1)}>{Math.round(view.zoom * 100)}%</button>
         <button className="tool" aria-label="Zoom in" onClick={() => zoomTo(view.zoom * 1.25)}>+</button>
-        <button className="tool with-text" title="Show the whole board" onClick={fit}>Fit</button>
+        <button className="tool with-text" data-tip="Show the whole board" onClick={fit}>Fit</button>
       </header>
       <div
         ref={canvas}
@@ -496,14 +497,14 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
                 style={{ left: node.x, top: node.y, width: nodeWidth, height: heightOf(node) }}
               >
                 <small>{scene ? `Scene ${scene.number}` : nodeKinds[node.kind]}</small>
-                {node.image && <img src={node.image} alt="" draggable={false} />}
+                {node.image && <img src={pictureUrl(node.image)} alt="" draggable={false} />}
                 {editing === node.id && !scene?.omitted ? (
                   <NodeText label={`${nodeKinds[node.kind]} text`} text={text} onDone={(value) => finishEditing(node, value)} />
                 ) : (
                   <p className="node-text">{text || (scene ? 'Untitled scene' : '')}</p>
                 )}
                 {scene?.info.synopsis && <p className="node-synopsis">{scene.info.synopsis}</p>}
-                <span className="port" data-port={node.id} title="Drag to another node to connect them" />
+                <span className="port" data-port={node.id} data-tip="Drag to another node to connect them" />
               </div>
             );
           })}
@@ -547,14 +548,14 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
               </>
             )}
             <div className="swatches">
-              <button aria-label="No colour" title="No colour" className="swatch none" aria-pressed={pickedColours.every((colour) => !colour)} onClick={() => setColour(null)} />
+              <button aria-label="No colour" data-tip="No colour" className="swatch none" aria-pressed={pickedColours.every((colour) => !colour)} onClick={() => setColour(null)} />
               {labelColours.map((colour) => (
-                <button key={colour} className="swatch" data-label={colour} aria-label={capitalise(colour)} title={settings.labelNames[colour] || capitalise(colour)} aria-pressed={pickedColours.every((one) => one === colour)} onClick={() => setColour(colour)} />
+                <button key={colour} className="swatch" data-label={colour} aria-label={capitalise(colour)} data-tip={settings.labelNames[colour] || capitalise(colour)} aria-pressed={pickedColours.every((one) => one === colour)} onClick={() => setColour(colour)} />
               ))}
             </div>
-            {pickedNodes.length > 0 && <button title="Put a titled box around these" onClick={() => change((now) => frameAround(now, selected, newId()))}>Group</button>}
+            {pickedNodes.length > 0 && <button data-tip="Put a titled box around these" onClick={() => change((now) => frameAround(now, selected, newId()))}>Group</button>}
             {pickedNodes.length === 1 && pickedNodes[0]!.kind === 'idea' && <button onClick={() => makeScene(pickedNodes[0]!)}>Turn into a Scene</button>}
-            <button title="Take it off the board. The script stays as it is." onClick={() => remove(selected)}>Remove</button>
+            <button data-tip="Take it off the board. The script stays as it is." onClick={() => remove(selected)}>Remove</button>
           </div>
         )}
         <MiniMap board={{ ...board, nodes }} view={view} size={size} onMove={centreOn} />
