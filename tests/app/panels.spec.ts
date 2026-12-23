@@ -20,8 +20,15 @@ test('drags, resizes, folds and saves panels, and remembers them next time', asy
 
   // Out of its group, to the bottom half of the one on the left.
   const left = page.getByRole('region', { name: 'Scenes' });
-  const { width, height } = (await left.boundingBox())!;
-  await page.getByRole('tab', { name: 'Notes' }).dragTo(left, { targetPosition: { x: width / 2, y: height - 20 } });
+  const { x, y, width, height } = (await left.boundingBox())!;
+  await page.getByRole('tab', { name: 'Notes' }).hover();
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 });
+  // The places you can drop it appear a moment after the drag starts.
+  await page.locator('.drop-area').first().waitFor();
+  await page.mouse.move(x + width / 2, y + height - 20, { steps: 4 });
+  await expect(page.locator('.drop-hint.bottom')).toBeVisible();
+  await page.mouse.up();
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);
   await expect(page.locator('.notes-body')).toContainText('Buy a kettle');
 

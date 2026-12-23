@@ -7,6 +7,7 @@ import { changeSceneInfo } from '../editor/scene-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { formatCount } from './format';
+import { startingTags, TagBox } from './TagBox';
 import { TextBox } from './TextBox';
 
 export function DetailsPanel({ app, session }: { app: App; session: Session }) {
@@ -22,7 +23,7 @@ export function DetailsPanel({ app, session }: { app: App; session: Session }) {
 
 function SceneDetails({ scene, session }: { scene: Scene; session: Session }) {
   const { editor } = session;
-  const { layout, settings } = useStore(editor.snapshot);
+  const { layout, settings, scenes } = useStore(editor.snapshot);
   const { info } = scene;
   const length = layout.scenes.get(scene.id);
   const change = (part: Partial<SceneInfo>) => editor.apply(changeSceneInfo(editor.state, scene.id, part));
@@ -52,6 +53,14 @@ function SceneDetails({ scene, session }: { scene: Scene; session: Session }) {
           <option key={status}>{status}</option>
         ))}
       </select>
+
+      <h4>Tags</h4>
+      <TagBox
+        tags={info.tags}
+        noticed={scene.noticed}
+        known={[...new Set([...startingTags, ...scenes.flatMap((one) => one.info.tags)])]}
+        onChange={(tags) => change({ tags })}
+      />
 
       <fieldset>
         <legend>Label</legend>

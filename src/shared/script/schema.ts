@@ -14,9 +14,11 @@ export interface SceneInfo {
   notes: string;
   label: LabelColour | null;
   status: Status | null;
+  /** Your own short tags, such as Flashback. */
+  tags: string[];
 }
 
-export const emptySceneInfo: SceneInfo = { synopsis: '', notes: '', label: null, status: null };
+export const emptySceneInfo: SceneInfo = { synopsis: '', notes: '', label: null, status: null, tags: [] };
 
 /** The colours each new version of a script is printed on, in their usual order. */
 export const revisionColours = [

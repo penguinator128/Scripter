@@ -20,7 +20,7 @@ export const builtInWorkspaces: Workspace[] = [
     name: 'Planning',
     dock: split(
       'row',
-      [split('column', [group('left', 'scenes'), 0.6], [group('left-2', 'details'), 0.4]), 0.27],
+      [split('column', [group('left', 'scenes'), 0.6], [group('left-2', 'details', 'tracker'), 0.4]), 0.27],
       [group('main', 'script'), 0.53],
       [group('right', 'notes'), 0.2],
     ),

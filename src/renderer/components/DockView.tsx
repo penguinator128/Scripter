@@ -25,12 +25,14 @@ import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
 import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
+import { TrackerPanel } from './TrackerPanel';
 
 const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>> = {
   script: Desk,
   scenes: ScenesPanel,
   details: DetailsPanel,
   notes: NotesPanel,
+  tracker: TrackerPanel,
   checks: ChecksPanel,
   revisions: RevisionsPanel,
 };

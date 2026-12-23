@@ -12,9 +12,10 @@ import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
 
-const noFilters = { character: '', location: '', label: '', status: '' };
+const noFilters = { character: '', location: '', label: '', status: '', tag: '' };
 type Filters = typeof noFilters;
 
+const tagsOf = ({ info, noticed }: Scene) => [...new Set([...info.tags, ...noticed])];
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort();
 const capitalise = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
@@ -34,14 +35,15 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
 
   const isShown = (scene: Scene) => {
     const { info } = scene;
-    const text = [scene.number, scene.heading, info.synopsis, info.notes, labelName(info.label), ...scene.characters];
+    const text = [scene.number, scene.heading, info.synopsis, info.notes, labelName(info.label), ...tagsOf(scene), ...scene.characters];
     if (!text.join('\n').toLowerCase().includes(search.trim().toLowerCase())) return false;
     if (!filters) return true;
     return (
       (!filters.character || scene.characters.includes(filters.character)) &&
       (!filters.location || scene.location === filters.location) &&
       (!filters.label || info.label === filters.label) &&
-      (!filters.status || info.status === filters.status)
+      (!filters.status || info.status === filters.status) &&
+      (!filters.tag || tagsOf(scene).includes(filters.tag))
     );
   };
   const shown = scenes.filter(isShown);
@@ -98,6 +100,8 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           {filter('location', 'Location', same(unique(scenes.map(({ location }) => location))))}
           {filter('label', 'Label', labelColours.map((label) => [label, labelName(label)]))}
           {filter('status', 'Status', same([...statuses]))}
+          {filter('tag', 'Tag', same(unique(scenes.flatMap(tagsOf))))}
+          <button onClick={() => setFilters(noFilters)}>Clear</button>
         </div>
       )}
 
@@ -126,6 +130,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
             key={scene.id}
             scene={scene}
             length={layout.scenes.get(scene.id)}
+            page={layout.labels[(layout.scenes.get(scene.id)?.page ?? 1) - 1]!}
             labelName={labelName(scene.info.label)}
             isCurrent={scene.id === current?.id}
             isDragged={scene.id === dragged}
@@ -177,6 +182,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
 function SceneItem(props: {
   scene: Scene;
   length: SceneLength | undefined;
+  page: string;
   labelName: string;
   isCurrent: boolean;
   isDragged: boolean;
@@ -221,10 +227,19 @@ function SceneItem(props: {
         <span className="heading">{scene.heading || 'Untitled scene'}</span>
         {info.synopsis && <span className="synopsis">{info.synopsis}</span>}
         <span className="facts">
-          {scene.omitted ? 'Omitted' : length && `${formatEighths(length.eighths)} pg`}
+          {scene.omitted ? 'Omitted' : length && `Page ${props.page} · ${formatEighths(length.eighths)} pg`}
           {info.status && ` · ${info.status}`}
           {labelName && <span className="label">{labelName}</span>}
         </span>
+        {tagsOf(scene).length > 0 && (
+          <span className="chips">
+            {tagsOf(scene).map((tag) => (
+              <span key={tag} className={info.tags.includes(tag) ? 'chip' : 'chip faint'}>
+                {tag}
+              </span>
+            ))}
+          </span>
+        )}
       </button>
       <button
         className="more"

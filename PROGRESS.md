@@ -27,14 +27,17 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - Watermark, header and footer on the script pages, never on the title page
   - Coloured revisions with dates, stars in the margin and coloured pages
   - **File → Import** and **Export** for Final Draft (.fdx) and Fountain
+- **Milestone E: scene tools**
+  - The Scenes panel shows each scene's number, heading and page. Click to jump, drag to reorder.
+  - Your own tags, plus VO and Flashback noticed from the script, with status, label and tag filters
+  - A Tracker panel: pages, scenes, words, and where every character and location appears
 
 ## In progress
 
-- **Milestone E:** scene navigator, tags and tracker
+- **Milestone F:** Cleanup and shot list
 
 ## Next
 
-- **F:** Cleanup and shot list
 - **G:** scene nodes
 
 ## Known issues

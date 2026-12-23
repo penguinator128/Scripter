@@ -176,6 +176,9 @@ function ReviewTab({ app }: Props) {
       <CommandButton app={app} command="panel-checks" name="Formatting" hint="List layout slips, such as a character with no dialogue" icon="check" isOn={groupWith(dock, 'checks') !== undefined}>
         Formatting
       </CommandButton>
+      <CommandButton app={app} command="panel-tracker" name="Tracker" hint="Pages, scenes, and where each character and location appears" icon="tracker" isOn={groupWith(dock, 'tracker') !== undefined}>
+        Tracker
+      </CommandButton>
       <CommandButton app={app} command="panel-revisions" name="Revisions" hint="Coloured revisions, and what changed in each one" icon="revision" isOn={groupWith(dock, 'revisions') !== undefined}>
         Revisions
       </CommandButton>

@@ -12,6 +12,8 @@ export interface Scene {
   location: string;
   info: SceneInfo;
   characters: string[];
+  /** Tags the script already shows: VO when there's a voiceover, Flashback when the heading says so. */
+  noticed: string[];
   omitted: boolean;
 }
 
@@ -22,6 +24,9 @@ export function eachLine(doc: Node, callback: (line: Node, pos: number) => void)
     return node.type.name === 'dual' || node.type.name === 'dualSide';
   });
 }
+
+const headingTags = ['Flashback', 'Dream', 'Montage'];
+const saysVoiceover = (line: Node) => lineOf(line).vo || /\(\s*v\.?\s?o\.?\s*\)/i.test(textOf(line));
 
 export function listScenes(doc: Node): Scene[] {
   const scenes: Scene[] = [];
@@ -35,6 +40,7 @@ export function listScenes(doc: Node): Scene[] {
       location: parseHeading(heading).location,
       info,
       characters: [],
+      noticed: headingTags.filter((tag) => new RegExp(`\\b${tag}\\b`, 'i').test(heading)),
       omitted,
     });
 
@@ -43,6 +49,7 @@ export function listScenes(doc: Node): Scene[] {
     if (lineOf(line).type !== 'character') return;
     const name = characterName(textOf(line));
     const scene = scenes.at(-1);
+    if (isOpen && scene && saysVoiceover(line) && !scene.noticed.includes('VO')) scene.noticed.push('VO');
     if (isOpen && scene && name && !scene.characters.includes(name)) scene.characters.push(name);
   };
 
@@ -52,7 +59,7 @@ export function listScenes(doc: Node): Scene[] {
       add(node.attrs.id, pos, heading.text, heading.info, true);
       isOpen = false;
     } else if (node.type.name === 'line' && lineOf(node).type === 'scene') {
-      add(lineOf(node).id, pos, textOf(node), lineOf(node).scene ?? emptySceneInfo, false);
+      add(lineOf(node).id, pos, textOf(node), { ...emptySceneInfo, ...lineOf(node).scene }, false);
       isOpen = true;
     } else if (node.type.name === 'dual') {
       eachLine(node, addCharacter);
@@ -67,7 +74,7 @@ export function listScenes(doc: Node): Scene[] {
 
 function omittedHeading(node: Node): { text: string; info: SceneInfo } {
   const line = node.type.schema.nodeFromJSON(node.attrs.lines[0]);
-  return { text: textOf(line), info: lineOf(line).scene ?? emptySceneInfo };
+  return { text: textOf(line), info: { ...emptySceneInfo, ...lineOf(line).scene } };
 }
 
 export interface Heading {
