@@ -4,6 +4,7 @@ import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { ElementIcons } from './ElementIcons';
 
 export function Toolbar({ app, session }: { app: App; session: Session }) {
   const { element, marks } = useStore(session.editor.snapshot);
@@ -59,6 +60,7 @@ export function Toolbar({ app, session }: { app: App; session: Session }) {
           </option>
         ))}
       </select>
+      <ElementIcons app={app} session={session} />
       <div className="group">
         {markButton('bold', 'B')}
         {markButton('italic', 'I')}

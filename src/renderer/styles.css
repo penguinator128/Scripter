@@ -261,6 +261,41 @@ button.main:hover:not(:disabled) {
   text-decoration: underline;
 }
 
+.icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 5px;
+  border-color: transparent;
+}
+.tool[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--hover);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.tools .divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--divider);
+}
+
 .panels {
   display: flex;
   flex: 1;

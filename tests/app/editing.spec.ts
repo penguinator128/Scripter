@@ -237,3 +237,26 @@ test('Undo belongs to whatever you are typing in', async ({ openFile }) => {
   await clickMenu(opened, 'Edit > Undo');
   await expect(page.locator('.line').nth(1)).not.toHaveText('First. More.');
 });
+
+test('the icon for the line you are on is lit, and clicking one changes the line', async ({ openFile }) => {
+  const opened = await openFile(
+    makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.'], ['voiceover', 'SAM'], ['dialogue', 'Hi.']])),
+  );
+  const { page } = opened;
+  const icons = page.getByRole('group', { name: 'Elements' });
+  const lit = () => icons.locator('[aria-pressed=true]').evaluateAll((all) => all.map((icon) => icon.ariaLabel));
+  await page.locator('.line').nth(1).click();
+  await expect.poll(lit).toEqual(['Action', 'Scene Numbers']);
+  await page.locator('.line').nth(2).click();
+  await expect.poll(lit).toEqual(['Character', 'Scene Numbers']);
+  await page.locator('.line').nth(1).click();
+  await icons.getByRole('button', { name: 'Quote' }).click();
+  await expect(page.locator('.line').nth(1)).toHaveAttribute('data-type', 'quote');
+  await expect.poll(lit).toEqual(['Quote', 'Scene Numbers']);
+  // The cursor stays in the script, so you can keep typing.
+  await page.keyboard.type('Heavy ');
+  expect((await linesOnPage(opened))[1]).toContain('Heavy');
+  await expect(icons.getByRole('button', { name: 'Shot' })).toHaveAttribute('title', /^Shot \(.+\)$/);
+  await icons.getByRole('button', { name: 'Lock Pages' }).click();
+  await expect.poll(lit).toEqual(['Quote', 'Scene Numbers', 'Lock Pages']);
+});

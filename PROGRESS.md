@@ -13,14 +13,15 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - **Scene → Lock Pages** keeps page numbers fixed. Extra pages become 2A, 2B and so on.
   - Automatic (MORE) and (CONT'D), and no stranded headings or names
   - A white page on a grey canvas
+- **Milestone B: icon toolbar**
+  - One row of line icons. The one for the line you're on is lit, and each shows its shortcut.
 
 ## In progress
 
-- **Milestone B:** icon toolbar
+- **Milestone C:** ribbon, dockable panels, saved workspaces
 
 ## Next
 
-- **C:** ribbon, dockable panels, saved workspaces
 - **D:** title page, credits, watermark, revisions, Final Draft and Fountain files
 - **E:** scene navigator, tags and tracker
 - **F:** Cleanup and shot list
