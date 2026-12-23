@@ -48,10 +48,11 @@ function Workspace({ app, session }: { app: App; session: Session }) {
 
 function OpenDialog({ app, session }: { app: App; session: Session | null }) {
   const dialog = useStore(app.dialog);
-  const close = () => {
-    app.dialog.set(null);
-    session?.editor.focus();
-  };
+  const close = () => app.dialog.set(null);
+  // Back to writing once a dialog has gone. While it's open, nothing behind it can be focused.
+  useEffect(() => {
+    if (!dialog) session?.editor.focus();
+  }, [dialog, session]);
   switch (dialog?.kind) {
     case 'message':
       return <MessageDialog title={dialog.title} text={dialog.text} onClose={close} />;
