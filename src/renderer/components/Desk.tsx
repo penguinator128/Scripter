@@ -72,10 +72,19 @@ function SuggestionList({ session }: { session: Session }) {
   const { suggestions } = useStore(editor.snapshot);
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
-    if (!suggestions || !list.current) return;
-    const { left, bottom } = editor.view.coordsAtPos(suggestions.from);
-    list.current.style.left = `${left}px`;
-    list.current.style.top = `${bottom + 4}px`;
+    if (!suggestions) return;
+    const place = () => {
+      const { style, offsetHeight, parentElement } = list.current!;
+      const { left, top, bottom } = editor.view.coordsAtPos(suggestions.from);
+      const gap = 4;
+      const fitsBelow = bottom + gap + offsetHeight <= parentElement!.getBoundingClientRect().bottom;
+      style.left = `${left}px`;
+      style.top = `${fitsBelow ? bottom + gap : top - gap - offsetHeight}px`;
+    };
+    place();
+    // Scrolling doesn't bubble, so this listens on the way down to whatever scrolls.
+    document.addEventListener('scroll', place, true);
+    return () => document.removeEventListener('scroll', place, true);
   }, [suggestions, editor]);
   if (!suggestions) return null;
   return (

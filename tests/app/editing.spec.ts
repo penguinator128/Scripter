@@ -209,6 +209,17 @@ test('offers names already in the script, and never fills one in by itself', asy
   await page.keyboard.type('sa');
   await page.keyboard.press('Tab');
   expect((await linesOnPage(opened)).at(-1)).toBe('SAM');
+
+  // At the bottom of the window, the list opens upwards so you can see all of it.
+  await page.keyboard.press('Enter');
+  for (let line = 0; line < 14; line++) await page.keyboard.type('More.\n');
+  await press(opened, 'Mod+3');
+  await page.keyboard.type('sa');
+  const list = (await page.getByRole('listbox', { name: 'Suggestions' }).boundingBox())!;
+  const typed = (await page.locator('.line').last().boundingBox())!;
+  const statusBar = (await page.locator('.status-bar').boundingBox())!;
+  expect(typed.y + typed.height).toBeGreaterThan(statusBar.y - 40);
+  expect(list.y + list.height).toBeLessThanOrEqual(typed.y);
 });
 
 test('Undo belongs to whatever you are typing in', async ({ openFile }) => {
