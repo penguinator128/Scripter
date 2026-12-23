@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -50,7 +51,10 @@ export async function start({ folder = newFolder(), args = [] }: OpenOptions): P
 /** Ends the app at once, the way a crash or a power cut would. Nothing gets a chance to save. */
 export async function stopSuddenly({ app }: OpenApp): Promise<void> {
   const stopped = app.waitForEvent('close');
-  app.process().kill('SIGKILL');
+  const running = app.process();
+  // On Windows, Playwright opens the app from a command window, so this stops that and the app too.
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', `${running.pid}`, '/T', '/F']);
+  else running.kill('SIGKILL');
   await stopped;
 }
 
