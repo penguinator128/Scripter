@@ -120,8 +120,16 @@ export class Session {
   }
 
   async #showSpellingMenu(menu: SpellingMenu): Promise<void> {
-    this.spellingMenu.set(menu);
+    // The menu waits a moment for its suggestions, so it doesn't change as you're about to click.
+    let isWaiting = true;
+    const open = () => {
+      if (isWaiting) this.spellingMenu.set(menu);
+      isWaiting = false;
+    };
+    const timer = setTimeout(open, 400);
     const suggestions = await this.editor.suggestSpellings(menu.mistake.word);
+    clearTimeout(timer);
+    open();
     if (this.spellingMenu.value === menu) this.spellingMenu.set({ ...menu, suggestions });
   }
 

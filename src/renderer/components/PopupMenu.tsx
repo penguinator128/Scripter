@@ -62,7 +62,8 @@ export function PopupMenu(props: {
       {message && <p>{message}</p>}
       {choices.map(({ name, run, separate }, index) => (
         <button
-          key={index}
+          // Never reused for another choice, so a click can't land on something that's just appeared.
+          key={`${name} ${choices.slice(0, index).filter((other) => other.name === name).length}`}
           role="menuitem"
           className={separate ? 'separate' : undefined}
           onClick={() => {
