@@ -1,13 +1,8 @@
 import type { Node } from 'prosemirror-model';
-import { elementChoices, type ElementType, isSpeech } from './elements';
-import { parseHeading } from './scenes';
-import { lineOf, textOf } from './schema';
-
-export interface Problem {
-  /** The line it's about. */
-  id: string;
-  message: string;
-}
+import { elementChoices, type ElementType, isSpeech } from '../script/elements';
+import { parseHeading } from '../script/scenes';
+import { lineOf, textOf } from '../script/schema';
+import type { Fix, Problem } from './kinds';
 
 /** Characters Courier Prime can print. A test checks this against the font itself. */
 const printable =
@@ -17,10 +12,19 @@ export function unprintable(text: string): string[] {
   return [...new Set(text)].filter((character) => !printable.test(character));
 }
 
+/** Whether you've written about a scene, so taking its heading out would lose something. */
+const hasDetails = (line: Node) => {
+  const { scene } = lineOf(line);
+  return scene !== null && Boolean(scene.synopsis || scene.notes || scene.label || scene.status || scene.tags.length);
+};
 const nameOf = (type: ElementType) => elementChoices.find(({ choice }) => choice === type)!.name;
 
+const add = (problems: Problem[], line: Node, subject: string, message: string, always: string, ...fixes: Fix[]) =>
+  void problems.push({ kind: 'layout', subject, line: lineOf(line).id, message, words: textOf(line).trim(), always, fixes });
+const makeAction: Fix = { name: 'Make It Action', do: 'element', type: 'action' };
+
 /** Points out layout slips. It never changes anything, and never judges the writing. */
-export function checkFormatting(doc: Node): Problem[] {
+export function checkLayout(doc: Node): Problem[] {
   const problems: Problem[] = [];
   doc.forEach((node, _pos, index) => {
     if (node.type.name === 'line') checkLines([node], index === doc.childCount - 1, problems);
@@ -50,44 +54,60 @@ export function checkFormatting(doc: Node): Problem[] {
   doc.descendants((node) => {
     if (node.type.name === 'line') order.set(lineOf(node).id, order.size);
   });
-  return problems.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  return problems.sort((a, b) => order.get(a.line!)! - order.get(b.line!)!);
 }
 
 function checkLines(lines: Node[], isLast: boolean, problems: Problem[]): void {
   for (const line of lines) {
-    const { id, type } = lineOf(line);
+    const { type } = lineOf(line);
     const text = textOf(line);
     if (!text.trim() || (type === 'parenthetical' && /^\(\s*\)$/.test(text))) {
       // An empty last line is just where you're about to type.
-      if (!isLast) problems.push({ id, message: `This ${nameOf(type)} is empty` });
+      if (isLast) continue;
+      const takeOut: Fix[] = hasDetails(line) ? [] : [{ name: 'Take It Out', do: 'remove' }];
+      add(problems, line, 'empty', `This ${nameOf(type)} is empty`, 'Empty Lines', ...takeOut);
       continue;
     }
-    if (type === 'scene') {
-      const { prefix, location } = parseHeading(text);
-      if (!prefix) problems.push({ id, message: "This heading doesn't start with INT. or EXT." });
-      else if (!location) problems.push({ id, message: 'This heading has no location' });
+    if (type === 'scene' && !parseHeading(text).prefix) {
+      add(
+        problems, line, 'prefix', 'This heading doesn’t start with INT. or EXT.', 'Headings Without INT. or EXT.',
+        { name: 'INT.', hint: 'It’s inside', do: 'start', text: 'INT. ' },
+        { name: 'EXT.', hint: 'It’s outside', do: 'start', text: 'EXT. ' },
+      );
     }
     const missing = unprintable(text);
     if (missing.length > 0) {
-      problems.push({ id, message: `Courier Prime can't print ${missing.join(' ')}` });
+      const what = missing.join(' ');
+      add(problems, line, `print ${what}`, `Courier Prime can’t print ${what}`, what);
     }
   }
 }
 
 function checkSpeech(lines: Node[], problems: Problem[]): void {
   lines.forEach((line, index) => {
-    const { id, type } = lineOf(line);
+    const { type } = lineOf(line);
     if (!textOf(line).trim()) return;
     const before = lines[index - 1] && lineOf(lines[index - 1]!).type;
     const after = lines[index + 1] && lineOf(lines[index + 1]!).type;
     if (type === 'character' && !isSpeech(after)) {
-      problems.push({ id, message: 'This character has no dialogue' });
+      add(
+        problems, line, 'silent', 'This character has no dialogue', 'Characters With No Dialogue',
+        { name: 'Add a Dialogue Line', do: 'add', type: 'dialogue' },
+        makeAction,
+      );
     }
     if (isSpeech(type) && before !== 'character' && !isSpeech(before)) {
-      problems.push({ id, message: `This ${nameOf(type)} has no character above it` });
+      add(
+        problems, line, 'nobody', `This ${nameOf(type)} has no character above it`, 'Speech With No Character Above It',
+        { name: 'Add a Character Line', do: 'add', type: 'character' },
+        makeAction,
+      );
     }
     if (type === 'parenthetical' && after !== 'dialogue') {
-      problems.push({ id, message: 'This parenthetical has no dialogue after it' });
+      add(
+        problems, line, 'trailing', 'This parenthetical has no dialogue after it', 'Parentheticals With Nothing After Them',
+        { ...makeAction, hint: 'It moves to the far left, and keeps its brackets' },
+      );
     }
   });
 }

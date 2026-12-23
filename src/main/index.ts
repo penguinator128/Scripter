@@ -260,6 +260,12 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('check-for-updates', checkForUpdates);
     ipcMain.on('show-licences', () => void showLicences());
     ipcMain.on('show-guide', () => void shell.openExternal(guidePage).catch(() => {}));
+    ipcMain.on('edit', ({ sender }, action: string) => {
+      if (action === 'cut') sender.cut();
+      if (action === 'copy') sender.copy();
+      if (action === 'paste') sender.paste();
+      if (action === 'paste-plain') sender.pasteAndMatchStyle();
+    });
     projects.listen();
 
     showMenu();

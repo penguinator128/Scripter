@@ -25,8 +25,19 @@ export function eachLine(doc: Node, callback: (line: Node, pos: number) => void)
   });
 }
 
+/** Finds a line, or an omitted scene, by its ID. */
+export function findNode(doc: Node, id: string): { node: Node; pos: number } | null {
+  let found: { node: Node; pos: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (!found && node.attrs.id === id) found = { node, pos };
+    return !found && node.type.name !== 'line';
+  });
+  return found;
+}
+
 const headingTags = ['Flashback', 'Dream', 'Montage'];
-const saysVoiceover = (line: Node) => lineOf(line).vo || /\(\s*v\.?\s?o\.?\s*\)/i.test(textOf(line));
+/** Whether a character's name has a V.O. marker, or says so in brackets. */
+export const saysVoiceover = (line: Node) => lineOf(line).vo || /\(\s*v\.?\s?o\.?\s*\)/i.test(textOf(line));
 
 export function listScenes(doc: Node): Scene[] {
   const scenes: Scene[] = [];
@@ -97,9 +108,24 @@ export function parseHeading(text: string): Heading {
   };
 }
 
+/** Where the place is in a heading, between INT. and the time of day. */
+export function locationIn(heading: string): { from: number; to: number } {
+  const prefix = headingPrefix.exec(heading)?.[0].length ?? 0;
+  const rest = heading.slice(prefix);
+  const from = prefix + rest.length - rest.trimStart().length;
+  return { from, to: from + parseHeading(heading).location.length };
+}
+
+/** Where somebody's name is in a character cue, without (O.S.) and so on. */
+export function nameIn(cue: string): { from: number; to: number } {
+  const name = cue.replace(/(\s*\([^)]*\)?)+\s*$/, '').trimEnd();
+  return { from: name.length - name.trimStart().length, to: name.length };
+}
+
 /** SAM from "Sam (O.S.)", so every way of cueing someone counts as the same person. */
 export function characterName(cue: string): string {
-  return capitals(cue.replace(/(\s*\([^)]*\)?)+\s*$/, '').trim());
+  const { from, to } = nameIn(cue);
+  return capitals(cue.slice(from, to));
 }
 
 /** A character cue as it's printed, such as NARRATOR (V.O.). */

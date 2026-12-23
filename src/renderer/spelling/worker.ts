@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import nspell, { type Dictionary } from 'nspell';
+import { closestFirst } from './closest';
 
 export type Language = 'au' | 'gb' | 'us';
 export type Request =
@@ -63,6 +64,6 @@ self.onmessage = async ({ data }: MessageEvent<Request>) => {
   const reply: Reply =
     data.kind === 'check'
       ? { kind: 'checked', results: data.words.map((word) => [word, isRight(word, ready)]) }
-      : { kind: 'suggested', word: data.word, suggestions: ready.suggest(straighten(data.word)).slice(0, 6) };
+      : { kind: 'suggested', word: data.word, suggestions: closestFirst(data.word, ready.suggest(straighten(data.word))).slice(0, 6) };
   self.postMessage(reply);
 };

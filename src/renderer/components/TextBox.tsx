@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { Session } from '../session';
 
 /** A text box that passes on what you typed when you pause or leave it, as one step to undo. */
@@ -27,8 +27,9 @@ export function TextBox(props: {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   change.current = onChange;
 
-  // Follows changes made elsewhere, such as Undo, without touching anything you're typing.
-  useEffect(() => {
+  // Follows changes made elsewhere, such as Undo, without touching anything you're typing. It can't
+  // wait, or on a busy computer it might put back words you've already typed more after.
+  useLayoutEffect(() => {
     if (value === passedOn.current) return;
     passedOn.current = value;
     box.current!.value = value;

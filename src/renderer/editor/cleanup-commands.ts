@@ -1,8 +1,8 @@
 import type { Node } from 'prosemirror-model';
 import { type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
-import { type Notes, type Result, toNode } from '../../shared/cleanup/cleanup';
+import { type Notes, type Result, titleKey, toNode } from '../../shared/cleanup/cleanup';
 import { lineFrom, plainRun } from '../../shared/convert/inline';
-import { listScenes } from '../../shared/script/scenes';
+import { findNode, listScenes } from '../../shared/script/scenes';
 import { lineOf, newLine, settingsOf, textOf } from '../../shared/script/schema';
 import type { ShotColumn } from '../../shared/script/shot-list';
 import { changeCell, gatherShots } from '../../shared/script/shots';
@@ -19,6 +19,8 @@ export function applyCleanup(
   results: Result[],
   details: ShotAnswers,
   removeEmpty: boolean,
+  /** Titles such as "Ms Jones" that you've said aren't shots, so they aren't asked about again. */
+  titles: string[] = [],
 ): Transaction | null {
   const byLine = new Map<string, Result[]>();
   for (const result of results) {
@@ -59,10 +61,14 @@ export function applyCleanup(
       });
     }
   });
-  if (!hasChanged) return null;
+  const { ignored } = settingsOf(state.doc);
+  const added = titles.map(titleKey).filter((key) => !ignored.includes(key));
+  if (!hasChanged && added.length === 0) return null;
   if (nodes.length === 0) nodes.push(newLine('action'));
 
-  const tr = state.tr.replaceWith(0, state.doc.content.size, nodes);
+  const tr = state.tr;
+  if (hasChanged) tr.replaceWith(0, state.doc.content.size, nodes);
+  if (added.length > 0) tr.setDocAttribute('ignored', [...ignored, ...added]);
   const scenes = listScenes(tr.doc);
   let list = settingsOf(tr.doc).shotList;
   for (const [key, cells] of Object.entries(details)) {
@@ -73,9 +79,14 @@ export function applyCleanup(
       if (text) list = changeCell(list, gatherShots(tr.doc, scenes, list), id, column as ShotColumn, text);
     }
   }
-  tr.setDocAttribute('shotList', list);
-  const { head } = state.selection;
-  return tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(head, tr.doc.content.size))));
+  if (list !== settingsOf(tr.doc).shotList) tr.setDocAttribute('shotList', list);
+  // The cursor stays in the same words, even with new lines above them.
+  const { $head } = state.selection;
+  const line = findNode(tr.doc, $head.parent.attrs.id);
+  if (line?.node.type.name === 'line') {
+    return tr.setSelection(TextSelection.create(tr.doc, line.pos + 1 + Math.min($head.parentOffset, line.node.content.size)));
+  }
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min($head.pos, tr.doc.content.size))));
 }
 
 const withAttributes = (node: Node, attributes: object): Node =>
@@ -107,11 +118,7 @@ export function restoreOriginal(state: EditorState): Transaction | null {
 
 /** Fills in who's speaking on a line that didn't say. */
 export function nameSpeaker(state: EditorState, id: string, name: string): Transaction | null {
-  if (!name.trim()) return null;
-  let found = -1;
-  state.doc.descendants((node, pos) => {
-    if (node.attrs.id === id) found = pos;
-    return found < 0;
-  });
-  return found < 0 ? null : state.tr.insertText(name.trim(), found + 1, found + 1 + state.doc.nodeAt(found)!.content.size);
+  const found = findNode(state.doc, id);
+  if (!name.trim() || !found) return null;
+  return state.tr.insertText(name.trim(), found.pos + 1, found.pos + 1 + found.node.content.size);
 }

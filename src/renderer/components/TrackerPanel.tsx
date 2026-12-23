@@ -6,6 +6,7 @@ import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { formatCount } from './format';
+import { SceneChips } from './inspector/PeopleSections';
 
 /** The whole script at a glance: how long it is, who's in it, and where. */
 export function TrackerPanel({ app, session }: { app: App; session: Session }) {
@@ -18,7 +19,7 @@ export function TrackerPanel({ app, session }: { app: App; session: Session }) {
     return eighths(scene) > eighths(best) ? scene : best;
   }, null);
 
-  const list = (title: string, appearances: Appearance[], empty: string) => (
+  const list = (title: string, kind: 'character' | 'location', appearances: Appearance[], empty: string) => (
     <section>
       <h4>
         {title} <span className="quiet">{appearances.length || ''}</span>
@@ -27,26 +28,14 @@ export function TrackerPanel({ app, session }: { app: App; session: Session }) {
       <ul className="tracker-list">
         {appearances.map(({ name, scenes: here, mentioned, speeches }) => (
           <li key={name}>
-            <span>{name}</span>
+            <button className="link" data-tip="See it in the Inspector" onClick={() => app.inspect({ kind, name })}>
+              {name}
+            </button>
             <small className="quiet">
               {formatCount(here.length, 'scene')}
               {speeches > 0 && `, ${formatCount(speeches, 'speech', 'speeches')}`}
             </small>
-            <span className="chips">
-              {[...here, ...mentioned]
-                .sort((a, b) => a.from - b.from)
-                .map((scene) => (
-                  <button
-                    key={scene.id}
-                    className={mentioned.includes(scene) ? 'chip faint' : 'chip'}
-                    data-tip={`${scene.heading}${mentioned.includes(scene) ? ' (named in the action)' : ''}`}
-                    aria-label={`Scene ${scene.number}, ${scene.heading}`}
-                    onClick={() => app.goToScene(scene.id)}
-                  >
-                    {scene.number}
-                  </button>
-                ))}
-            </span>
+            <SceneChips app={app} scenes={here} mentioned={mentioned} />
           </li>
         ))}
       </ul>
@@ -74,8 +63,8 @@ export function TrackerPanel({ app, session }: { app: App; session: Session }) {
           Longest scene: {longest.number}, {formatEighths(layout.scenes.get(longest.id)!.eighths)} pages
         </p>
       )}
-      {list('Characters', characters, 'Anyone who speaks is listed here, with the scenes they’re in.')}
-      {list('Locations', locations, 'The places in your scene headings are listed here.')}
+      {list('Characters', 'character', characters, 'Anyone who speaks is listed here, with the scenes they’re in.')}
+      {list('Locations', 'location', locations, 'The places in your scene headings are listed here.')}
     </div>
   );
 }

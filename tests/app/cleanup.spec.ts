@@ -75,8 +75,8 @@ test('every question can be skipped, and names can be filled in later', async ({
   ]);
   await expect(page.locator('[data-unassigned]')).toHaveCount(2);
 
-  await clickMenu(opened, 'View > Panels > Formatting');
-  await expect(page.getByRole('heading', { name: 'Needs info' })).toBeVisible();
+  await clickMenu(opened, 'View > Panels > Checks');
+  await expect(page.getByRole('heading', { name: 'Missing Details' })).toBeVisible();
   await page.getByLabel('Who’s speaking').first().fill('Kim');
   await page.getByLabel('Who’s speaking').first().press('Enter');
   await expect(page.locator('[data-unassigned]')).toHaveCount(1);
@@ -97,8 +97,9 @@ test('the shot list can be edited, and asks before taking changes from the scrip
   await page.locator('.line', { hasText: 'CU phone' }).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' ringing');
-  await expect(page.getByText('Update available')).toBeVisible();
-  await page.getByRole('button', { name: 'Keep Mine' }).click();
+  const list = page.getByRole('region', { name: 'Shot List' });
+  await expect(list.getByText('Update available')).toBeVisible();
+  await list.getByRole('button', { name: 'Keep Mine' }).click();
   await expect(page.getByText('Update available')).toHaveCount(0);
   await expect(page.getByLabel('Notes, shot 1')).toHaveValue('Borrow a phone');
 

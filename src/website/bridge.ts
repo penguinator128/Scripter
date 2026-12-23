@@ -323,6 +323,10 @@ export class BrowserBridge implements Bridge {
     window.open('licences.txt', '_blank', 'noopener');
   }
 
+  edit(): boolean {
+    return false;
+  }
+
   showGuide(): void {
     window.open(`${homepage}#readme`, '_blank', 'noopener');
   }

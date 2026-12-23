@@ -1,9 +1,9 @@
-import { closeHistory } from 'prosemirror-history';
 import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { capitals, extensions } from '../../../shared/script/elements';
 import { characterName, eachLine, headingPrefix, parseHeading } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
+import { dispatchAlone } from '../one-step';
 
 /** What's being offered, which decides what happens once it's used. */
 type Kind = 'name' | 'extension' | 'place' | 'time';
@@ -90,8 +90,7 @@ export function accept(view: EditorView, index: number): void {
   const current = key.getState(view.state);
   const item = current?.items[index];
   if (!current || item === undefined) return;
-  // Its own step to undo, so one Undo gives back what you typed.
-  const tr = closeHistory(view.state.tr);
+  const { tr } = view.state;
   const line = view.state.doc.resolve(current.from);
   const pos = line.before();
   if (item === '(V.O.)' && lineOf(line.parent).type === 'character') {
@@ -103,7 +102,7 @@ export function accept(view: EditorView, index: number): void {
     // A name typed on a new line is someone about to speak.
     if (current.kind === 'name') tr.setNodeAttribute(pos, 'type', 'character');
   }
-  view.dispatch(tr.setMeta(key, dismiss).scrollIntoView());
+  dispatchAlone(view, tr.setMeta(key, dismiss).scrollIntoView());
 }
 
 function suggest(state: EditorState): Suggestions | null {

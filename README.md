@@ -104,7 +104,7 @@ Hover over any icon to see its shortcut.
 1. Type or paste your notes, such as `VO - I kept waiting` or `shot: gold text on black`
 2. Click **Cleanup** and choose how much to sort
 3. Answer what you like and skip the rest
-   - Names you skip wait under **Needs info** in the Formatting panel
+   - Names you skip wait under **Missing Details** in the Checks panel
 4. Check the before and after, untick anything you don't want, then click **Apply**
    - A backup is saved first, and one Undo puts it all back
 

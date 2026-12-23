@@ -15,7 +15,8 @@ import type { Preferences } from '../shared/preferences';
 import { count } from '../shared/script/scenes';
 import { settingsOf } from '../shared/script/schema';
 import { hasTitlePage } from '../shared/script/title-page';
-import { ScriptEditor, type SpellingMenu } from './editor/script-editor';
+import { type Pasted, ScriptEditor, type ScriptMenu } from './editor/script-editor';
+import type { Inspected } from './inspected';
 import { addPictures, pictureBytes } from './pictures';
 import { Store } from './store';
 
@@ -34,7 +35,12 @@ export class Session {
   /** What's in the film, apart from the words. */
   readonly index: Store<FilmIndex>;
   readonly status: Store<SaveStatus>;
-  readonly spellingMenu = new Store<SpellingMenu | null>(null);
+  /** What you've right-clicked in the script, while its menu is open. */
+  readonly scriptMenu = new Store<ScriptMenu | null>(null);
+  /** What the Inspector is showing. */
+  readonly inspected = new Store<Inspected>({ kind: 'cursor' });
+  /** Called when you've pasted something that could be formatted. */
+  onRoughPaste: (pasted: Pasted) => void = () => {};
   /** Panels with something typed but not yet passed on add themselves here. */
   readonly unfinished = new Set<() => void>();
   /** The script that's open. Opening another one in the film swaps in a new editor. */
@@ -103,10 +109,17 @@ export class Session {
       doc,
       preferences: () => this.preferences.value,
       onChange: () => this.#touch(),
-      onMistakeClick: (mistake, x, y) => void this.#showSpellingMenu({ mistake, x, y, suggestions: null }),
+      onMenu: (menu) => void this.#showMenu(menu),
+      onRoughPaste: (pasted) => this.onRoughPaste(pasted),
     });
     if (place && this.preferences.value.openAtPlace) editor.goToPlace(place);
     return editor;
+  }
+
+  /** Shows something in the Inspector, or goes back to following the cursor. */
+  inspect(what: Inspected): void {
+    if (what.kind === 'cursor' && this.inspected.value.kind === 'cursor') return;
+    this.inspected.set(what);
   }
 
   /** Puts the cursor where you were last writing, even if scripts usually open at the start. */
@@ -154,6 +167,7 @@ export class Session {
     this.#text = writeScript(doc).text;
     const next = this.#edit(doc, this.index.value.scripts.find((one) => one.id === id)!);
     this.#changeIndex({ open: id }, false);
+    this.inspected.set({ kind: 'cursor' });
     this.editing.set(next);
     before.close();
   }
@@ -468,18 +482,19 @@ export class Session {
     this.#timer = setTimeout(() => void this.#save(Date.now() >= this.#nextFull), time);
   }
 
-  async #showSpellingMenu(menu: SpellingMenu): Promise<void> {
+  async #showMenu(menu: ScriptMenu): Promise<void> {
+    if (!menu.mistake) return this.scriptMenu.set(menu);
     // The menu waits a moment for its suggestions, so it doesn't change as you're about to click.
     let isWaiting = true;
     const open = () => {
-      if (isWaiting) this.spellingMenu.set(menu);
+      if (isWaiting) this.scriptMenu.set(menu);
       isWaiting = false;
     };
     const timer = setTimeout(open, 400);
     const suggestions = await this.editor.suggestSpellings(menu.mistake.word);
     clearTimeout(timer);
     open();
-    if (this.spellingMenu.value === menu) this.spellingMenu.set({ ...menu, suggestions });
+    if (this.scriptMenu.value === menu) this.scriptMenu.set({ ...menu, suggestions });
   }
 
   /** Stops looking after the film. Save first. */

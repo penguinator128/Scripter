@@ -12,19 +12,21 @@ import {
 } from 'prosemirror-state';
 import { DocAttrStep } from 'prosemirror-transform';
 import { EditorView } from 'prosemirror-view';
-import { choiceFor, type ElementChoice, type Extension } from '../../shared/script/elements';
+import { readNotes, shape } from '../../shared/cleanup/cleanup';
 import { filmSettingsOf } from '../../shared/film/film';
 import type { Preferences } from '../../shared/preferences';
+import { choiceFor, type ElementChoice, type Extension } from '../../shared/script/elements';
 import type { Layout } from '../../shared/script/layout';
 import { headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
 import { filmSettings, lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
+import { dispatchAlone } from './one-step';
 import { plainText } from './plain-text';
 import { currentLineMark } from './plugins/current-line';
 import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
 import { permanentIds } from './plugins/ids';
-import { acceptOffer, type Offer, offerIn, offers } from './plugins/offers';
+import { acceptOffer, type Offer, offerIn, offers, refuseOffer } from './plugins/offers';
 import { emptyLineHints, layoutOf, pages } from './plugins/pages';
 import { markRevisions, unmarked } from './plugins/revisions';
 import { setSpotlight, spotlight } from './plugins/spotlight';
@@ -35,13 +37,13 @@ import { typeSmartly } from './smart-quotes';
 import {
   changeWithTab,
   currentLine,
-  elementFromTyping,
   enterWith,
   insertLineBreak,
   removeVoiceoverMark,
   setElement,
   toggleDual,
   toggleExtension,
+  typeElement,
 } from './typing';
 
 /** Everything the panels need to draw themselves. There's one script, and this describes it. */
@@ -59,10 +61,14 @@ export interface ScriptSnapshot {
   find: FindState;
 }
 
-export interface SpellingMenu {
-  mistake: Mistake;
+/** What you've right-clicked in the script, and where. */
+export interface ScriptMenu {
   x: number;
   y: number;
+  /** The line it's in. */
+  line: string;
+  mistake: Mistake | null;
+  /** Null while it's still looking. */
   suggestions: string[] | null;
 }
 
@@ -71,7 +77,16 @@ interface EditorOptions {
   /** Read each time it's needed, so changing a setting works straight away. */
   preferences: () => Preferences;
   onChange: () => void;
-  onMistakeClick: (mistake: Mistake, x: number, y: number) => void;
+  onMenu: (menu: ScriptMenu) => void;
+  /** Some plain text has gone in, and at least one line of it looks like it could be formatted. */
+  onRoughPaste: (pasted: Pasted) => void;
+}
+
+/** Where some text was pasted, and which of its lines had a gap before them. */
+export interface Pasted {
+  from: number;
+  to: number;
+  spaced: ReadonlySet<string>;
 }
 
 type MarkName = 'bold' | 'italic' | 'underline';
@@ -81,7 +96,7 @@ export class ScriptEditor {
   readonly snapshot: Store<ScriptSnapshot>;
   readonly #speller: Speller;
 
-  constructor(options: EditorOptions) {
+  constructor(private readonly options: EditorOptions) {
     const { preferences } = options;
     const isAutomatic = () => preferences().detection === 'automatic';
     this.#speller = new Speller(preferences().dictionary, () => {
@@ -92,7 +107,7 @@ export class ScriptEditor {
       selection: Selection.atStart(options.doc),
       plugins: [
         suggestions(() => preferences().autocomplete),
-        offers(() => preferences().detection === 'ask'),
+        offers(() => preferences().detection),
         keymap({
           Enter: enterWith(isAutomatic),
           'Shift-Enter': insertLineBreak,
@@ -124,28 +139,38 @@ export class ScriptEditor {
         if (tr.docChanged) options.onChange();
       },
       handleTextInput: (view, from, to, text) => {
-        const tr = elementFromTyping(view.state, from, to, text, isAutomatic());
-        if (tr) view.dispatch(tr.scrollIntoView());
-        return tr !== null || (preferences().smartQuotes && typeSmartly(view, from, to, text));
+        if (typeElement(view, from, to, text, isAutomatic())) return true;
+        return preferences().smartQuotes && typeSmartly(view, from, to, text);
       },
       handlePaste: (view, event) => {
         // Text from other apps comes in as plain words, without their fonts and layout.
-        const html = event.clipboardData?.getData('text/html');
+        const html = event.clipboardData?.getData('text/html') ?? '';
         const text = event.clipboardData?.getData('text/plain');
-        if (!html || !text || html.includes('data-pm-slice')) return false;
-        return view.pasteText(text);
+        if (!text || html.includes('data-pm-slice')) return false;
+        // Holding Shift means you only want the words. Shift+Insert is another way to paste.
+        const { shiftKey, lastKeyCode } = (view as unknown as { input: { shiftKey: boolean; lastKeyCode: number } }).input;
+        this.pasteWords(text, !shiftKey || lastKeyCode === 45);
+        return true;
       },
       clipboardTextParser: (text, $context) => parsePlainText(text, $context.parent),
       clipboardTextSerializer: (slice) => plainText(slice.content),
       handleScrollToSelection: (view) => preferences().typewriter && centreCursor(view),
       handleDOMEvents: {
         contextmenu: (view, event) => {
+          // Holding a finger down selects words, and brings up the device's own choices for them.
+          if ((event as PointerEvent).pointerType === 'touch') return false;
           const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          const mistake = place && mistakeAt(view.state, place.pos);
-          if (!mistake) return false;
+          const line = place && view.state.doc.resolve(place.pos).parent;
+          if (!place || line?.type.name !== 'line') return false;
           event.preventDefault();
-          const word = view.coordsAtPos(mistake.from);
-          options.onMistakeClick(mistake, word.left, word.bottom + 4);
+          // Keeps what you've selected if you clicked inside it. Otherwise the cursor goes where you clicked.
+          const { selection, tr } = view.state;
+          const isInside = !selection.empty && selection.from <= place.pos && place.pos <= selection.to;
+          if (!isInside) view.dispatch(tr.setSelection(TextSelection.create(tr.doc, place.pos)));
+          const mistake = mistakeAt(view.state, place.pos);
+          const word = mistake && view.coordsAtPos(mistake.from);
+          const [x, y] = word ? [word.left, word.bottom + 4] : [event.clientX, event.clientY];
+          options.onMenu({ x, y, line: line.attrs.id, mistake, suggestions: mistake ? null : [] });
           return true;
         },
       },
@@ -161,14 +186,24 @@ export class ScriptEditor {
     return this.view.state.doc;
   }
 
-  /** Applies a change to the script. Null means there was nothing to do. */
+  /** Puts in plain text, a line at a time, then offers to format it if there's anything to format. */
+  pasteWords(text: string, canFormat = true): void {
+    const { from } = this.state.selection;
+    if (!this.view.pasteText(text) || !canFormat) return;
+    const { detection, formatPastes } = this.options.preferences();
+    if (detection === 'off' || !formatPastes) return;
+    const pasted = readPaste(this.state, from, text);
+    if (pasted) this.options.onRoughPaste(pasted);
+  }
+
+  /** Applies a change to the script, as one step to undo. Null means there was nothing to do. */
   apply(change: Transaction | null): boolean {
-    if (change) this.view.dispatch(change);
+    if (change) dispatchAlone(this.view, change);
     return change !== null;
   }
 
   run(command: EditorCommand): boolean {
-    return command(this.view.state, this.view.dispatch, this.view);
+    return command(this.view.state, (change) => dispatchAlone(this.view, change), this.view);
   }
 
   focus(): void {
@@ -197,6 +232,7 @@ export class ScriptEditor {
   toggleMark = (mark: MarkName) => this.run(toggleMark(schema.marks[mark]));
   acceptSuggestion = (index: number) => accept(this.view, index);
   acceptOffer = () => acceptOffer(this.view);
+  refuseOffer = () => refuseOffer(this.view);
 
   changeSettings(change: Partial<ScriptSettings>): void {
     const tr = this.state.tr;
@@ -252,10 +288,10 @@ export class ScriptEditor {
     this.#scrollToSelection();
   }
 
-  /** Lights up a line and brings it into view, without moving your cursor. */
-  light(id: string | null): void {
-    this.apply(setSpotlight(this.state, id));
-    if (id) this.view.dom.querySelector('.spotlight')?.scrollIntoView({ block: 'center' });
+  /** Lights up some lines and brings them into view, without moving your cursor. */
+  light(ids: string[]): void {
+    this.apply(setSpotlight(this.state, ids));
+    this.view.dom.querySelector('.spotlight')?.scrollIntoView({ block: 'center' });
   }
 
   /** Brings your place into view when a script opens. False when that's just the first line. */
@@ -334,13 +370,31 @@ function describe(state: EditorState, before: ScriptSnapshot | null): ScriptSnap
   };
 }
 
+const linesIn = (text: string) => text.split(/\r\n?|\n/).map((part) => part.trimEnd());
+
+/** Looks at several lines of plain text that have just gone in. Null when there's nothing to format. */
+function readPaste({ doc, selection }: EditorState, from: number, text: string): Pasted | null {
+  const lines = linesIn(text);
+  const ids: string[] = [];
+  const to = selection.head;
+  doc.nodesBetween(from, to, (node) => {
+    if (node.type.name === 'line') ids.push(node.attrs.id);
+  });
+  const words = lines.flatMap((line, index) => (line.trim() ? [index] : []));
+  if (words.length < 2 || words.length !== ids.length) return null;
+  // Blank lines aren't kept, but they say a lot about what belongs together.
+  const spaced = new Set(ids.filter((_id, index) => index > 0 && words[index]! - words[index - 1]! > 1));
+  const pasted = { from, to, spaced };
+  const isRough = shape(readNotes(doc, from, to, pasted), {}).some(
+    ({ isChange, finding }) => isChange || finding.confidence === 'unsure',
+  );
+  return isRough ? pasted : null;
+}
+
 /** Each line of plain text becomes a line in the script. Only INT. and EXT. are recognised. */
 function parsePlainText(text: string, line: Node): Slice {
   const isInsideLine = line.type.name === 'line';
-  const lines = text
-    .split(/\r\n?|\n/)
-    .map((part) => part.trimEnd())
-    .filter((part) => part.trim());
+  const lines = linesIn(text).filter((part) => part.trim());
   if (lines.length === 1 && isInsideLine) {
     return new Slice(Fragment.from(schema.text(lines[0]!)), 0, 0);
   }

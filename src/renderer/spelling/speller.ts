@@ -6,7 +6,9 @@ export class Speller {
   readonly #results = new Map<string, boolean>();
   readonly #asked = new Set<string>();
   readonly #waiting = new Set<string>();
-  readonly #suggestions = new Map<string, (suggestions: string[]) => void>();
+  /** What it's suggested for each word, and the ones still on their way. */
+  readonly #suggested = new Map<string, Promise<string[]>>();
+  readonly #expected = new Map<string, (suggestions: string[]) => void>();
   #isScheduled = false;
 
   constructor(
@@ -20,6 +22,9 @@ export class Speller {
     this.stop();
     this.#results.clear();
     this.#asked.clear();
+    for (const answer of this.#expected.values()) answer([]);
+    this.#expected.clear();
+    this.#suggested.clear();
   }
 
   /** False while the answer isn't known yet. It's called again once it is. */
@@ -35,10 +40,12 @@ export class Speller {
   }
 
   suggest(word: string): Promise<string[]> {
-    return new Promise((resolve) => {
-      this.#suggestions.set(word, resolve);
-      this.#send({ kind: 'suggest', word });
-    });
+    const known = this.#suggested.get(word);
+    if (known) return known;
+    const answer = new Promise<string[]>((resolve) => this.#expected.set(word, resolve));
+    this.#suggested.set(word, answer);
+    this.#send({ kind: 'suggest', word });
+    return answer;
   }
 
   stop(): void {
@@ -67,8 +74,8 @@ export class Speller {
 
   #receive(reply: Reply): void {
     if (reply.kind === 'suggested') {
-      this.#suggestions.get(reply.word)?.(reply.suggestions);
-      this.#suggestions.delete(reply.word);
+      this.#expected.get(reply.word)?.(reply.suggestions);
+      this.#expected.delete(reply.word);
       return;
     }
     for (const [word, isRight] of reply.results) this.#results.set(word, isRight);

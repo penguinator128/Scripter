@@ -149,6 +149,8 @@ export interface Bridge {
   showLicences(): void;
   /** Opens the guide in a web browser. */
   showGuide(): void;
+  /** Cuts, copies or pastes in whatever has the cursor. False on the website, which has its own way. */
+  edit(action: 'cut' | 'copy' | 'paste' | 'paste-plain'): boolean;
   /** When this film was last kept somewhere else, if it's time for a reminder. Only on the website. */
   needsCopy(film: number): Promise<{ since: number | null } | null>;
 

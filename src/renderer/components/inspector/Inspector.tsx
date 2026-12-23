@@ -1,0 +1,208 @@
+import type { Node } from 'prosemirror-model';
+import type { EditorState } from 'prosemirror-state';
+import { choiceFor, elementChoices } from '../../../shared/script/elements';
+import { characterName, findNode } from '../../../shared/script/scenes';
+import { lineOf, textOf } from '../../../shared/script/schema';
+import type { App } from '../../app';
+import { currentLine } from '../../editor/typing';
+import type { Inspected } from '../../inspected';
+import type { Session } from '../../session';
+import { useStore } from '../../store';
+import { useShots } from '../shot-parts';
+import { FrameSection, LinkSection, nodeName, NodeSection, useBoard } from './BoardSections';
+import { LineSection, SeveralLines } from './LineSection';
+import { Overview } from './Overview';
+import { CharacterSection, LocationSection } from './PeopleSections';
+import { SceneSection } from './SceneSection';
+import { ShotSection } from './ShotSection';
+
+export interface PartProps {
+  app: App;
+  session: Session;
+}
+
+/** Everything about whatever you've clicked. In the script, that's the line you're on and its scene. */
+export function Inspector({ app, session }: PartProps) {
+  const { scenes } = useStore(session.editor.snapshot);
+  const inspected = useStore(session.inspected);
+  const board = useBoard(session, 'board' in inspected ? inspected.board : null);
+  const { shots } = useShots(session);
+  const shared = { app, session };
+
+  // Anything that's since been deleted leaves the Inspector following the cursor.
+  switch (inspected.kind) {
+    case 'script':
+      return (
+        <Parts {...shared} path={[]}>
+          <Overview {...shared} />
+        </Parts>
+      );
+    case 'scene': {
+      const scene = scenes.find(({ id }) => id === inspected.id);
+      if (!scene) break;
+      return (
+        <Parts {...shared} path={[[`Scene ${scene.number}`]]}>
+          <SceneSection key={`scene ${scene.id}`} {...shared} scene={scene} />
+        </Parts>
+      );
+    }
+    case 'shot': {
+      const shot = shots.find(({ id }) => id === inspected.id);
+      if (!shot) break;
+      const scene = scenes.find(({ id }) => id === shot.sceneId);
+      return (
+        <Parts {...shared} path={[...(scene ? [sceneStep(scene)] : []), [`Shot ${shot.number}`]]}>
+          <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />
+        </Parts>
+      );
+    }
+    case 'character':
+    case 'location': {
+      const Part = inspected.kind === 'character' ? CharacterSection : LocationSection;
+      return (
+        <Parts {...shared} path={[[inspected.name]]}>
+          <Part key={inspected.name} {...shared} name={inspected.name} />
+        </Parts>
+      );
+    }
+    case 'node': {
+      const node = board?.nodes.find(({ id }) => id === inspected.id);
+      if (!board || !node) break;
+      const scene = node.kind === 'scene' ? scenes.find(({ id }) => id === node.link) : undefined;
+      const shot = node.kind === 'shot' ? shots.find(({ line }) => line !== null && line === node.link) : undefined;
+      const name = node.kind === 'character' ? characterName(node.text) : '';
+      return (
+        <Parts {...shared} path={[[board.name], [nodeName(node, scenes)]]}>
+          <NodeSection key={node.id} {...shared} board={board} node={node} />
+          {scene && <SceneSection key={`scene ${scene.id}`} {...shared} scene={scene} />}
+          {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}
+          {name && scenes.some(({ characters }) => characters.includes(name)) && <CharacterSection key={name} {...shared} name={name} />}
+        </Parts>
+      );
+    }
+    case 'link': {
+      const link = board?.links.find(({ id }) => id === inspected.id);
+      if (!board || !link) break;
+      return (
+        <Parts {...shared} path={[[board.name], ['Connection']]}>
+          <LinkSection key={link.id} {...shared} board={board} link={link} />
+        </Parts>
+      );
+    }
+    case 'frame': {
+      const frame = board?.frames.find(({ id }) => id === inspected.id);
+      if (!board || !frame) break;
+      return (
+        <Parts {...shared} path={[[board.name], [frame.name || 'Frame']]}>
+          <FrameSection key={frame.id} {...shared} board={board} frame={frame} />
+        </Parts>
+      );
+    }
+  }
+  return <AtCursor {...shared} />;
+}
+
+// A heading and its scene share an ID, and so do a shot and its line, so every key below says what it's for.
+type Step = [name: string, goes?: Inspected];
+const sceneStep = ({ id, number }: { id: string; number: string }): Step => [`Scene ${number}`, { kind: 'scene', id }];
+
+/** Where this is, and a way back out: Script, then the scene, then what you've clicked. */
+function Parts({ app, session, path, children }: PartProps & { path: Step[]; children: React.ReactNode }) {
+  const inspected = useStore(session.inspected);
+  const steps: Step[] = [['Script', { kind: 'script' }], ...path];
+  return (
+    <div className="inspector">
+      <nav aria-label="Where this is">
+        {steps.map(([name, goes], index) =>
+          goes && index < steps.length - 1 ? (
+            <span key={index}>
+              <button className="link" onClick={() => app.inspect(goes)}>
+                {name}
+              </button>
+              <span className="quiet"> › </span>
+            </span>
+          ) : (
+            <span key={index} aria-current="true">
+              {name}
+              {index < steps.length - 1 && <span className="quiet"> › </span>}
+            </span>
+          ),
+        )}
+        {inspected.kind !== 'cursor' && (
+          <button className="link" data-tip="Follow the cursor again" onClick={() => app.inspect({ kind: 'cursor' })}>
+            Back to Your Line
+          </button>
+        )}
+      </nav>
+      {children}
+    </div>
+  );
+}
+
+/** Every line in what you've selected. */
+function linesIn({ doc, selection }: EditorState): Node[] {
+  const lines: Node[] = [];
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (node.type.name === 'line') lines.push(node);
+    return node.type.name !== 'omitted';
+  });
+  return lines;
+}
+
+/** What the cursor's in: the line, whatever it says about a shot or somebody speaking, then the scene. */
+function AtCursor(shared: PartProps) {
+  const { editor } = shared.session;
+  const { doc, scene, scenes } = useStore(editor.snapshot);
+  const { shots } = useShots(shared.session);
+  const { state } = editor;
+  const line = currentLine(state)?.node;
+  const lines = linesIn(state);
+  const sceneSection = scene && <SceneSection key={`scene ${scene.id}`} {...shared} scene={scene} />;
+  const start = scene ? [sceneStep(scene)] : [];
+
+  if (lines.length > 1) {
+    return (
+      <Parts {...shared} path={[...start, [`${lines.length} lines`]]}>
+        <SeveralLines {...shared} lines={lines} />
+        {sceneSection}
+      </Parts>
+    );
+  }
+  if (!line || (scenes.length === 0 && !doc.textContent.trim())) {
+    return (
+      <Parts {...shared} path={scene ? [[`Scene ${scene.number}`]] : []}>
+        {sceneSection ?? <Overview {...shared} />}
+      </Parts>
+    );
+  }
+
+  const { id, type, vo } = lineOf(line);
+  const shot = shots.find((one) => one.line === id);
+  const name = speakerOf(state);
+  const lineSection = <LineSection key={`line ${id}`} {...shared} line={line} />;
+  const isHeading = type === 'scene';
+  const element = elementChoices.find(({ choice }) => choice === choiceFor(type, vo))!.name;
+  return (
+    <Parts {...shared} path={isHeading ? [[`Scene ${scene?.number}`]] : [...start, [name && type === 'character' ? name : element]]}>
+      {isHeading && sceneSection}
+      {lineSection}
+      {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}
+      {name && <CharacterSection key={name} {...shared} name={name} scene={scene} />}
+      {!isHeading && sceneSection}
+    </Parts>
+  );
+}
+
+/** Who's speaking on the line the cursor's in, if anybody is. */
+function speakerOf({ doc, selection: { $head } }: EditorState): string {
+  if ($head.parent.type.name !== 'line') return '';
+  const parent = $head.node(-1);
+  for (let index = $head.index(-1); index >= 0; index--) {
+    const node = parent.child(index);
+    if (node.type.name !== 'line') return '';
+    const { type, id } = lineOf(node);
+    if (type === 'character') return findNode(doc, id) ? characterName(textOf(node)) : '';
+    if (type !== 'dialogue' && type !== 'parenthetical') return '';
+  }
+  return '';
+}

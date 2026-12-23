@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { productName } from '../../../package.json';
 import { type AppAction, menuBar, type MenuItem, type SystemAction } from '../../shared/menu';
 import type { App } from '../app';
+import { runEdit } from '../clipboard';
 import { useStore } from '../store';
 import { keepFocus, keysText } from './controls';
 
@@ -214,34 +215,13 @@ async function runSystemAction(app: App, action: SystemAction): Promise<void> {
   switch (action) {
     case 'cut':
     case 'copy':
-      document.execCommand(action);
-      return;
+    case 'paste':
+    case 'paste-plain':
+      return runEdit(app, action);
     case 'select-all':
       document.execCommand('selectAll');
       return;
-    case 'paste':
-    case 'paste-plain':
-      return paste(app, action === 'paste-plain');
     case 'full-screen':
       return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  }
-}
-
-/** Browsers ask you first, or only allow it with the keyboard, so this explains when it can't. */
-async function paste(app: App, isPlain: boolean): Promise<void> {
-  try {
-    const items = await navigator.clipboard.read();
-    const read = async (type: string) => {
-      const item = items.find(({ types }) => types.includes(type));
-      return item ? (await item.getType(type)).text() : '';
-    };
-    const html = isPlain ? '' : await read('text/html');
-    const text = await read('text/plain');
-    const field = document.activeElement;
-    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) document.execCommand('insertText', false, text);
-    else if (html) app.session.value?.editor.view.pasteHTML(html);
-    else app.session.value?.editor.view.pasteText(text);
-  } catch {
-    app.say(`Your browser didn’t let the menu do that. Press ${keysText('CmdOrCtrl+V', app.info.isMac)} instead.`);
   }
 }

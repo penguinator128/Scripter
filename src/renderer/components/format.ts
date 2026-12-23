@@ -42,5 +42,11 @@ export function formatRunningTime(minutes: number): string {
   const hours = Math.floor(all / 60);
   return hours ? `${hours} h ${all % 60} min` : `${all} min`;
 }
+/** "45 sec" or "1 min 30 sec", for something short. */
+export function formatShortTime(minutes: number): string {
+  const seconds = Math.max(5, Math.round(minutes * 12) * 5);
+  const whole = Math.floor(seconds / 60);
+  return [whole > 0 && `${whole} min`, seconds % 60 > 0 && `${seconds % 60} sec`].filter(Boolean).join(' ');
+}
 export const formatSize = (bytes: number) =>
   bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;

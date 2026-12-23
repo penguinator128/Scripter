@@ -1,11 +1,14 @@
-import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
-import { type Answer, type Answers, isSpoken, type Notes, readNotes, type Result, shape } from '../../shared/cleanup/cleanup';
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type Answer, type Answers, isSpoken, type NoteRow, type Notes, readNotes, type Result, shape,
+} from '../../shared/cleanup/cleanup';
 import { type CleanType, cleanTypes, nameKey } from '../../shared/cleanup/rules';
-import { readShot } from '../../shared/cleanup/shot-words';
+import { angleChoices, movementChoices, readShot, sizeChoices } from '../../shared/cleanup/shot-words';
 import { textOfRuns } from '../../shared/convert/inline';
 import { type ElementChoice, elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import { applyCleanup, type ShotAnswers } from '../editor/cleanup-commands';
+import type { Pasted } from '../editor/script-editor';
 import type { Session } from '../session';
 import { Dialog } from './Dialog';
 import { formatCount } from './format';
@@ -13,34 +16,60 @@ import { formatCount } from './format';
 type Range = 'selection' | 'scene' | 'all';
 type Stage = 'start' | 'questions' | 'preview';
 
-const typeName = (type: CleanType) => elementChoices.find(({ choice }) => choice === (type as ElementChoice))!.name;
-const wordsOf = ({ lines }: Result) => textOfRuns(lines.at(-1)?.runs ?? []);
+export const typeName = (type: CleanType) => elementChoices.find(({ choice }) => choice === (type as ElementChoice))!.name;
+const wordsOf = ({ lines, row }: Result) => textOfRuns(lines.at(-1)?.runs ?? []) || row.text;
 
 /** Sorts rough notes into script elements. It asks, shows you everything first, then changes it all at once. */
-export function CleanupDialog({ app, session, onClose }: { app: App; session: Session; onClose: () => void }) {
+export function CleanupDialog(props: { app: App; session: Session; pasted?: Pasted; onClose: () => void }) {
+  const { app, session, pasted, onClose } = props;
   const { editor } = session;
   const { selection } = editor.state;
   const { scene } = editor.snapshot.value;
   const [range, setRange] = useState<Range>(!selection.empty ? 'selection' : 'all');
-  const [stage, setStage] = useState<Stage>('start');
+  const [stage, setStage] = useState<Stage>(pasted ? 'questions' : 'start');
   const [answers, setAnswers] = useState<Answers>({});
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [details, setDetails] = useState<ShotAnswers>({});
+  /** Titles such as "Ms Jones" that you've just said aren't shots. */
+  const [titles, setTitles] = useState<string[]>([]);
+  const [showsAll, setShowsAll] = useState(pasted !== undefined);
   const [removeEmpty, setRemoveEmpty] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   const notes = useMemo(() => {
+    if (pasted) return readNotes(editor.doc, pasted.from, pasted.to, pasted);
     const { from, to } =
       range === 'selection' ? selection : range === 'scene' && scene ? scene : { from: 0, to: editor.doc.content.size };
     return readNotes(editor.doc, from, to);
-  }, [editor, range, selection, scene]);
-  const results = useMemo(() => shape(notes, answers), [notes, answers]);
+  }, [editor, pasted, range, selection, scene]);
+  const results = useMemo(
+    () => shape({ ...notes, titles: new Set([...notes.titles, ...titles]) }, answers),
+    [notes, titles, answers],
+  );
   const listed = results.filter(({ isChange, finding }) => isChange || finding.confidence === 'unsure');
   const chosen = listed.filter(({ isUsed, isChange }) => isUsed && isChange).length;
+  const byKey = new Map(results.map((result) => [result.row.key, result]));
+  const shown = showsAll ? notes.rows : listed.map(({ row }) => row);
 
   const answer = (keys: string[], part: Answer) =>
     setAnswers((now) => ({ ...now, ...Object.fromEntries(keys.map((key) => [key, { ...now[key], ...part }])) }));
   const skip = (...keys: string[]) => setSkipped((now) => new Set([...now, ...keys]));
+
+  /** One answer covers the whole of a speech, and the same words or the same title anywhere else. */
+  const alike = ({ row, group, finding: { about } }: Result) =>
+    results
+      .filter(
+        (one) =>
+          group.includes(one.row.key) ||
+          nameKey(one.row.text) === nameKey(row.text) ||
+          (about && one.finding.about && nameKey(one.finding.about) === nameKey(about)),
+      )
+      .map(({ row: { key } }) => key);
+  const answerType = (result: Result, type: CleanType) => {
+    const { about } = result.finding;
+    if (about && type !== 'shot') setTitles((now) => [...now, nameKey(about)]);
+    answer(alike(result), { type });
+  };
 
   // The next thing worth asking. Answering one can settle others, so this is worked out each time.
   const question = useMemo(() => {
@@ -51,21 +80,25 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
       }
       if (result.needsName && result.isUsed && !skipped.has(`name ${key}`)) return { kind: 'name' as const, result };
     }
+    // Pasting can bring in a lot of shots, and their details can always be added in the Shot List.
+    if (pasted) return undefined;
     const shot = results.find(({ type, isUsed, row }) => type === 'shot' && isUsed && !skipped.has(`shot ${row.key}`));
     return shot && { kind: 'shot' as const, result: shot };
-  }, [results, answers, skipped]);
+  }, [results, answers, skipped, pasted]);
 
   const now: Stage = stage === 'questions' && !question ? 'preview' : stage;
-  const litLine = now === 'questions' ? question!.result.row.lineId : null;
+  const asked = now === 'questions' ? results.filter(({ row }) => question!.result.group.includes(row.key)) : [];
+  const lit = asked.map(({ row }) => row.lineId).join(' ');
   useEffect(() => {
-    editor.light(litLine);
-    return () => editor.light(null);
-  }, [editor, litLine]);
+    editor.light(lit ? lit.split(' ') : []);
+    return () => editor.light([]);
+  }, [editor, lit]);
 
   const apply = async () => {
     setIsSaving(true);
     try {
-      await window.bridge.keepBackup(session.film, session.change());
+      // What you've just pasted can't be lost, because Undo has it.
+      if (!pasted) await window.bridge.keepBackup(session.film, session.change());
     } catch {
       setIsSaving(false);
       app.dialog.set({
@@ -76,9 +109,13 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
       return;
     }
     onClose();
-    if (editor.apply(applyCleanup(editor.state, notes, results, details, removeEmpty))) {
-      app.say('Cleaned up. Undo puts everything back, and a copy from before is in your backups.');
-    }
+    const change = applyCleanup(editor.state, notes, results, details, removeEmpty, titles);
+    if (!editor.apply(change)) return;
+    app.say(
+      pasted
+        ? 'Formatted. Undo goes back to plain text.'
+        : 'Cleaned up. Undo puts everything back, and a copy from before is in your backups.',
+    );
   };
 
   if (now === 'start') {
@@ -116,14 +153,15 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
   if (now === 'questions') {
     const { kind, result } = question!;
     const { key } = result.row;
-    const shared = { key: `${kind} ${key}`, result, onSkipAll: () => setStage('preview'), onClose };
+    const texts = asked.map((one) => (kind === 'type' ? one.row.text : wordsOf(one)));
+    const shared = { key: `${kind} ${key}`, texts, onSkipAll: () => setStage('preview'), onClose };
     if (kind === 'type') {
-      const same = results.filter(({ row }) => nameKey(row.text) === nameKey(result.row.text)).map(({ row }) => row.key);
       return (
         <TypeQuestion
           {...shared}
-          onSkip={() => skip(...same.map((one) => `type ${one}`))}
-          onAnswer={(type) => answer(same, { type })}
+          result={result}
+          onSkip={() => skip(...alike(result).map((one) => `type ${one}`))}
+          onAnswer={(type) => answerType(result, type)}
         />
       );
     }
@@ -131,7 +169,8 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
       return (
         <NameQuestion
           {...shared}
-          names={namesFor(notes, results)}
+          result={result}
+          names={namesFor(notes, results, result.type)}
           others={results.filter((one) => one.needsName && one.isUsed && one.type === result.type)}
           onSkip={() => skip(`name ${key}`)}
           onAnswer={(name, keys) => answer(keys, { name })}
@@ -141,6 +180,7 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
     return (
       <ShotQuestion
         {...shared}
+        words={wordsOf(result)}
         onSkip={() => skip(`shot ${key}`)}
         onAnswer={(cells) => {
           setDetails((all) => ({ ...all, [key]: cells }));
@@ -151,7 +191,8 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
   }
 
   return (
-    <Dialog title="Check the changes" className="wide cleanup" onClose={onClose}>
+    <Dialog title={pasted ? 'Format what you pasted' : 'Check the changes'} className="wide cleanup" onClose={onClose}>
+      {pasted && <p className="quiet">Your words stay exactly as they are. Anything here can be changed with a click.</p>}
       <div className="cleanup-rows">
         <table>
           <thead>
@@ -170,19 +211,29 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
             </tr>
           </thead>
           <tbody>
-            {listed.map((result) => (
-              <PreviewRow
-                key={result.row.key}
-                result={result}
-                names={namesFor(notes, results)}
-                name={answers[result.row.key]?.name}
-                onChange={(part) => answer([result.row.key], part)}
-              />
-            ))}
+            {shown.map((row) => {
+              const result = byKey.get(row.key);
+              if (!result) return <FinishedRow key={row.key} row={row} />;
+              return (
+                <PreviewRow
+                  key={row.key}
+                  result={result}
+                  names={namesFor(notes, results, result.type)}
+                  answer={answers[row.key]}
+                  onChange={(part) => answer([row.key], part)}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
       <footer>
+        {(showsAll || listed.length < notes.rows.length) && (
+          <label className="tick">
+            <input type="checkbox" checked={showsAll} onChange={(event) => setShowsAll(event.target.checked)} />
+            Show every line
+          </label>
+        )}
         {notes.empty.length > 0 && (
           <label className="tick">
             <input type="checkbox" checked={removeEmpty} onChange={(event) => setRemoveEmpty(event.target.checked)} />
@@ -192,7 +243,7 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
         <span className="quiet">
           {chosen} of {formatCount(listed.length, 'line')} ticked
         </span>
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={onClose}>{pasted ? 'Leave as Plain Text' : 'Cancel'}</button>
         <button
           className="main"
           disabled={isSaving || (chosen === 0 && !(removeEmpty && notes.empty.length > 0) && !listed.some(({ isUsed }) => isUsed))}
@@ -205,23 +256,32 @@ export function CleanupDialog({ app, session, onClose }: { app: App; session: Se
   );
 }
 
-/** Names in the script and in these notes, then any you've just given. */
-function namesFor({ names }: Notes, results: Result[]): string[] {
+/** Names in the script and in these notes. Anyone who's had a voiceover comes first for another one. */
+function namesFor({ names, narrators }: Notes, results: Result[], type: CleanType): string[] {
   const found = results.flatMap(({ lines, isUsed }) =>
-    lines.filter(({ type }) => isUsed && type === 'character').map(({ runs }) => textOfRuns(runs).replace(/(\s*\([^)]*\))+$/, '')),
+    lines.filter((line) => isUsed && line.type === 'character').map(({ runs }) => textOfRuns(runs).replace(/(\s*\([^)]*\))+$/, '')),
   );
-  return [...new Set([...names, ...found.map(nameKey)])].filter(Boolean);
+  const all = [...new Set([...names, ...found.map(nameKey)])].filter(Boolean);
+  const isFirst = (name: string) => narrators.has(name) === (type === 'voiceover');
+  return [...all.filter(isFirst), ...all.filter((name) => !isFirst(name))];
 }
 
 interface QuestionProps {
-  result: Result;
+  /** The lines it's asking about. */
+  texts: string[];
   onSkip: () => void;
   onSkipAll: () => void;
   onClose: () => void;
 }
 
-function Question(props: QuestionProps & { title: string; children: React.ReactNode; onSubmit?: () => void; canApply?: boolean }) {
-  const { title, result, children, onSkip, onSkipAll, onClose, onSubmit, canApply = true } = props;
+/** Enough lines to know which ones it means. */
+const mostTexts = 5;
+
+function Question(
+  props: QuestionProps & { title: string; why?: string; children: ReactNode; onSubmit?: () => void; canApply?: boolean },
+) {
+  const { title, texts, why, children, onSkip, onSkipAll, onClose, onSubmit, canApply = true } = props;
+  const others = texts.length - mostTexts;
   return (
     <Dialog title={title} className="small question" onClose={onClose}>
       <form
@@ -230,7 +290,13 @@ function Question(props: QuestionProps & { title: string; children: React.ReactN
           if (canApply) onSubmit?.();
         }}
       >
-        <p className="asked-line">{wordsOf(result) || result.row.text}</p>
+        <div className="asked-line">
+          {texts.slice(0, mostTexts).map((text, index) => (
+            <p key={index}>{text}</p>
+          ))}
+          {others > 0 && <p className="quiet">and {formatCount(others, 'more line')}</p>}
+        </div>
+        {why && <p className="quiet">{why}</p>}
         {children}
         <footer>
           <button type="button" onClick={onSkip}>
@@ -251,15 +317,18 @@ function Question(props: QuestionProps & { title: string; children: React.ReactN
   );
 }
 
-function TypeQuestion({ onAnswer, ...props }: QuestionProps & { onAnswer: (type: CleanType) => void }) {
-  const { options } = props.result.finding;
+function TypeQuestion({ result, onAnswer, ...props }: QuestionProps & { result: Result; onAnswer: (type: CleanType) => void }) {
+  const { options, about, why } = result.finding;
   const others = cleanTypes.filter((type) => !options.includes(type));
+  // "Ms Jones" is either a medium shot or a person, so it's a simpler question.
+  const nameOf = (type: CleanType) =>
+    about && type === 'shot' ? 'Yes, It’s a Shot' : about && type === 'action' ? 'No, It’s a Name' : typeName(type);
   return (
-    <Question title="What is this?" {...props}>
-      <div className="group">
+    <Question title={about ? `Is “${about.split(/\s/)[0]}” a shot type here?` : 'What is this?'} why={why} {...props}>
+      <div className="answers">
         {options.map((type) => (
           <button type="button" key={type} onClick={() => onAnswer(type)}>
-            {typeName(type)}
+            {nameOf(type)}
           </button>
         ))}
         <select aria-label="Something else" value="" onChange={(event) => onAnswer(event.target.value as CleanType)}>
@@ -277,14 +346,18 @@ function TypeQuestion({ onAnswer, ...props }: QuestionProps & { onAnswer: (type:
   );
 }
 
+/** Enough names to click on. The rest are in the list. */
+const mostNames = 6;
+
 function NameQuestion(
-  props: QuestionProps & { names: string[]; others: Result[]; onAnswer: (name: string, keys: string[]) => void },
+  props: QuestionProps & { result: Result; names: string[]; others: Result[]; onAnswer: (name: string, keys: string[]) => void },
 ) {
-  const { result, names, others, onAnswer } = props;
+  const { result, names, others, onAnswer, ...shared } = props;
   const [name, setName] = useState('');
   const [isNarrator, setIsNarrator] = useState(false);
   const [use, setUse] = useState<'this' | 'all' | 'some'>('this');
   const [some, setSome] = useState<string[]>([result.row.key]);
+  const box = useRef<HTMLInputElement>(null);
   const list = useId();
   const isVoiceover = result.type === 'voiceover';
   const what = isVoiceover ? 'unnamed VO lines' : 'unnamed lines';
@@ -298,7 +371,7 @@ function NameQuestion(
   return (
     <Question
       title="Who’s speaking?"
-      {...props}
+      {...shared}
       canApply={final !== '' && (use !== 'some' || some.length > 0)}
       onSubmit={() =>
         onAnswer(final, use === 'this' ? [result.row.key] : use === 'all' ? others.map(({ row }) => row.key) : some)
@@ -306,6 +379,7 @@ function NameQuestion(
     >
       <div className="inline">
         <input
+          ref={box}
           type="text"
           aria-label="Name"
           placeholder="Choose or type a name"
@@ -325,10 +399,29 @@ function NameQuestion(
           Narrator
         </label>
       </div>
+      {names.length > 0 && !isNarrator && (
+        <div className="chips">
+          {names.slice(0, mostNames).map((one) => (
+            <button
+              type="button"
+              key={one}
+              className="chip"
+              aria-pressed={one === nameKey(name)}
+              onClick={() => {
+                setName(one);
+                // So Enter finishes it.
+                box.current?.focus();
+              }}
+            >
+              {one}
+            </button>
+          ))}
+        </div>
+      )}
       {others.length > 1 && (
         <fieldset>
           <legend>Use for</legend>
-          {radio('this', 'This line')}
+          {radio('this', shared.texts.length > 1 ? 'These lines' : 'This line')}
           {radio('all', `All ${others.length} ${what}`)}
           {radio('some', 'Let me choose lines…')}
           {use === 'some' && (
@@ -342,7 +435,7 @@ function NameQuestion(
                       setSome(event.target.checked ? [...some, other.row.key] : some.filter((key) => key !== other.row.key))
                     }
                   />
-                  {wordsOf(other) || other.row.text}
+                  {wordsOf(other)}
                 </label>
               ))}
             </div>
@@ -353,23 +446,37 @@ function NameQuestion(
   );
 }
 
-const shotFields = { size: 'Size', angle: 'Angle', movement: 'Movement', audio: 'Audio' };
+const shotFields: { key: 'size' | 'angle' | 'movement' | 'audio'; label: string; choices: [string, string][] }[] = [
+  { key: 'size', label: 'Size', choices: sizeChoices.map(({ short, name }) => [short, name]) },
+  { key: 'angle', label: 'Angle', choices: angleChoices.map((angle) => [angle, '']) },
+  { key: 'movement', label: 'Movement', choices: movementChoices.map((movement) => [movement, '']) },
+  { key: 'audio', label: 'Audio', choices: [] },
+];
 
-function ShotQuestion({ onAnswer, ...props }: QuestionProps & { onAnswer: (cells: ShotAnswers[string]) => void }) {
+function ShotQuestion({ words, onAnswer, ...props }: QuestionProps & { words: string; onAnswer: (cells: ShotAnswers[string]) => void }) {
   // Anything already in your description is filled in. Nothing is guessed.
-  const [cells, setCells] = useState<Record<string, string>>(() => ({ ...readShot(wordsOf(props.result)), audio: '' }));
+  const [cells, setCells] = useState<Record<string, string>>(() => ({ ...readShot(words), audio: '' }));
+  const list = useId();
   return (
     <Question title="Anything to add to this shot?" {...props} onSubmit={() => onAnswer(cells)}>
       <div className="shot-fields">
-        {Object.entries(shotFields).map(([key, label], index) => (
+        {shotFields.map(({ key, label, choices }, index) => (
           <label key={key}>
             {label}
             <input
               type="text"
               value={cells[key]}
               autoFocus={index === 0}
+              list={choices.length > 0 ? `${list}${key}` : undefined}
               onChange={(event) => setCells({ ...cells, [key]: event.target.value })}
             />
+            {choices.length > 0 && (
+              <datalist id={`${list}${key}`}>
+                {choices.map(([value, name]) => (
+                  <option key={value} value={value} label={name || undefined} />
+                ))}
+              </datalist>
+            )}
           </label>
         ))}
       </div>
@@ -379,55 +486,95 @@ function ShotQuestion({ onAnswer, ...props }: QuestionProps & { onAnswer: (cells
 
 const sureness = { sure: 'Sure', likely: 'Likely', unsure: 'Unsure' };
 
-function PreviewRow(props: { result: Result; names: string[]; name: string | undefined; onChange: (part: Answer) => void }) {
-  const { result, names, name, onChange } = props;
-  const { row, type, lines, isUsed, finding, needsName } = result;
+/** A line that's in place already, shown so you can see what's around the others. */
+function FinishedRow({ row }: { row: NoteRow }) {
+  return (
+    <tr className="finished">
+      <td />
+      <td>{row.text}</td>
+      <td>{row.type && typeName(row.type)}</td>
+      <td>Already in place</td>
+    </tr>
+  );
+}
+
+function PreviewRow(props: {
+  result: Result;
+  names: string[];
+  answer: Answer | undefined;
+  onChange: (part: Answer) => void;
+}) {
+  const { result, names, answer, onChange } = props;
+  const { row, type, lines, isUsed, isChange, finding, needsName } = result;
   const list = useId();
+  const canTick = isChange || finding.confidence === 'unsure';
+  // Whatever else it's likely to be is one click away.
+  const isPlain = finding.type === 'action' && finding.options.length === 1;
+  const likely: CleanType[] = finding.isDirection
+    ? ['parenthetical', 'action']
+    : isPlain
+      ? ['action', 'dialogue', 'voiceover', 'shot']
+      : [...finding.options, finding.type, 'action'];
+  const quick = [...new Set(likely)].filter((one) => one !== type || !isUsed).slice(0, 3);
+  const choose = (one: CleanType) => onChange({ type: one, isUsed: true });
   return (
     <tr className={isUsed ? undefined : 'unused'}>
       <td>
-        <input
-          type="checkbox"
-          aria-label={`Change “${row.text}”`}
-          checked={isUsed}
-          onChange={(event) => onChange({ isUsed: event.target.checked })}
-        />
+        {canTick && (
+          <input
+            type="checkbox"
+            aria-label={`Change “${row.text}”`}
+            checked={isUsed}
+            onChange={(event) => onChange({ isUsed: event.target.checked })}
+          />
+        )}
       </td>
       <td>{row.text}</td>
       <td>
         <span className="inline">
-          <select aria-label={`Type of “${row.text}”`} value={type} onChange={(event) => onChange({ type: event.target.value as CleanType, isUsed: true })}>
+          <select aria-label={`Type of “${row.text}”`} value={type} onChange={(event) => choose(event.target.value as CleanType)}>
             {cleanTypes.map((one) => (
               <option key={one} value={one}>
                 {typeName(one)}
               </option>
             ))}
           </select>
-          {isSpoken(type) && (needsName || name !== undefined) && (
-            <>
-              <input
-                type="text"
-                aria-label="Who’s speaking"
-                placeholder="Who’s speaking?"
-                list={list}
-                value={name ?? ''}
-                onChange={(event) => onChange({ name: event.target.value })}
-              />
-              <datalist id={list}>
-                {names.map((one) => (
-                  <option key={one} value={one} />
-                ))}
-              </datalist>
-            </>
-          )}
+          <span className="quick">
+            {quick.map((one) => (
+              <button key={one} data-tip={`Make it ${typeName(one)}`} onClick={() => choose(one)}>
+                {typeName(one)}
+              </button>
+            ))}
+          </span>
         </span>
-        {lines.map((line, index) => (
-          <div key={index} className={`after ${line.type}`}>
-            {line.type === 'character' ? (textOfRuns(line.runs) || 'Unassigned') + (line.vo ? ' (V.O.)' : '') : textOfRuns(line.runs)}
-          </div>
-        ))}
+        {isSpoken(type) && (needsName || answer?.name !== undefined) && (
+          <span className="inline">
+            <input
+              type="text"
+              aria-label="Who’s speaking"
+              placeholder="Who’s speaking?"
+              list={list}
+              value={answer?.name ?? ''}
+              onChange={(event) => onChange({ name: event.target.value })}
+            />
+            <datalist id={list}>
+              {names.map((one) => (
+                <option key={one} value={one} />
+              ))}
+            </datalist>
+          </span>
+        )}
+        {isChange &&
+          lines.map((line, index) => (
+            <div key={index} className={`after ${line.type}`}>
+              {line.type === 'character' ? (textOfRuns(line.runs) || 'Unassigned') + (line.vo ? ' (V.O.)' : '') : textOfRuns(line.runs)}
+            </div>
+          ))}
       </td>
-      <td className={finding.confidence}>{sureness[finding.confidence]}</td>
+      <td className={answer?.type ? undefined : finding.confidence}>
+        {answer?.type ? 'Your choice' : sureness[finding.confidence]}
+        {!answer?.type && <small className="quiet">{finding.why}</small>}
+      </td>
     </tr>
   );
 }

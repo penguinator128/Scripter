@@ -21,7 +21,7 @@ import { BesidePanel } from './BesidePanel';
 import { BoardPanel } from './BoardPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { Desk } from './Desk';
-import { DetailsPanel } from './DetailsPanel';
+import { Inspector } from './inspector/Inspector';
 import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
 import { RevisionsPanel } from './RevisionsPanel';
@@ -32,7 +32,7 @@ import { TrackerPanel } from './TrackerPanel';
 const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>> = {
   script: Desk,
   scenes: ScenesPanel,
-  details: DetailsPanel,
+  details: Inspector,
   notes: NotesPanel,
   tracker: TrackerPanel,
   checks: ChecksPanel,

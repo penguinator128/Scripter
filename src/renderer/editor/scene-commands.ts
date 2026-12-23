@@ -1,6 +1,6 @@
 import { Fragment, type Node } from 'prosemirror-model';
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
-import { eachLine, listScenes, type Scene } from '../../shared/script/scenes';
+import { eachLine, findNode, listScenes, type Scene } from '../../shared/script/scenes';
 import { lineOf, newId, newLine, type SceneInfo, schema, settingsOf } from '../../shared/script/schema';
 import { unmarked } from './plugins/revisions';
 
@@ -140,13 +140,9 @@ export function reorderScenes(state: EditorState, ids: string[]): Transaction | 
 
 /** Replaces the words in one line, such as a scene's heading. */
 export function changeLineText(state: EditorState, id: string, text: string): Transaction | null {
-  let found = -1;
-  state.doc.descendants((node, pos) => {
-    if (node.type.name === 'line' && node.attrs.id === id) found = pos;
-    return found < 0;
-  });
-  const line = found < 0 ? null : state.doc.nodeAt(found)!;
-  if (!line || line.textContent === text) return null;
-  const { from, to } = { from: found + 1, to: found + 1 + line.content.size };
+  const found = findNode(state.doc, id);
+  if (found?.node.type.name !== 'line' || found.node.textContent === text) return null;
+  const from = found.pos + 1;
+  const to = from + found.node.content.size;
   return text ? state.tr.insertText(text, from, to) : state.tr.delete(from, to);
 }

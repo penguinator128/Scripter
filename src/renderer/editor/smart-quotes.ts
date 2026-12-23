@@ -1,5 +1,5 @@
-import { closeHistory } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
+import { dispatchAlone } from './one-step';
 
 /** Quotes open after a space, a bracket, a dash or another opening quote. Everywhere else they close. */
 const opens = /(^|[\s([{—–\-“‘])$/;
@@ -22,6 +22,6 @@ export function typeSmartly(view: EditorView, from: number, to: number, typed: s
   if (!curly) return false;
   view.dispatch(view.state.tr.insertText(typed, from, to));
   const end = from + typed.length;
-  view.dispatch(closeHistory(view.state.tr).insertText(curly.text, end - curly.replaces, end).scrollIntoView());
+  dispatchAlone(view, view.state.tr.insertText(curly.text, end - curly.replaces, end).scrollIntoView());
   return true;
 }

@@ -289,7 +289,10 @@ export async function savedScript({ isWebsite, page, path, folder }: OpenApp, ma
 export async function savedFilms(opened: OpenApp): Promise<string[]> {
   if (opened.isWebsite) return (await filmsInBrowser(opened.page)).map(({ name }) => name).sort();
   const folder = projectsFolder(opened);
-  return existsSync(folder) ? readdirSync(folder).map((file) => basename(file, '.scripter')).sort() : [];
+  if (!existsSync(folder)) return [];
+  // While a film's being saved, there's a second file beside it for a moment.
+  const files = readdirSync(folder).filter((file) => file.endsWith('.scripter'));
+  return files.map((file) => basename(file, '.scripter')).sort();
 }
 
 /** Changes the size of what's inside the window. */
@@ -309,6 +312,17 @@ export async function press({ isWebsite, page }: OpenApp, keys: string): Promise
 }
 
 /** Moves the cursor to the start or end of the row. A Mac uses Command and an arrow for this. */
+/** Pastes straight into the page, so tests running side by side don't share one clipboard. */
+export const paste = ({ page }: OpenApp, text: string, html = '') =>
+  page.locator('.ProseMirror').evaluate(
+    (script, [text, html]) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text!);
+      if (html) clipboardData.setData('text/html', html);
+      script.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    },
+    [text, html],
+  );
 export const goToRowStart = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowLeft' : 'Home');
 export const goToRowEnd = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowRight' : 'End');
 

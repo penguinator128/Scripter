@@ -8,6 +8,7 @@ import {
   makeProject,
   newScript,
   type OpenApp,
+  paste,
   press,
   savedScript,
   stopSuddenly,
@@ -177,16 +178,8 @@ test('pastes text from other apps without their fonts or layout', async ({ openA
   const opened = await openApp();
   const { page } = opened;
   await newScript(opened);
-  // Sent straight to the page, so tests running side by side don't share one clipboard.
-  await page.locator('.ProseMirror').evaluate((script) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', 'INT. HALL - DAY\n\nFootsteps.');
-    clipboardData.setData(
-      'text/html',
-      '<h1 style="color:red">INT. HALL - DAY</h1><table><tr><td><b>Footsteps.</b></td></tr></table>',
-    );
-    script.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-  });
+  const html = '<h1 style="color:red">INT. HALL - DAY</h1><table><tr><td><b>Footsteps.</b></td></tr></table>';
+  await paste(opened, 'INT. HALL - DAY\n\nFootsteps.', html);
   await expect(page.locator('.line')).toHaveCount(2);
   expect(await linesOnPage(opened)).toEqual(['INT. HALL - DAY', 'Footsteps.']);
   await expect(page.locator('.line strong')).toHaveCount(0);

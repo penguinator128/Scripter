@@ -11,7 +11,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
 | Stage 3: Settings | 22 of 26 | 1 partly done, 3 not started |
 | Stage 4: Home screen and film pages | 14 of 15 | 1 partly done |
-| Stage 5: The Inspector and smart formatting | 0 of 32 | 32 not started |
+| Stage 5: The Inspector and smart formatting | 26 of 32 | 5 partly done, 1 not started |
 | Stage 6: Elements | 0 of 13 | 13 not started |
 | Stage 7: Shot list, storyboard and script markings | 0 of 30 | 30 not started |
 | Stage 8: Characters and locations | 0 of 24 | 24 not started |
@@ -83,6 +83,20 @@ Things I chose while you were asleep. Any of them can be changed.
 - Opening two things side by side hides your other panels for a while. Closing it puts them all back.
 - Deleting a script from a film keeps a backup first, and offers Undo.
 - What you write about a film, such as its logline and crew, is never printed or exported.
+
+**Inspector and smart formatting**
+
+- The Details panel is now the Inspector, made of sections you can fold. It follows your line until you click something else, and **Back to Your Line** brings it back. Clicking the desk beside the page shows the whole script.
+- The Formatting panel is now called Checks.
+- Pasting shows the preview only when there's something to sort. There's a switch for it in Settings, and **Edit > Paste Without Formatting** always leaves your words as they are.
+- An automatic change is its own step to undo, so Undo takes back the change and keeps what you typed.
+- Typing "(" after a speech starts a direction inside it. Pressing Enter twice puts it at the far left.
+- Moving `(pause)` out of the middle of a speech repeats the character's name for the words after it, because a script needs to say who's still talking. Moving it back joins the speech up again.
+- Choosing a **Shot Type** with a right-click makes the line a Shot and fills in its Size, Angle or Movement box.
+- Sizes use the usual short names: ECU, CU, MCU, MS, MWS, WS, EWS, LS, FS, 2S, EST and INS.
+- "No, It's a Name" is remembered for the whole film, so "Ms Jones" is only asked about once.
+- Checks you ignore are saved with the film. Checks you turn off stay off on this computer.
+- A speech counts as long from 12 lines on the page, and action from 7. "Used only once" stays quiet until something else is used more than once.
 
 ## Checklist for 0.3
 
@@ -205,55 +219,61 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Paste plain text and it formats itself**
 
-- [ ] Not started · When I paste flat text, Scripter works out what each part is and formats it
-- [ ] Not started · It shows a preview, using the existing Cleanup window
-- [ ] Not started · It works on text that's already in the script too
-- [ ] Not started · I can fix any line with one click, and undo the lot in one go
+- [x] **Done** · When I paste flat text, Scripter works out what each part is and formats it
+- [x] **Done** · It shows a preview, using the existing Cleanup window
+- [x] **Done** · It works on text that's already in the script too
+- [x] **Done** · I can fix any line with one click, and undo the lot in one go
 
 **Recognise voiceover and dialogue**
 
-- [ ] Not started · Example 1 from the plan: two linked sentences about a memory, with no label, are recognised as spoken words and not action
-- [ ] Not started · Example 2 from the plan: a memory told to someone as “you” is recognised as voiceover too
-- [ ] Not started · Clues can include: I, we, you and my; past tense; a reflective sentence; and voiceover lines nearby
-- [ ] Not started · Group neighbouring lines, so I'm asked once and not for every sentence
-- [ ] Not started · If it's unsure whether it's VO, dialogue or action, ask. If the speaker isn't clear, ask who it is.
+- [x] **Done** · Example 1 from the plan: two linked sentences about a memory, with no label, are recognised as spoken words and not action
+- [x] **Done** · Example 2 from the plan: a memory told to someone as “you” is recognised as voiceover too
+- [x] **Done** · Clues can include: I, we, you and my; past tense; a reflective sentence; and voiceover lines nearby
+- [x] **Done** · Group neighbouring lines, so I'm asked once and not for every sentence
+- [x] **Done** · If it's unsure whether it's VO, dialogue or action, ask. If the speaker isn't clear, ask who it is.
 
 **Pauses and directions**
 
-- [ ] Not started · Recognise bracketed directions such as `(pause)`
-- [ ] Not started · **Default:** inside someone's speech it's a parenthetical, and on its own between sections it's an action line at the far left
-- [ ] Not started · One click switches between the two
+- [x] **Done** · Recognise bracketed directions such as `(pause)`
+- [x] **Done** · **Default:** inside someone's speech it's a parenthetical, and on its own between sections it's an action line at the far left
+- [x] **Done** · One click switches between the two
 
 **Recognise shots**
 
-- [ ] Not started · Notice movement, such as "slow pan", and offer to fill in Movement
-- [ ] Not started · Turn "mid shot", "mid-shot" or "medium shot" into **MS** in the Size box
+- [x] **Done** · Notice movement, such as "slow pan", and offer to fill in Movement
+- [x] **Done** · Turn "mid shot", "mid-shot" or "medium shot" into **MS** in the Size box
   - Do the same for the other standard sizes
   - The words in my script don't change
-- [ ] Not started · If MS might mean something else, such as "Ms Jones", show a small pop-up asking if it's a shot type
-- [ ] Not started · Select a word and right-click for **Shot Type** and **Tag Element**
+- [x] **Done** · If MS might mean something else, such as "Ms Jones", show a small pop-up asking if it's a shot type
+- [ ] **Partly done** · Select a word and right-click for **Shot Type** and **Tag Element**
+  - _Shot Type is there. Tag Element arrives with Stage 6._
 
 **What the Inspector shows**
 
-- [ ] Not started · **Line:** its type, what Scripter thinks it is and why, plus quick fixes
-- [ ] Not started · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
-- [ ] Not started · **Shot:** every shot detail, with its picture and linked dialogue
-- [ ] Not started · **Character:** details and picture, with lines in this scene
-- [ ] Not started · **Element, note, node or connection:** its own details
-- [ ] Not started · **Nothing selected:** an overview of the script
+- [x] **Done** · **Line:** its type, what Scripter thinks it is and why, plus quick fixes
+- [ ] **Partly done** · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
+  - _Everything but elements, which arrive in Stage 6._
+- [ ] **Partly done** · **Shot:** every shot detail, with its picture and linked dialogue
+  - _Every detail and its picture are there. Linked dialogue arrives in Stage 7._
+- [ ] **Partly done** · **Character:** details and picture, with lines in this scene
+  - _Speeches, words, scenes and lines are there. Details and a picture arrive in Stage 8._
+- [ ] **Partly done** · **Element, note, node or connection:** its own details
+  - _Notes, nodes, connections and frames are there. Elements arrive in Stage 6._
+- [x] **Done** · **Nothing selected:** an overview of the script
 
 **Checks**
 
-- [ ] Not started · Spellcheck, with corrections and Add to Dictionary
-- [ ] Not started · Formatting problems, with a one-click fix
-- [ ] Not started · Missing information, such as a voiceover with no speaker
-- [ ] Not started · Names that might be the same person, such as SAM and SAMM. Ask, and never merge them by itself. **(extra)**
-- [ ] Not started · Characters or locations used only once, in case it's a typo **(extra)**
+- [x] **Done** · Spellcheck, with corrections and Add to Dictionary
+- [x] **Done** · Formatting problems, with a one-click fix
+- [x] **Done** · Missing information, such as a voiceover with no speaker
+- [x] **Done** · Names that might be the same person, such as SAM and SAMM. Ask, and never merge them by itself. **(extra)**
+- [x] **Done** · Characters or locations used only once, in case it's a typo **(extra)**
 - [ ] Not started · Shots or dialogue that aren't linked to anything **(extra)**
-- [ ] Not started · Time of day jumping between linked scenes **(extra)**
-- [ ] Not started · Long speeches or action blocks, as a gentle heads-up **(extra)**
-- [ ] Not started · Every check can be ignored once, ignored always or turned off
-- [ ] Not started · Friendly wording. It's there to help, not to mark my writing.
+  - _It needs the links between shots and dialogue, which arrive in Stage 7._
+- [x] **Done** · Time of day jumping between linked scenes **(extra)**
+- [x] **Done** · Long speeches or action blocks, as a gentle heads-up **(extra)**
+- [x] **Done** · Every check can be ignored once, ignored always or turned off
+- [x] **Done** · Friendly wording. It's there to help, not to mark my writing.
 
 ### Stage 6: Elements
 

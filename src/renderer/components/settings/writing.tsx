@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { checkKinds, checkOrder } from '../../../shared/checks';
 import type { App } from '../../app';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
@@ -19,7 +20,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
     usual: startingWith(
       'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark',
       'pageView', 'darkPage', 'typewriter', 'highlightLine', 'fadeInFocus',
-      'spellcheck', 'dictionary', 'autocomplete', 'detection', 'smartQuotes',
+      'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'smartQuotes', 'checksOff',
     ),
     keeps: 'The script that’s open and your dictionary stay as they are.',
     groups: [
@@ -123,6 +124,15 @@ export function writingSection({ app, session, preferences, change }: Details): 
             ),
           },
           {
+            name: 'Offer to format what I paste',
+            hint:
+              preferences.detection === 'off'
+                ? 'Only when Scripter works out what each line is, just above.'
+                : 'For a few lines of plain text or more. You see it first, and nothing changes until you say so.',
+            words: 'paste plain text cleanup preview',
+            control: switchFor(preferences.formatPastes, (formatPastes) => change({ formatPastes })),
+          },
+          {
             name: 'Suggest names, places and times',
             hint: 'Only ones already in your script.',
             words: 'autocomplete complete',
@@ -168,9 +178,26 @@ export function writingSection({ app, session, preferences, change }: Details): 
           },
         ],
       },
+      {
+        name: 'Checks',
+        scope: 'app',
+        note: 'Little things worth a second look, listed in the Checks panel. They’re there to help, not to mark your writing.',
+        rows: checkOrder
+          .filter((kind) => kind !== 'spelling')
+          .map((kind) => ({
+            name: checkKinds[kind].name,
+            hint: checkKinds[kind].hint,
+            words: 'check checks problems turn off',
+            control: switchFor(!preferences.checksOff.includes(kind), (isOn) => change({ checksOff: withCheck(preferences.checksOff, kind, isOn) })),
+          })),
+      },
     ],
   };
 }
+
+/** The checks that are off, with one of them switched on or off. */
+const withCheck = (off: string[], kind: string, isOn: boolean) =>
+  isOn ? off.filter((one) => one !== kind) : [...off, kind];
 
 function scriptRows({ editor }: Session): Row[] {
   const { settings } = editor.snapshot.value;

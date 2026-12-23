@@ -6,6 +6,7 @@ import type { Scene } from '../../shared/script/scenes';
 import { type LabelColour, emptySceneInfo, labelColours, newId, newLine } from '../../shared/script/schema';
 import { shotLines } from '../../shared/script/shots';
 import type { App } from '../app';
+import { changeBoard } from '../editor/board-commands';
 import { changeLineText, changeSceneInfo } from '../editor/scene-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -90,15 +91,8 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const links = board.links.filter(({ from, to }) => nodeById.has(from) && nodeById.has(to));
 
-  const change = (make: (board: Board) => Board, tr = editor.state.tr) => {
-    const { scenes, settings } = editor.snapshot.value;
-    const now = settings.boards.find(({ id }) => id === saved.id) ?? saved;
-    const next = make(fillBoard(now, scenes.map(({ id }) => id)));
-    if (next === now && !tr.docChanged) return;
-    const isKept = settings.boards.some(({ id }) => id === saved.id);
-    const boards = isKept ? settings.boards.map((one) => (one.id === saved.id ? next : one)) : [...settings.boards, next];
-    editor.apply(tr.setDocAttribute('boards', boards));
-  };
+  const change = (make: (board: Board) => Board, tr = editor.state.tr) =>
+    void editor.apply(changeBoard(editor.state, editor.snapshot.value.scenes, saved, make, tr));
   const changeNode = (id: string, part: Partial<BoardNode>) =>
     change((now) => ({ ...now, nodes: now.nodes.map((node) => (node.id === id ? { ...node, ...part } : node)) }));
 
@@ -184,10 +178,23 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
     setSelected(new Set());
   };
 
+  /** What the Inspector shows for something on the board. */
+  const inspect = (id: string) => {
+    const kind = links.some((link) => link.id === id) ? 'link' : board.frames.some((frame) => frame.id === id) ? 'frame' : 'node';
+    session.inspect({ kind, board: saved.id, id });
+  };
+  const picked = selected.size === 1 ? [...selected][0]! : null;
+  useEffect(() => {
+    if (picked) inspect(picked);
+    else if ('board' in session.inspected.value) session.inspect({ kind: 'cursor' });
+    // Only when something else is picked, and not every time the board is drawn.
+  }, [picked, saved.id]);
+
   const jump = (node: BoardNode) => {
     if (!node.link) return;
     if (node.kind === 'shot') app.goToLine(node.link);
     else app.goToScene(node.link);
+    inspect(node.id);
     // The keys stay with the board, so Delete can't reach the script by surprise.
     canvas.current?.focus({ preventScroll: true });
   };

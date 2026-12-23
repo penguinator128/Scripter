@@ -16,7 +16,7 @@ import { MenuBar } from './MenuBar';
 import { PopupMenu } from './PopupMenu';
 import { SettingsDialog } from './settings/SettingsDialog';
 import { SideBySideDialog } from './SideBySideDialog';
-import { SpellingMenu } from './SpellingMenu';
+import { ScriptMenu } from './ScriptMenu';
 import { StatusBar } from './StatusBar';
 import { TitlePageDialog } from './TitlePageDialog';
 import { Tooltips } from './Tooltips';
@@ -75,7 +75,7 @@ function Workspace({ app, session }: { app: App; session: Session }) {
       {!isFocused && <CopyReminder app={app} />}
       <DockView app={app} session={session} />
       <StatusBar app={app} session={session} />
-      <SpellingMenu app={app} session={session} />
+      <ScriptMenu app={app} session={session} />
       <ElementMenu app={app} session={session} />
     </div>
   );
@@ -148,7 +148,7 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
     case 'export-pdf':
       return session && <ExportDialog app={app} session={session} onClose={close} />;
     case 'cleanup':
-      return session && <CleanupDialog app={app} session={session} onClose={close} />;
+      return session && <CleanupDialog app={app} session={session} pasted={dialog.pasted} onClose={close} />;
     case 'save-workspace':
       return <WorkspaceDialog app={app} onClose={close} />;
     case 'restore-backup':

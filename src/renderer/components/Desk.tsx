@@ -6,6 +6,7 @@ import type { App } from '../app';
 import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { keepFocus } from './controls';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
 
@@ -50,6 +51,14 @@ export function Desk({ app, session }: { app: App; session: Session }) {
       {isFinding && <FindBar app={app} session={session} />}
       <div
         className="desk"
+        onMouseDown={(event) => {
+          // A click beside the page is about the whole script. The scroll bar is part of the desk too.
+          const { target, currentTarget, button, nativeEvent } = event;
+          const isBeside = target === currentTarget || target === page.current!.parentElement;
+          if (!isBeside || button !== 0 || nativeEvent.offsetX > currentTarget.clientWidth) return;
+          event.preventDefault();
+          session.inspect({ kind: 'script' });
+        }}
         data-typewriter={typewriter || undefined}
         data-highlight={highlightLine || undefined}
         data-fade={(fadeInFocus && isFocused) || undefined}
@@ -67,7 +76,9 @@ export function Desk({ app, session }: { app: App; session: Session }) {
           <div
             ref={page}
             className="page"
+            onKeyDown={() => session.inspect({ kind: 'cursor' })}
             onMouseDown={(event) => {
+              session.inspect({ kind: 'cursor' });
               // A click in the empty space under the script puts the cursor at the end.
               if (event.target !== event.currentTarget) return;
               event.preventDefault();
@@ -101,23 +112,32 @@ function useBesideText(box: RefObject<HTMLElement | null>, { view }: Session['ed
   });
 }
 
-/** What Scripter thinks a line is, when you've asked it to check with you first. */
+/** What Scripter thinks a line is, when it isn't sure enough to do it alone. */
 function OfferBox({ session: { editor } }: { session: Session }) {
   const { offer } = useStore(editor.snapshot);
   const box = useRef<HTMLDivElement>(null);
   useBesideText(box, editor, offer ? offer.pos + 1 : undefined);
   if (!offer) return null;
+  const isTitle = offer.kind === 'title';
+  const question = isTitle
+    ? `Is “${offer.title.split(/\s/)[0]}” a shot type here?`
+    : `Make this a ${offer.kind === 'element' ? offer.name : 'Shot'}?`;
+  const details = offer.kind === 'shot' ? Object.entries(offer.details).filter(([, value]) => value) : [];
   return (
     <div ref={box} className="suggestions offer" role="status">
-      <button
-        onMouseDown={(event) => {
-          event.preventDefault();
-          editor.acceptOffer();
-        }}
-      >
-        Make this a {offer.name}?
-      </button>
-      <p className="tip">Tab for yes · Esc for no</p>
+      <p>{question}</p>
+      {details.length > 0 && (
+        <p className="quiet">{details.map(([name, value]) => `${name[0]!.toUpperCase()}${name.slice(1)}: ${value}`).join(' · ')}</p>
+      )}
+      <div className="offer-answers">
+        <button className="main" onMouseDown={keepFocus} onClick={editor.acceptOffer}>
+          Yes
+        </button>
+        <button onMouseDown={keepFocus} onClick={editor.refuseOffer}>
+          {isTitle ? 'No, It’s a Name' : 'No'}
+        </button>
+        <span className="tip">Tab for yes · Esc for no</span>
+      </div>
     </div>
   );
 }

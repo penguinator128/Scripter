@@ -32,6 +32,7 @@ test('is one step away from anywhere', async ({ openApp }) => {
   await page.keyboard.press('Escape');
   await expect(settings(page)).toHaveCount(0);
   // It gives the cursor back, so you can carry on typing.
+  await page.locator('.ProseMirror-focused').waitFor();
   await page.keyboard.type('Rain.');
   await expect.poll(() => linesOnPage(opened)).toEqual(['Rain.']);
 });

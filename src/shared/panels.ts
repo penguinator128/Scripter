@@ -15,7 +15,7 @@ export const panels: Record<PanelName, Panel> = {
   details: { title: 'Inspector', home: 'right', hint: 'Everything about what you’ve clicked' },
   notes: { title: 'Notes', home: 'right', hint: 'Notes on this scene, and in the script' },
   tracker: { title: 'Tracker', home: 'left', hint: 'Pages, scenes, and where each character and location appears' },
-  checks: { title: 'Formatting', home: 'right', hint: 'Layout slips, such as a character with no dialogue' },
+  checks: { title: 'Checks', home: 'right', hint: 'Spelling, formatting and anything else worth a second look' },
   shots: { title: 'Shot List', home: 'bottom', hint: 'Every shot you’ve written, as a table' },
   board: { title: 'Node Board', home: 'bottom', hint: 'Scenes and ideas as nodes you can move and connect' },
   revisions: { title: 'Revisions', home: 'right', hint: 'Coloured revisions, and what changed in each one' },

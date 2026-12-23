@@ -9,7 +9,7 @@ const icons: Partial<Record<Command, IconName>> = {
   'restore-backup': 'history', 'title-page': 'title', 'export-pdf': 'export', 'export-fdx': 'export', 'export-fountain': 'export',
   settings: 'settings', undo: 'undo', redo: 'redo', bold: 'bold', italic: 'italic', underline: 'underline',
   find: 'find', 'find-next': 'down', 'find-previous': 'up',
-  'choose-element': 'elements', dual: 'dual',
+  'choose-element': 'elements', direction: 'direction', dual: 'dual',
   'element-scene': 'scene', 'element-action': 'action', 'element-character': 'character',
   'element-parenthetical': 'parenthetical', 'element-dialogue': 'dialogue', 'element-transition': 'transition',
   'element-shot': 'shot', 'element-voiceover': 'voiceover', 'element-audio': 'audio', 'element-text': 'text',

@@ -62,6 +62,7 @@ test('keeps the window locked down', async () => {
     'chooseFolder',
     'closeFilm',
     'createFilm',
+    'edit',
     'finishClosing',
     'getHome',
     'getPlaces',

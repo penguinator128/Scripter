@@ -43,6 +43,7 @@ const simple = {
   'find-previous': { group: 'Text', name: 'Find Previous', hint: 'Go to the match before', shortcut: 'CmdOrCtrl+Shift+G' },
 
   'choose-element': { group: 'Elements', name: 'Choose Element', hint: 'Say what kind of line this is', shortcut: 'CmdOrCtrl+K' },
+  direction: { group: 'Elements', name: 'Switch (Pause) Position', hint: 'Move words in brackets, such as (pause), into the speech or out to the far left' },
   dual: { group: 'Elements', name: 'Dual Dialogue', hint: 'Put two speeches side by side, or split them again', shortcut: 'CmdOrCtrl+D' },
 
   'add-scene': { group: 'Scenes', name: 'Add Scene', hint: 'Add a scene after this one', shortcut: 'CmdOrCtrl+Shift+N' },

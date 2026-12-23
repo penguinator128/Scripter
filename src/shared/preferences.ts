@@ -61,8 +61,12 @@ export interface Preferences {
   autocomplete: boolean;
   /** Whether Scripter works out what a line is by itself, offers to, or leaves it alone. */
   detection: 'automatic' | 'ask' | 'off';
+  /** Whether pasting several lines offers to format them. */
+  formatPastes: boolean;
   /** Whether typing gives you curly quotes and long dashes. */
   smartQuotes: boolean;
+  /** Checks you've turned off, by the names in checks/kinds.ts. Spelling has its own setting. */
+  checksOff: string[];
 
   // What a new script starts with
   newPaper: Paper;
@@ -97,6 +101,8 @@ export interface Preferences {
   // The window
   /** The icons in your top bar, in order. */
   topBar: string[];
+  /** Parts of the Inspector you've folded away, by name. */
+  folded: string[];
   /** Where the panels are now. */
   dock: Dock;
   /** The workspace you last chose. */
@@ -152,7 +158,9 @@ export const defaultPreferences: Preferences = {
   words: [],
   autocomplete: true,
   detection: 'automatic',
+  formatPastes: true,
   smartQuotes: false,
+  checksOff: [],
 
   newPaper: 'a4',
   newSceneNumbers: true,
@@ -174,6 +182,7 @@ export const defaultPreferences: Preferences = {
   remindAfter: 0,
 
   topBar: startingTopBar,
+  folded: [],
   dock: builtInWorkspaces[0]!.dock,
   workspace: builtInWorkspaces[0]!.name,
   dockBefore: null,
@@ -206,12 +215,14 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
   dictionary: oneOf('au', 'gb', 'us'),
   words: allText,
   detection: oneOf('automatic', 'ask', 'off'),
+  checksOff: allText,
   newPaper: oneOf('a4', 'letter'),
   autosave: between(0, 600),
   backupEvery: between(1, 1440),
   backupCount: between(1, 1000),
   backupLimitMB: between(1, 100_000),
   topBar: allText,
+  folded: allText,
   dockBefore: ({ dock, workspace, zoom }: LayoutBefore) =>
     readDock(dock) !== null && typeof workspace === 'string' && typeof zoom === 'number',
   shortcuts: allText,

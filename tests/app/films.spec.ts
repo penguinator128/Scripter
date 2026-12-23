@@ -306,6 +306,7 @@ test('Continue Writing goes back to where you left off, and the links on a filmâ
   await page.keyboard.press('Enter');
   await page.keyboard.type('Three.');
   await page.locator('.line', { hasText: 'Two.' }).click();
+  await expect(page.locator('.current-line')).toHaveText('Two.');
   await goToRowEnd(opened);
   await goHome(opened);
   await page.getByRole('button', { name: 'Continue Writing Untitled' }).click();

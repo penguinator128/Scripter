@@ -1,9 +1,9 @@
 import type { Node } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { unnamedSpeakers } from '../../../shared/checks/missing';
 import { elementChoices, choiceFor } from '../../../shared/script/elements';
 import { continuedCue, type Layout, layOut, more, type PageBreak } from '../../../shared/script/layout';
-import { unnamedSpeakers } from '../../../shared/script/needs-info';
 import { eachLine } from '../../../shared/script/scenes';
 import { lineOf, type RevisionColour, settingsOf, textOf } from '../../../shared/script/schema';
 import { keepTogether } from '../../../shared/script/wrap';

@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { description, productName } from '../../package.json';
 import { coloursFor, lookOf } from '../shared/appearance';
 import type { FilmAction, FilmCard, Home, OpenSource, StartInfo } from '../shared/bridge';
+import { type CheckKind, checkKinds } from '../shared/checks';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
 import { closePanel, type Dock, group, groupWith, openPanel, readDock, showTab, split } from '../shared/dock';
@@ -26,6 +27,9 @@ import {
 } from './editor/scene-commands';
 import { formatDay } from './components/format';
 import { restoreOriginal } from './editor/cleanup-commands';
+import { switchDirection } from './editor/line-commands';
+import type { Pasted } from './editor/script-editor';
+import type { Inspected } from './inspected';
 import { commandFor } from './keys';
 import { forgetPictures } from './pictures';
 import { Session } from './session';
@@ -36,7 +40,7 @@ export type Dialog =
   | { kind: 'export-pdf' }
   | { kind: 'restore-backup'; isFromSettings?: boolean }
   | { kind: 'save-workspace'; isFromSettings?: boolean }
-  | { kind: 'cleanup' }
+  | { kind: 'cleanup'; pasted?: Pasted }
   | { kind: 'settings'; section?: string }
   | { kind: 'side-by-side'; first?: Sight; second?: Sight }
   | { kind: 'message'; title: string; text: string }
@@ -327,6 +331,7 @@ export class App {
     this.view.set(view);
     if (session.index.value.beside.length === 0) this.#putPanelsBack();
     this.session.set(session);
+    session.onRoughPaste = (pasted) => this.dialog.set({ kind: 'cleanup', pasted });
     const updateTitle = () => window.bridge.setTitle(session.name.value);
     updateTitle();
     const updateMenu = () => this.#updateMenu();
@@ -740,9 +745,15 @@ export class App {
     const { dock } = this.preferences.value;
     const place = groupWith(dock, name);
     const isShown = place && place.active === name && !place.isCollapsed && !this.isFocused.value;
+    if (!isShown) return this.showPanel(name);
     this.isFocused.set(false);
-    if (isShown) this.closePanel(name);
-    else this.changeDock((now) => openPanel(now, name, newId()));
+    this.closePanel(name);
+  }
+
+  /** Brings a panel to the front, opening it if it's closed. */
+  showPanel(name: PanelName): void {
+    this.isFocused.set(false);
+    this.changeDock((now) => openPanel(now, name, newId()));
   }
 
   closePanel(name: PanelName): void {
@@ -781,19 +792,47 @@ export class App {
     if (name === workspace) this.useWorkspace(this.workspaces.some((one) => one.name === name) ? name : this.workspaces[0]!.name);
   }
 
+  /** Back to typing, bringing the script out from behind another tab if it's there. */
+  backToScript(): void {
+    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
+    this.session.value?.inspect({ kind: 'cursor' });
+    this.session.value?.editor.focus();
+  }
+
+  /** Shows something in the Inspector, bringing it to the front. */
+  inspect(what: Inspected): void {
+    this.session.value?.inspect(what);
+    this.changeDock((dock) => openPanel(dock, 'details', newId()));
+  }
+
   /** Shows a scene in the script, wherever the click came from. */
   goToScene(id: string): void {
-    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
-    const editor = this.session.value?.editor;
-    editor?.showScene(id);
-    editor?.focus();
+    this.session.value?.editor.showScene(id);
+    this.backToScript();
   }
 
   goToLine(id: string): void {
-    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
-    const editor = this.session.value?.editor;
-    editor?.showLine(id);
-    editor?.focus();
+    this.session.value?.editor.showLine(id);
+    this.backToScript();
+  }
+
+  // Checks
+
+  /** Every check that's off. Spelling is switched on and off by the setting it's always had. */
+  get checksOff(): string[] {
+    const { checksOff, spellcheck } = this.preferences.value;
+    return spellcheck ? checksOff : [...checksOff, 'spelling'];
+  }
+
+  switchCheck(kind: CheckKind, isOn: boolean): void {
+    if (kind === 'spelling') return this.changePreferences({ spellcheck: isOn });
+    const others = this.preferences.value.checksOff.filter((one) => one !== kind);
+    this.changePreferences({ checksOff: isOn ? others : [...others, kind] });
+  }
+
+  turnOffCheck(kind: CheckKind): void {
+    this.switchCheck(kind, false);
+    this.say(`Turned off “${checkKinds[kind].name}”.`, { name: 'Undo', run: () => this.switchCheck(kind, true) });
   }
 
   zoom(direction: 1 | -1 | 0): void {
@@ -949,6 +988,11 @@ export class App {
       case 'italic':
       case 'underline':
         editor.toggleMark(command);
+        return editor.focus();
+      case 'direction':
+        if (!editor.apply(switchDirection(editor.state, editor.place?.line ?? ''))) {
+          this.say('Put the cursor in a few words in brackets, such as (pause), in or just after a speech.');
+        }
         return editor.focus();
       case 'dual':
         if (!editor.toggleDual()) {

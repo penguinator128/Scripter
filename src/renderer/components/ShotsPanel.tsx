@@ -1,38 +1,27 @@
-import { type PointerEvent, useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useRef, useState } from 'react';
 import { newId } from '../../shared/script/schema';
-import { type ShotColumn, type ShotColumnSetting, shotColumns, type ShotList } from '../../shared/script/shot-list';
+import { type ShotColumn, type ShotColumnSetting, shotColumns } from '../../shared/script/shot-list';
 import {
-  addShot, changeCell, duplicateShot, gatherShots, lockShots, moveShot, newShot, removeShot, settleUpdate, type Shot, tickShot, useScriptOrder,
+  addShot, changeCell, duplicateShot, lockShots, moveShot, newShot, removeShot, settleUpdate, tickShot, useScriptOrder,
 } from '../../shared/script/shots';
 import type { App } from '../app';
 import type { Session } from '../session';
-import { useStore } from '../store';
-import { pictureUrl } from '../pictures';
-import { readPicture } from '../title-art';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
+import { ShotLink, ShotPicture, useShots } from './shot-parts';
 import { TextBox } from './TextBox';
 
 type Menu = { x: number; y: number; id: string | null };
 
 /** Every shot you've written, as a table you can fill in. */
 export function ShotsPanel({ app, session }: { app: App; session: Session }) {
-  const { editor } = session;
-  const { doc, scenes, settings } = useStore(editor.snapshot);
-  const { shotList: list } = settings;
-  const shots = useMemo(() => gatherShots(doc, scenes, list), [doc, scenes, list]);
+  const { list, shots, change } = useShots(session);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const columns = list.columns.filter(({ isShown }) => isShown);
 
-  // Always starts from what's there now, because a box can pass its words on as another one opens.
-  const change = (make: (list: ShotList, shots: Shot[]) => ShotList) => {
-    const { doc, scenes, settings } = editor.snapshot.value;
-    const next = make(settings.shotList, gatherShots(doc, scenes, settings.shotList));
-    if (next !== settings.shotList) editor.changeSettings({ shotList: next });
-  };
   const changeColumns = (make: (columns: ShotColumnSetting[]) => ShotColumnSetting[]) =>
     change((now) => ({ ...now, columns: make(now.columns) }));
   const add = (index: number) => change((now, all) => addShot(now, all, newShot(newId()), index));
@@ -119,6 +108,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
                   className={[shot.isDone && 'done', dragged === shot.id && 'dragged', target === shot.id && 'drop-row']
                     .filter(Boolean)
                     .join(' ')}
+                  onFocus={() => session.inspect({ kind: 'shot', id: shot.id })}
                   onDragOver={(event) => {
                     if (!dragged) return;
                     event.preventDefault();
@@ -171,7 +161,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
                   {columns.map(({ key }) => (
                     <td key={key}>
                       {key === 'image' ? (
-                        <Picture shot={shot} onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))} />
+                        <ShotPicture shot={shot} onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))} />
                       ) : (
                         <TextBox
                           label={`${shotColumns[key]}, shot ${shot.number}`}
@@ -182,7 +172,7 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
                         />
                       )}
                       {key === 'description' && (
-                        <Link shot={shot} onSettle={(takeScript) => change((now, all) => settleUpdate(now, all, shot.id, takeScript))} />
+                        <ShotLink shot={shot} onSettle={(takeScript) => change((now, all) => settleUpdate(now, all, shot.id, takeScript))} />
                       )}
                     </td>
                   ))}
@@ -210,27 +200,6 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
       )}
     </div>
   );
-}
-
-/** Says how a shot is linked to the script, and asks before the script replaces anything of yours. */
-function Link({ shot, onSettle }: { shot: Shot; onSettle: (takeScript: boolean) => void }) {
-  if (shot.hasUpdate) {
-    return (
-      <div className="shot-update">
-        <strong>Update available</strong>
-        <p>
-          <span className="quiet">Was</span> {shot.seen}
-        </p>
-        <p>
-          <span className="quiet">Now</span> {shot.written.description}
-        </p>
-        <button onClick={() => onSettle(true)}>Use the Script</button>
-        <button onClick={() => onSettle(false)}>Keep Mine</button>
-      </div>
-    );
-  }
-  if (shot.isOwn) return <small className="quiet">Not linked to the script</small>;
-  return shot.isGone ? <small className="quiet">No longer in the script</small> : null;
 }
 
 function ColumnHeader(props: {
@@ -283,35 +252,5 @@ function ColumnHeader(props: {
         }}
       />
     </th>
-  );
-}
-
-function Picture({ shot, onChange }: { shot: Shot; onChange: (name: string) => void }) {
-  const { image } = shot.cells;
-  return (
-    <label className="shot-picture" data-tip={image ? 'Choose another picture' : 'Choose a picture'}>
-      {image ? <img src={pictureUrl(image)} alt={`Reference for shot ${shot.number}`} /> : '+ Picture'}
-      <input
-        type="file"
-        accept="image/*"
-        onChange={async (event) => {
-          const file = event.target.files?.[0];
-          const name = file && (await readPicture(file, 640));
-          if (name) onChange(name);
-        }}
-      />
-      {image && (
-        <button
-          type="button"
-          className="link"
-          onClick={(event) => {
-            event.preventDefault();
-            onChange('');
-          }}
-        >
-          Remove
-        </button>
-      )}
-    </label>
   );
 }

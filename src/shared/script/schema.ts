@@ -75,13 +75,15 @@ export interface ScriptSettings {
   labelNames: Partial<Record<LabelColour, string>>;
   /** What you've written about the film. */
   details: FilmDetails;
+  /** Things you've told the checks to leave alone. */
+  ignored: string[];
 }
 
 /**
  * The settings that belong to the whole film. They're with whichever script is open, so Undo covers
  * them, but they're saved once, so every script in the film shares them.
  */
-export const filmSettings = ['details'] as const satisfies (keyof ScriptSettings)[];
+export const filmSettings = ['details', 'ignored'] as const satisfies (keyof ScriptSettings)[];
 export type FilmSettings = Pick<ScriptSettings, (typeof filmSettings)[number]>;
 
 export interface LineAttributes {
@@ -118,6 +120,7 @@ export const schema = new Schema({
         lockedPages: { default: null },
         labelNames: { default: {} },
         details: { default: emptyDetails },
+        ignored: { default: [] },
       },
     },
     line: {

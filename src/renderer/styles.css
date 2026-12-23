@@ -1356,9 +1356,14 @@ input.project-name {
   background: none;
 }
 .asked-line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 24rem;
   padding: 0.6rem 0.8rem;
   border-left: 2px solid var(--accent);
   background: var(--field);
+  overflow-y: auto;
   overflow-wrap: anywhere;
 }
 .space {
@@ -1391,7 +1396,7 @@ input.project-name {
   width: 3rem;
 }
 .cleanup-rows th:last-child {
-  width: 7rem;
+  width: 15rem;
 }
 .cleanup-rows :is(td, th),
 .shot-table :is(td, th) {
@@ -1410,15 +1415,36 @@ input.project-name {
   font-weight: 400;
 }
 .cleanup-rows .unused .after,
+.cleanup-rows .finished td,
 .cleanup-rows .likely {
   color: var(--quiet-text);
 }
 .cleanup-rows .unsure {
   color: var(--problem);
 }
+.cleanup-rows small {
+  display: block;
+}
 .cleanup-rows .inline {
   display: flex;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+.cleanup-rows .inline + .inline {
+  margin-top: 0.4rem;
+}
+.cleanup-rows .quick {
+  display: flex;
+  gap: 0.2rem;
+}
+.cleanup-rows .quick button {
+  padding: 0.1rem 0.6rem;
+  border-color: transparent;
+  color: var(--accent-text);
+  font-size: var(--small);
+}
+.cleanup-rows .quick button:hover {
+  border-color: var(--edge);
 }
 .cleanup-rows .inline input {
   flex: 1;
@@ -1775,19 +1801,55 @@ input.project-name {
   color: var(--accent-text);
 }
 
-.needs-info {
+.checks {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
-  margin-bottom: 1rem;
+  gap: 1.4rem;
 }
-.needs-info input {
-  width: 100%;
-  margin-top: 0.3rem;
+.checks footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--divider);
 }
-.needs-info .link {
+.check {
+  padding: 0.7rem 0;
+}
+.check:not(:last-child) {
+  border-bottom: 1px solid var(--divider);
+}
+.check > .link {
+  color: var(--text);
   text-align: left;
   white-space: normal;
+}
+.check-words {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.check input {
+  width: 100%;
+  margin-top: 0.4rem;
+}
+.check-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.2rem;
+  margin-top: 0.4rem;
+}
+.check-fixes button {
+  padding: 0.1rem 0.7rem;
+  font-size: var(--small);
+}
+.check-fixes .ignore:not(:hover, [aria-expanded='true']) {
+  border-color: transparent;
+  color: var(--quiet-text);
 }
 
 .scenes {
@@ -1906,6 +1968,94 @@ input.project-name {
 .details h3 {
   overflow-wrap: anywhere;
   text-transform: uppercase;
+}
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.inspector nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.4rem;
+}
+.inspector nav > .link {
+  margin-left: auto;
+}
+.inspector-part + .inspector-part {
+  padding-top: 1rem;
+  border-top: 1px solid var(--divider);
+}
+.inspector-part > h4 {
+  margin-bottom: 0.6rem;
+}
+.inspector-part > h4 .fold {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  margin-left: -0.4rem;
+  padding: 0;
+  border-color: transparent;
+  font-weight: 600;
+}
+.inspector-part > h4 .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0;
+}
+.facts dt {
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.facts .link {
+  text-align: left;
+  white-space: normal;
+}
+.facts:empty {
+  display: none;
+}
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr));
+  gap: 0.6rem 0.8rem;
+}
+.pairs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.pairs label {
+  color: var(--quiet-text);
+}
+.pairs input {
+  width: 100%;
+}
+.inspector .shot-picture {
+  border: 1px dashed var(--edge);
+  border-radius: 0.3rem;
+}
+.inspector .shot-picture:hover {
+  background: var(--hover);
+}
+.inspector .shot-picture:has(img) {
+  padding: 0;
+  border-style: solid;
+}
+.thought {
+  padding: 0.6rem 0.8rem;
+  border-left: 2px solid var(--accent);
+  background: var(--field);
 }
 .details > label,
 .details legend,
@@ -2034,8 +2184,14 @@ legend {
   outline: none;
 }
 .popup-menu button {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
   border-color: transparent;
   text-align: left;
+}
+.popup-menu button[aria-expanded='true'] {
+  background: var(--hover);
 }
 .popup-menu button[aria-checked] {
   padding-left: 2.4rem;
@@ -2074,11 +2230,23 @@ legend {
 .suggestions.offer {
   min-width: 0;
 }
-.offer button {
-  border-color: transparent;
+.offer p {
+  padding: 0.2rem 0.6rem 0;
 }
-.offer .tip {
-  padding: 0 1rem 0.2rem;
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.offer-answers {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.6rem 0.3rem;
+}
+.offer-answers button {
+  padding: 0.1rem 0.9rem;
+  font-size: var(--small);
 }
 .suggestions .tip {
   color: var(--quiet-text);
@@ -2087,7 +2255,8 @@ legend {
 
 .notice {
   position: fixed;
-  z-index: 20;
+  /* Under the menus, so it never covers something you're about to click. */
+  z-index: 9;
   bottom: 4rem;
   left: 50%;
   padding: 0.7rem 1.4rem;
@@ -2095,6 +2264,11 @@ legend {
   border-radius: 0.4rem;
   background: var(--panel);
   translate: -50%;
+  /* You can still click whatever's underneath. */
+  pointer-events: none;
+}
+.notice button {
+  pointer-events: auto;
 }
 .notice:not([hidden]) {
   display: flex;

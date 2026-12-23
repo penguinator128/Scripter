@@ -1,11 +1,17 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export interface MenuChoice {
   name: string;
-  run: () => void;
+  /** Short words on the right, such as MS beside "Medium shot". */
+  detail?: string;
+  /** What it does, or the smaller menu it opens beside it. */
+  run?: () => void;
+  choices?: MenuChoice[];
   separate?: boolean;
   /** Given for choices that can be on or off. */
   isTicked?: boolean;
+  /** Shown, but there's nothing for it to do right now. */
+  isOff?: boolean;
 }
 
 /** A small menu at a point in the window. Arrow keys move, Escape or a click elsewhere closes it. */
@@ -17,7 +23,7 @@ export function PopupMenu(props: {
   message?: string;
   onClose: () => void;
 }) {
-  const { label, x, y, choices, message, onClose } = props;
+  const { x, y, onClose, ...list } = props;
   const element = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -25,10 +31,9 @@ export function PopupMenu(props: {
     const { width, height } = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
     menu.style.top = `${Math.max(4, Math.min(y, innerHeight - height - 4))}px`;
-  }, [x, y, choices.length]);
+  }, [x, y, props.choices.length]);
 
   useEffect(() => {
-    (element.current!.querySelector<HTMLElement>('[aria-checked=true]') ?? element.current!).focus();
     const closeOutside = (event: Event) => {
       if (!element.current?.contains(event.target as Node)) onClose();
     };
@@ -40,51 +45,125 @@ export function PopupMenu(props: {
     };
   }, [onClose]);
 
+  return <MenuPart {...list} element={element} isFocused onClose={onClose} />;
+}
+
+/** Resting on a choice this long opens its smaller menu, so crossing one on the way to another doesn't. */
+const restTime = 120;
+
+interface PartProps {
+  label: string;
+  choices: MenuChoice[];
+  message?: string;
+  element: RefObject<HTMLDivElement | null>;
+  /** Whether the keyboard starts here. */
+  isFocused: boolean;
+  /** Closes the whole menu. */
+  onClose: () => void;
+  /** Goes back to the menu this one came from. */
+  onBack?: () => void;
+}
+
+function MenuPart({ label, choices, message, element, isFocused, onClose, onBack }: PartProps) {
+  const [open, setOpen] = useState<{ index: number; isFocused: boolean } | null>(null);
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(resting.current), []);
+  useEffect(() => {
+    if (isFocused) (element.current!.querySelector<HTMLElement>(':scope > [aria-checked=true]') ?? element.current!).focus();
+  }, [element, isFocused]);
+
+  const buttons = () => [...element.current!.querySelectorAll<HTMLButtonElement>(':scope > button:enabled')];
   const move = (step: number, canStop = (_button: HTMLButtonElement) => true) => {
-    const buttons = [...element.current!.querySelectorAll('button')];
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const all = buttons();
+    const index = all.indexOf(document.activeElement as HTMLButtonElement);
     const start = index < 0 && step < 0 ? 0 : index;
-    for (let away = 1; away <= buttons.length; away++) {
-      const button = buttons[(start + step * away + buttons.length * 2) % buttons.length]!;
+    for (let away = 1; away <= all.length; away++) {
+      const button = all[(start + step * away + all.length * 2) % all.length]!;
       if (canStop(button)) return button.focus();
     }
   };
+  const press = (event: KeyboardEvent) => {
+    const { key } = event;
+    const focused = document.activeElement as HTMLElement;
+    if (key === 'Tab' || (key === 'Escape' && !onBack)) onClose();
+    else if ((key === 'Escape' || key === 'ArrowLeft') && onBack) onBack();
+    else if (key === 'ArrowDown') move(1);
+    else if (key === 'ArrowUp') move(-1);
+    else if (key === 'ArrowRight' && focused.ariaHasPopup) focused.click();
+    else if (/^[a-z0-9]$/i.test(key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      // Typing a letter jumps to the next choice that starts with it.
+      move(1, ({ textContent }) => textContent.toLowerCase().startsWith(key.toLowerCase()));
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const rest = (next: typeof open) => {
+    clearTimeout(resting.current);
+    resting.current = setTimeout(() => setOpen((now) => (now?.index === next?.index ? now : next)), restTime);
+  };
 
   return (
-    <div
-      ref={element}
-      className="popup-menu"
-      role="menu"
-      aria-label={label}
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' || event.key === 'Tab') onClose();
-        else if (event.key === 'ArrowDown') move(1);
-        else if (event.key === 'ArrowUp') move(-1);
-        else if (/^[a-z0-9]$/i.test(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
-          // Typing a letter jumps to the next choice that starts with it.
-          move(1, ({ textContent }) => textContent.toLowerCase().startsWith(event.key.toLowerCase()));
-        }
-        else return;
-        event.preventDefault();
-      }}
-    >
+    <div ref={element} className="popup-menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={press}>
       {message && <p>{message}</p>}
-      {choices.map(({ name, run, separate, isTicked }, index) => (
-        <button
-          // Never reused for another choice, so a click can't land on something that's just appeared.
-          key={`${name} ${choices.slice(0, index).filter((other) => other.name === name).length}`}
-          role={isTicked === undefined ? 'menuitem' : 'menuitemradio'}
-          aria-checked={isTicked}
-          className={separate ? 'separate' : undefined}
-          onClick={() => {
-            onClose();
-            run();
-          }}
-        >
-          {name}
-        </button>
-      ))}
+      {choices.map(({ name, detail, run, choices: smaller, separate, isTicked, isOff }, index) => {
+        const isOpen = open?.index === index;
+        const button = (
+          <button
+            // Never reused for another choice, so a click can't land on something that's just appeared.
+            key={`${name} ${choices.slice(0, index).filter((other) => other.name === name).length}`}
+            role={isTicked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={isTicked}
+            aria-haspopup={smaller && 'menu'}
+            aria-expanded={smaller && isOpen}
+            className={separate ? 'separate' : undefined}
+            disabled={isOff}
+            onPointerEnter={({ pointerType }) => pointerType === 'mouse' && rest(smaller ? { index, isFocused: false } : null)}
+            onClick={() => {
+              clearTimeout(resting.current);
+              if (smaller) return setOpen({ index, isFocused: true });
+              onClose();
+              run?.();
+            }}
+          >
+            {name}
+            {(detail || smaller) && <span className="quiet">{detail ?? '›'}</span>}
+          </button>
+        );
+        if (!smaller || !isOpen) return button;
+        return [
+          button,
+          <SmallerMenu
+            key={`${name} menu`}
+            label={name}
+            choices={smaller}
+            isFocused={open.isFocused}
+            onClose={onClose}
+            onEnter={() => clearTimeout(resting.current)}
+            onBack={() => {
+              setOpen(null);
+              buttons().find((one) => one.ariaExpanded === 'true')?.focus();
+            }}
+          />,
+        ];
+      })}
     </div>
+  );
+}
+
+function SmallerMenu({ onEnter, ...props }: Omit<PartProps, 'element'> & { onEnter: () => void }) {
+  const holder = useRef<HTMLSpanElement>(null);
+  const element = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const around = holder.current!.previousElementSibling!.getBoundingClientRect();
+    const { style, offsetWidth, offsetHeight } = element.current!;
+    // Beside the choice it came from, on whichever side has room.
+    const isLeft = around.right + offsetWidth > innerWidth - 4;
+    style.left = `${Math.max(4, isLeft ? around.left - offsetWidth : around.right)}px`;
+    style.top = `${Math.max(4, Math.min(around.top - 5, innerHeight - offsetHeight - 4))}px`;
+  }, []);
+  return (
+    <span ref={holder} onPointerEnter={onEnter}>
+      <MenuPart {...props} element={element} />
+    </span>
   );
 }

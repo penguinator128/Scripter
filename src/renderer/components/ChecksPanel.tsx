@@ -1,62 +1,79 @@
-import { useDeferredValue, useMemo } from 'react';
-import { checkFormatting } from '../../shared/script/checks';
-import { type Unnamed, unnamedSpeakers } from '../../shared/script/needs-info';
+import { useState } from 'react';
+import { alwaysKey, type CheckKind, checkKinds, checkOrder, countByKind, type Problem } from '../../shared/checks';
 import type { App } from '../app';
-import { nameSpeaker } from '../editor/cleanup-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { tip } from './controls';
+import { formatCount } from './format';
+import { ProblemRow, useProblems } from './ProblemRow';
 
+/** Titles you've said aren't shots are kept in the same list, but they're answers, not problems. */
+const isAnswer = (key: string) => key.startsWith('title:');
+
+/** Little things that might be worth a second look. Everything here can be ignored or turned off. */
 export function ChecksPanel({ app, session }: { app: App; session: Session }) {
-  const doc = useDeferredValue(useStore(session.editor.snapshot).doc);
-  const unnamed = useMemo(() => unnamedSpeakers(doc), [doc]);
-  const problems = useMemo(() => {
-    const waiting = new Set(unnamed.map(({ id }) => id));
-    return checkFormatting(doc).filter(({ id }) => !waiting.has(id));
-  }, [doc, unnamed]);
-  if (problems.length === 0 && unnamed.length === 0) {
-    return (
-      <p className="empty">
-        Nothing to fix. This lists layout slips, such as an empty line or a character with no dialogue.
-      </p>
-    );
-  }
+  const { editor } = session;
+  const { ignored } = useStore(editor.snapshot).settings;
+  const problems = useProblems(app, session);
+  const off = checkOrder.filter((kind) => app.checksOff.includes(kind));
+  const left = ignored.filter((key) => !isAnswer(key)).length;
   return (
-    <>
-      {unnamed.length > 0 && <NeedsInfo app={app} session={session} unnamed={unnamed} />}
-    <ol className="jump-list">
-      {problems.map(({ id, message }, index) => (
-        <li key={`${id}${message}`}>
-          <button data-tip="Go to this line" onClick={() => app.goToLine(id)}>
-            {index + 1}. {message}
-          </button>
-        </li>
+    <div className="checks">
+      {problems.length === 0 && (
+        <p className="empty">
+          Nothing to look at right now. If Scripter notices a spelling, a layout slip or a missing detail, it’ll be here. It’s
+          only ever a suggestion.
+        </p>
+      )}
+      {countByKind(problems).map(([kind, here]) => (
+        <Kind key={kind} app={app} session={session} kind={kind} problems={here} />
       ))}
-    </ol>
-    </>
+      {(left > 0 || off.length > 0) && (
+        <footer className="quiet">
+          {left > 0 && (
+            <p>
+              {formatCount(left, 'thing')} ignored.{' '}
+              <button className="link" onClick={() => editor.changeSettings({ ignored: ignored.filter(isAnswer) })}>
+                {left === 1 ? 'Bring It Back' : 'Bring Them Back'}
+              </button>
+            </p>
+          )}
+          {off.map((kind) => (
+            <p key={kind}>
+              “{checkKinds[kind].name}” is off.{' '}
+              <button className="link" onClick={() => app.switchCheck(kind, true)}>
+                Turn It On
+              </button>
+            </p>
+          ))}
+        </footer>
+      )}
+    </div>
   );
 }
 
-/** Speeches that Cleanup sorted without knowing who says them. */
-function NeedsInfo({ app, session, unnamed }: { app: App; session: Session; unnamed: Unnamed[] }) {
-  const { editor } = session;
+/** Enough to see what's there, without making the panel endless. */
+const most = 12;
+
+function Kind({ app, session, kind, problems }: { app: App; session: Session; kind: CheckKind; problems: Problem[] }) {
+  const [isLong, setIsLong] = useState(false);
+  const { name, hint } = checkKinds[kind];
+  const shown = isLong ? problems : problems.slice(0, most);
   return (
-    <section className="needs-info">
-      <h4>Needs info</h4>
-      {unnamed.map(({ id, words, isVoiceover }) => (
-        <div key={id}>
-          <button className="link" data-tip="Go to this line" onClick={() => app.goToLine(id)}>
-            {isVoiceover ? 'Voiceover: ' : ''}“{words}”
-          </button>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              editor.apply(nameSpeaker(editor.state, id, String(new FormData(event.currentTarget).get('name'))));
-            }}
-          >
-            <input type="text" name="name" aria-label="Who’s speaking" placeholder="Who’s speaking? Then Enter" />
-          </form>
-        </div>
-      ))}
+    <section aria-label={name}>
+      <h4 {...tip(hint)}>
+        {name} <span className="quiet">{problems.length}</span>
+      </h4>
+      <ul>
+        {shown.map((problem) => (
+          <ProblemRow key={`${alwaysKey(problem)} ${problem.line}`} app={app} session={session} problem={problem} />
+        ))}
+      </ul>
+      {shown.length < problems.length && (
+        <button className="link" onClick={() => setIsLong(true)}>
+          Show {problems.length - shown.length} More
+        </button>
+      )}
     </section>
   );
 }

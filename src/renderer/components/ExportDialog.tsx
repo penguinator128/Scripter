@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { productName } from '../../../package.json';
-import { unprintable } from '../../shared/script/checks';
+import { unprintable } from '../../shared/checks/layout';
+import { unnamedSpeakers } from '../../shared/checks/missing';
 import { settingsOf } from '../../shared/script/schema';
-import { unnamedSpeakers } from '../../shared/script/needs-info';
 import { charactersIn, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
 import { joinWithAnd } from '../../shared/script/credits';
 import { hasTitlePage, type TitlePage } from '../../shared/script/title-page';
@@ -41,10 +41,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
     return part === 'scenes' ? chosen : scenesWith(doc, character).map(({ id }) => id);
   }, [part, chosen, character, doc]);
   const { paper, sheets } = useMemo(() => makeSheets(doc, { titlePage, sceneIds }), [doc, titlePage, sceneIds]);
-  const missing = useMemo(
-    () => unprintable(textsOn(sheets)),
-    [sheets],
-  );
+  const missing = useMemo(() => unprintable(textsOn(sheets)), [sheets]);
   const unnamed = useMemo(() => unnamedSpeakers(doc).length, [doc]);
   const isNothing = sceneIds !== null && sceneIds.length === 0;
 

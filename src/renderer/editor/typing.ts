@@ -1,5 +1,6 @@
 import type { Node, ResolvedPos } from 'prosemirror-model';
 import { type Command, type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import {
   type ElementChoice,
   type ElementType,
@@ -8,6 +9,7 @@ import {
   isSpeech,
 } from '../../shared/script/elements';
 import { lineOf, newId, newLine, textOf } from '../../shared/script/schema';
+import { dispatchAlone } from './one-step';
 
 /** What Enter gives you after each element. */
 const afterEnter: Record<ElementType, ElementType> = {
@@ -80,11 +82,11 @@ export const enterWith = (isAutomatic: () => boolean): Command => (state, dispat
     (type === 'parenthetical' && text.slice(offset) === ')' && offset > 0);
 
   if (isBlank(node)) {
-    if (leaveDual(tr, $from)) dispatch?.(tr.scrollIntoView());
-    else {
+    if (!leaveDual(tr, $from)) {
+      if (type === 'dialogue' && isAutomatic()) leaveDirection(tr, pos);
       changeElement(tr, pos, afterEmptyEnter[type] ?? 'action');
-      dispatch?.(tr.scrollIntoView());
     }
+    dispatch?.(tr.scrollIntoView());
     return true;
   }
 
@@ -112,6 +114,17 @@ export const enterWith = (isAutomatic: () => boolean): Command => (state, dispat
 
 export const enter = enterWith(() => true);
 
+/** With nothing more said after (pause), it's between two parts of a scene, so it goes at the far left. */
+function leaveDirection(tr: Transaction, pos: number): void {
+  const $pos = tr.doc.resolve(pos);
+  const direction = $pos.nodeBefore;
+  const index = $pos.index() - 2;
+  if ($pos.depth > 0 || index < 0 || direction?.type.name !== 'line' || lineOf(direction).type !== 'parenthetical') return;
+  const before = tr.doc.child(index);
+  if (isBlank(direction) || before.type.name !== 'line' || lineOf(before).type !== 'dialogue') return;
+  tr.setNodeAttribute(pos - direction.nodeSize, 'type', 'action');
+}
+
 /** Lines that say what they are once you've finished typing them. */
 function elementFromText(text: string): ElementType | null {
   if (fadeInText.test(text)) return 'fade';
@@ -119,11 +132,18 @@ function elementFromText(text: string): ElementType | null {
   return intercutText.test(text) ? 'intercut' : null;
 }
 
+/** Somebody's speaking, or has just finished, so brackets on a new line belong to what they say. */
+function isInSpeech(state: EditorState, { node, pos }: { node: Node; pos: number }): boolean {
+  const { type } = lineOf(node);
+  const before = lineBefore(state, pos);
+  return type === 'dialogue' || (type === 'action' && before?.type.name === 'line' && isSpeech(lineOf(before).type));
+}
+
 /** What a line looks like it is, when that isn't what it is now. "Ask me" offers this instead of doing it. */
-export function likelyElement(line: Node): ElementType | null {
-  const { type } = lineOf(line);
-  const text = textOf(line);
-  if (type === 'dialogue') return text === '(' ? 'parenthetical' : null;
+export function likelyElement(state: EditorState, line: { node: Node; pos: number }): ElementType | null {
+  const { type } = lineOf(line.node);
+  const text = textOf(line.node);
+  if (text === '(') return isInSpeech(state, line) ? 'parenthetical' : null;
   if (type !== 'action') return null;
   return headingLike.test(text) || headingLikeInCapitals.test(text) ? 'scene' : elementFromText(text.trim());
 }
@@ -299,7 +319,7 @@ export function elementFromTyping(
     return tr;
   }
 
-  if (isAutomatic && type === 'dialogue' && !text && typed === '(') {
+  if (isAutomatic && !text && typed === '(' && isInSpeech(state, line)) {
     const tr = state.tr;
     changeElement(tr, line.pos, 'parenthetical');
     return tr;
@@ -318,6 +338,25 @@ export function elementFromTyping(
     }
   }
   return null;
+}
+
+/** Types something, then changes the element to suit as a step of its own. False when there's nothing to change. */
+export function typeElement(view: EditorView, from: number, to: number, typed: string, isAutomatic: boolean): boolean {
+  const { state } = view;
+  const change = elementFromTyping(state, from, to, typed, isAutomatic);
+  if (!change) return false;
+  if (!change.docChanged) {
+    view.dispatch(change);
+    return true;
+  }
+  const words = state.tr.insertText(typed, from, to);
+  if (change.docs[1]?.eq(words.doc)) {
+    view.dispatch(words);
+    const rest = view.state.tr;
+    for (const step of change.steps.slice(1)) rest.step(step);
+    dispatchAlone(view, rest.scrollIntoView());
+  } else dispatchAlone(view, change.scrollIntoView());
+  return true;
 }
 
 export const insertLineBreak: Command = (state, dispatch) => {

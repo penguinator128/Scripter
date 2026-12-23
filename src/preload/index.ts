@@ -35,6 +35,10 @@ const bridge: Bridge = {
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   showLicences: () => ipcRenderer.send('show-licences'),
   showGuide: () => ipcRenderer.send('show-guide'),
+  edit: (action) => {
+    ipcRenderer.send('edit', action);
+    return true;
+  },
   needsCopy: async () => null,
   onCommand: listen('command'),
   onOpenFromOutside: listen('open-from-outside'),

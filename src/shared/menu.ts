@@ -101,6 +101,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('Underline', 'underline'),
     separator,
     item('Dual Dialogue', 'dual'),
+    item('Switch (Pause) Position', 'direction'),
     {
       label: 'After a Name',
       isEnabled: state.canEdit,
