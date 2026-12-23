@@ -6,6 +6,7 @@ export interface Highlight {
   from: number;
   to: number;
   class: string;
+  style?: string;
 }
 
 /** Finds the parts of one line to highlight, counted from the start of the line. */
@@ -15,12 +16,8 @@ function highlightsBetween(doc: Node, from: number, to: number, find: FindHighli
   const decorations: Decoration[] = [];
   doc.nodesBetween(from, to, (node, pos) => {
     if (node.type.name !== 'line') return;
-    for (const highlight of find(node)) {
-      const start = pos + 1;
-      decorations.push(
-        Decoration.inline(start + highlight.from, start + highlight.to, { class: highlight.class }),
-      );
-    }
+    const start = pos + 1;
+    for (const { from, to, ...look } of find(node)) decorations.push(Decoration.inline(start + from, start + to, look));
   });
   return decorations;
 }

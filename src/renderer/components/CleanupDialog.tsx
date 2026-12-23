@@ -10,6 +10,7 @@ import type { App } from '../app';
 import { applyCleanup, type ShotAnswers } from '../editor/cleanup-commands';
 import type { Pasted } from '../editor/script-editor';
 import type { Session } from '../session';
+import { useOneEnter } from './controls';
 import { Dialog } from './Dialog';
 import { formatCount } from './format';
 
@@ -282,9 +283,11 @@ function Question(
 ) {
   const { title, texts, why, children, onSkip, onSkipAll, onClose, onSubmit, canApply = true } = props;
   const others = texts.length - mostTexts;
+  const oneEnter = useOneEnter();
   return (
     <Dialog title={title} className="small question" onClose={onClose}>
       <form
+        onKeyDown={oneEnter}
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
           if (canApply) onSubmit?.();

@@ -3,8 +3,10 @@ import { checkKinds, checkOrder } from '../../../shared/checks';
 import type { App } from '../../app';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
+import { CategoryList, FilmCategories } from '../Categories';
 import { tip } from '../controls';
 import { Icon } from '../Icon';
+import { TextBox } from '../TextBox';
 import { buttonsFor, choiceOf, type Details, type Row, type Section, startingWith, switchFor, textFor } from './rows';
 
 const papers = [
@@ -18,8 +20,8 @@ export function writingSection({ app, session, preferences, change }: Details): 
     name: 'Page & Writing',
     icon: 'pages',
     usual: startingWith(
-      'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark',
-      'pageView', 'darkPage', 'typewriter', 'highlightLine', 'fadeInFocus',
+      'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark', 'newCategories',
+      'pageView', 'darkPage', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
       'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'smartQuotes', 'checksOff',
     ),
     keeps: 'The script that’s open and your dictionary stay as they are.',
@@ -64,6 +66,13 @@ export function writingSection({ app, session, preferences, change }: Details): 
             words: 'default across the page draft',
             control: textFor(preferences.newWatermark, (newWatermark) => change({ newWatermark }), 'Such as DRAFT'),
           },
+          {
+            name: 'Element categories',
+            hint: 'What a new film sorts its props, costumes and everything else into.',
+            words: 'default tag colours props wardrobe',
+            isWide: true,
+            control: <CategoryList categories={preferences.newCategories} onChange={(newCategories) => change({ newCategories })} />,
+          },
         ],
       },
       {
@@ -81,6 +90,12 @@ export function writingSection({ app, session, preferences, change }: Details): 
             hint: 'Only on screen. Exports are always black on white.',
             words: 'night',
             control: switchFor(preferences.darkPage, (darkPage) => change({ darkPage })),
+          },
+          {
+            name: 'Colour the words I’ve tagged',
+            hint: 'Props, costumes and other elements. Only on screen.',
+            words: 'tag tags elements highlight category',
+            control: switchFor(preferences.showTags, (showTags) => change({ showTags })),
           },
           {
             name: 'Typewriter mode',
@@ -199,7 +214,8 @@ export function writingSection({ app, session, preferences, change }: Details): 
 const withCheck = (off: string[], kind: string, isOn: boolean) =>
   isOn ? off.filter((one) => one !== kind) : [...off, kind];
 
-function scriptRows({ editor }: Session): Row[] {
+function scriptRows(session: Session): Row[] {
+  const { editor } = session;
   const { settings } = editor.snapshot.value;
   return [
     {
@@ -225,8 +241,15 @@ function scriptRows({ editor }: Session): Row[] {
     ...(['header', 'footer', 'watermark'] as const).map((setting) => ({
       name: { header: 'Header', footer: 'Footer', watermark: 'Watermark' }[setting],
       words: settings[setting],
-      control: (id: string) => <ScriptText id={id} editor={editor} setting={setting} />,
+      control: (id: string) => <ScriptText id={id} session={session} setting={setting} />,
     })),
+    {
+      name: 'Element categories',
+      hint: 'Every script in this film shares them.',
+      words: `tag colours ${settings.itemCategories.map(({ name }) => name).join(' ')}`,
+      isWide: true,
+      control: <FilmCategories session={session} />,
+    },
   ];
 }
 
@@ -243,9 +266,13 @@ function ScriptSwitch(props: { id: string; editor: Editor; setting: 'sceneNumber
   return switchFor(settings[setting], (isOn) => editor.changeSettings({ [setting]: isOn }))(id);
 }
 
-function ScriptText({ id, editor, setting }: { id: string; editor: Editor; setting: 'header' | 'footer' | 'watermark' }) {
+function ScriptText(props: { id: string; session: Session; setting: 'header' | 'footer' | 'watermark' }) {
+  const { id, session, setting } = props;
+  const { editor } = session;
   const { settings } = useStore(editor.snapshot);
-  return textFor(settings[setting], (text) => editor.changeSettings({ [setting]: text }))(id);
+  return (
+    <TextBox id={id} isShort value={settings[setting]} session={session} onChange={(text) => editor.changeSettings({ [setting]: text })} />
+  );
 }
 
 /** The words you've added, with a way to add more and take them out. */

@@ -1,18 +1,17 @@
 import { useMemo, useState } from 'react';
-import { productName } from '../../../package.json';
 import { unprintable } from '../../shared/checks/layout';
 import { unnamedSpeakers } from '../../shared/checks/missing';
 import { settingsOf } from '../../shared/script/schema';
 import { charactersIn, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
 import { joinWithAnd } from '../../shared/script/credits';
 import { hasTitlePage, type TitlePage } from '../../shared/script/title-page';
-import { type App, savedText } from '../app';
-import { pictureBytes } from '../pictures';
+import type { App } from '../app';
+import { pdfOf, useSaving } from '../export/print-tools';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { Dialog } from './Dialog';
+import { PaperSelect, Preview, SceneTicks, Tick } from './export-parts';
 import { formatCount } from './format';
-import { SheetView } from './SheetView';
 
 /** Kept in the PDF's details, for whoever wrote it. */
 function authorOf(titlePage: TitlePage): string {
@@ -33,8 +32,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
   const [part, setPart] = useState<Part>('all');
   const [chosen, setChosen] = useState<string[]>([]);
   const [character, setCharacter] = useState(characters[0] ?? '');
-  const [isSaving, setIsSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { isSaving, problem, save } = useSaving({ app, session, onClose });
 
   const sceneIds = useMemo(() => {
     if (part === 'all') return null;
@@ -45,42 +43,9 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
   const unnamed = useMemo(() => unnamedSpeakers(doc).length, [doc]);
   const isNothing = sceneIds !== null && sceneIds.length === 0;
 
-  const save = async () => {
-    setIsSaving(true);
-    setProblem(null);
-    try {
-      const [{ makePdf }, { fontFiles }] = await Promise.all([import('../export/pdf'), import('../export/fonts')]);
-      const title = settings.titlePage.title.split('\n')[0]!.trim() || session.name.value;
-      const contents = await makePdf(
-        { paper, sheets },
-        { title, author: authorOf(settings.titlePage), app: productName },
-        fontFiles(),
-        pictureBytes,
-      );
-      const chosenPart = part === 'character' ? character : part === 'scenes' ? 'chosen scenes' : undefined;
-      const result = await window.bridge.saveExport(contents, app.exportName(session, chosenPart), 'pdf', session.film);
-      if (result?.kind === 'saved') {
-        app.say(savedText(result.name));
-        onClose();
-      } else if (result?.kind === 'problem') setProblem(result.message);
-    } catch {
-      setProblem("The PDF couldn't be made. Your script is fine, and nothing in it has changed.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const tick = (label: string, isTicked: boolean, change: (value: boolean) => void, isDisabled = false) => (
-    <label className="tick">
-      <input
-        type="checkbox"
-        checked={isTicked}
-        disabled={isDisabled}
-        onChange={(event) => change(event.target.checked)}
-      />
-      {label}
-    </label>
-  );
+  const chosenPart = part === 'character' ? character : part === 'scenes' ? 'chosen scenes' : undefined;
+  const title = settings.titlePage.title.split('\n')[0]!.trim() || session.name.value;
+  const make = () => pdfOf({ paper, sheets }, { title, author: authorOf(settings.titlePage) });
 
   return (
     <Dialog title="Export PDF" className="wide" onClose={onClose}>
@@ -104,40 +69,20 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
               </select>
             </label>
           )}
-          {part === 'scenes' && (
-            <fieldset className="scene-choices">
-              <legend>Scenes</legend>
-              {scenes.map(({ id, number, heading }) => (
-                <div key={id}>
-                  {tick(`${number}. ${heading || 'Untitled scene'}`, chosen.includes(id), (isChosen) =>
-                    setChosen(isChosen ? [...chosen, id] : chosen.filter((other) => other !== id)),
-                  )}
-                </div>
-              ))}
-            </fieldset>
-          )}
+          {part === 'scenes' && <SceneTicks scenes={scenes} chosen={chosen} onChange={setChosen} />}
           <fieldset>
             <legend>Include</legend>
-            {tick(
-              canHaveTitlePage ? 'Title page' : 'Title page (nothing on it yet)',
-              titlePage && canHaveTitlePage,
-              setTitlePage,
-              !canHaveTitlePage,
-            )}
-            {tick('Scene numbers', settings.sceneNumbers, (sceneNumbers) => editor.changeSettings({ sceneNumbers }))}
-            {tick('Notes', settings.printNotes, (printNotes) => editor.changeSettings({ printNotes }))}
+            <Tick
+              label={canHaveTitlePage ? 'Title page' : 'Title page (nothing on it yet)'}
+              isTicked={titlePage && canHaveTitlePage}
+              isOff={!canHaveTitlePage}
+              onChange={setTitlePage}
+            />
+            <Tick label="Scene numbers" isTicked={settings.sceneNumbers} onChange={(sceneNumbers) => editor.changeSettings({ sceneNumbers })} />
+            <Tick label="Notes" isTicked={settings.printNotes} onChange={(printNotes) => editor.changeSettings({ printNotes })} />
             <p className="quiet">Printing notes takes up room, so it moves the page breaks in the editor too.</p>
           </fieldset>
-          <label>
-            Paper
-            <select
-              value={settings.paper}
-              onChange={(event) => editor.changeSettings({ paper: event.target.value as 'a4' | 'letter' })}
-            >
-              <option value="a4">A4</option>
-              <option value="letter">US Letter</option>
-            </select>
-          </label>
+          <PaperSelect value={settings.paper} onChange={(paper) => editor.changeSettings({ paper })} />
           <h3>On the script pages</h3>
           <label>
             Watermark
@@ -168,15 +113,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
           </label>
           <p className="quiet">These are never printed on the title page.</p>
         </div>
-        <div className="preview" tabIndex={0} role="group" aria-label="Preview">
-          {isNothing ? (
-            <p className="empty">Choose at least one scene to see it here.</p>
-          ) : (
-            sheets.map((sheet, index) => (
-              <SheetView key={index} sheet={sheet} paper={paper} label={`Page ${index + 1} of ${sheets.length}`} />
-            ))
-          )}
-        </div>
+        <Preview work={{ paper, sheets }} instead={isNothing && 'Choose at least one scene to see it here.'} />
         <footer>
           {missing.length > 0 && (
             <p className="warning">
@@ -195,7 +132,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
           )}
           <span className="quiet">{!isNothing && formatCount(sheets.length, 'page')}</span>
           <button onClick={onClose}>Cancel</button>
-          <button className="main" disabled={isNothing || isSaving} onClick={() => void save()}>
+          <button className="main" disabled={isNothing || isSaving} onClick={() => void save(make, app.exportName(session, chosenPart), 'pdf')}>
             {isSaving ? 'Making PDF…' : 'Save PDF…'}
           </button>
         </footer>

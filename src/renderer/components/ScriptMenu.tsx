@@ -10,6 +10,7 @@ import { runEdit } from '../clipboard';
 import { canBeShot, directionMove, markShot, setLine, switchDirection } from '../editor/line-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { tagMenu } from '../tagging';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 
 /** What you can do with whatever you've right-clicked in the script. */
@@ -28,6 +29,7 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
   const { doc, scenes, settings } = editor.snapshot.value;
   const hasSeveral = !selection.$from.sameParent(selection.$to);
   const move = directionMove(doc, menu.line);
+  const tagging = tagMenu(app, session);
 
   const spelling: MenuChoice[] = mistake
     ? [
@@ -81,9 +83,11 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
               },
             ]
           : []),
+        tagging
+          ? { name: 'Tag Element', separate: shots.length === 0, ...tagging }
+          : { name: 'Tag Element', separate: shots.length === 0, isOff: true },
         {
-          name: 'Element',
-          separate: shots.length === 0,
+          name: 'Line Type',
           choices: elementChoices.map(({ choice, name }) => ({
             name,
             isTicked: !hasSeveral && choice === choiceFor(type, vo),

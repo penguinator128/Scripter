@@ -17,6 +17,7 @@ import { settingsOf } from '../shared/script/schema';
 import { hasTitlePage } from '../shared/script/title-page';
 import { type Pasted, ScriptEditor, type ScriptMenu } from './editor/script-editor';
 import type { Inspected } from './inspected';
+import { type ItemView, startingItemView } from './item-view';
 import { addPictures, pictureBytes } from './pictures';
 import { Store } from './store';
 
@@ -39,6 +40,8 @@ export class Session {
   readonly scriptMenu = new Store<ScriptMenu | null>(null);
   /** What the Inspector is showing. */
   readonly inspected = new Store<Inspected>({ kind: 'cursor' });
+  /** How the Elements panel is showing things. It's kept here while another tab's in front. */
+  readonly itemView = new Store<ItemView>(startingItemView);
   /** Called when you've pasted something that could be formatted. */
   onRoughPaste: (pasted: Pasted) => void = () => {};
   /** Panels with something typed but not yet passed on add themselves here. */
@@ -98,6 +101,11 @@ export class Session {
   /** The ID of the script that's open. */
   get script(): string {
     return this.index.value.open;
+  }
+
+  /** Whether there's another script in the film, which could be using something this one isn't. */
+  get hasOtherScripts(): boolean {
+    return this.index.value.scripts.length > 1;
   }
 
   get #entry(): ScriptEntry {

@@ -5,7 +5,7 @@ import { listScenes } from '../script/scenes';
 import { emptySceneInfo, lineOf, newId, schema, settingsOf } from '../script/schema';
 import { emptyTitlePage, type TitlePage } from '../script/title-page';
 import { pairWithPrevious } from './fountain';
-import { cueFrom, lineFrom, plainRun, type Run, runsOf, textOfRuns } from './inline';
+import { cueFrom, lineFrom, plainRun, printedRunsOf, type Run, textOfRuns } from './inline';
 import { childNamed, childrenNamed, type Element, escape, readXml, wordsIn } from './xml';
 
 // Final Draft's .fdx files are XML, with one Paragraph for each line of the script.
@@ -45,7 +45,7 @@ export function toFinalDraft(doc: Node): string {
 
   const paragraph = (line: Node): string => {
     const { id, type, vo } = lineOf(line);
-    const runs = runsOf(line);
+    const runs = printedRunsOf(line);
     if (type === 'character' && vo) runs.push(plainRun(voiceoverMark));
     const scene = type === 'scene' ? scenes.get(id) : undefined;
     const number = scene && sceneNumbers ? ` Number="${escape(scene.number)}"` : '';

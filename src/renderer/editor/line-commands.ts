@@ -3,6 +3,7 @@ import { type EditorState, TextSelection, type Transaction } from 'prosemirror-s
 import type { Fix, Problem } from '../../shared/checks';
 import { readAround, shape } from '../../shared/cleanup/cleanup';
 import { type CleanType, isDirection } from '../../shared/cleanup/rules';
+import { castCategory, type Item } from '../../shared/film/items';
 import { changeWords } from '../../shared/script/change-words';
 import { type ElementChoice, isSpeech } from '../../shared/script/elements';
 import { characterName, cueText, findNode, listScenes, locationIn, nameIn, parseHeading } from '../../shared/script/scenes';
@@ -81,6 +82,9 @@ export function rename(state: EditorState, what: 'character' | 'location', from:
       const change = <T extends { kind: string; text: string }>(node: T) => (isThem(node) ? { ...node, text: to } : node);
       tr.setDocAttribute('boards', boards.map((board) => ({ ...board, nodes: board.nodes.map(change) })));
     }
+    const { items } = settingsOf(state.doc);
+    const isCast = ({ category, name }: Item) => category === castCategory && characterName(name) === from;
+    if (items.some(isCast)) tr.setDocAttribute('items', items.map((item) => (isCast(item) ? { ...item, name: to } : item)));
   }
   return tr.docChanged ? tr : null;
 }

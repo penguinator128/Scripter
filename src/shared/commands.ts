@@ -5,7 +5,7 @@ import { isWebsite } from './platform';
 import type { Paper } from './script/schema';
 import { type Shortcuts, shortcutsWith } from './shortcuts';
 
-export const commandGroups = ['Film', 'Text', 'Elements', 'Scenes', 'Page', 'Review', 'Panels', 'View'] as const;
+export const commandGroups = ['Film', 'Text', 'Line Types', 'Scenes', 'Elements', 'Page', 'Review', 'Panels', 'View'] as const;
 export type CommandGroup = (typeof commandGroups)[number];
 
 export interface CommandInfo {
@@ -42,9 +42,9 @@ const simple = {
   'find-next': { group: 'Text', name: 'Find Next', hint: 'Go to the next match', shortcut: 'CmdOrCtrl+G' },
   'find-previous': { group: 'Text', name: 'Find Previous', hint: 'Go to the match before', shortcut: 'CmdOrCtrl+Shift+G' },
 
-  'choose-element': { group: 'Elements', name: 'Choose Element', hint: 'Say what kind of line this is', shortcut: 'CmdOrCtrl+K' },
-  direction: { group: 'Elements', name: 'Switch (Pause) Position', hint: 'Move words in brackets, such as (pause), into the speech or out to the far left' },
-  dual: { group: 'Elements', name: 'Dual Dialogue', hint: 'Put two speeches side by side, or split them again', shortcut: 'CmdOrCtrl+D' },
+  'choose-element': { group: 'Line Types', name: 'Choose Line Type', hint: 'Say what kind of line this is', shortcut: 'CmdOrCtrl+K' },
+  direction: { group: 'Line Types', name: 'Switch (Pause) Position', hint: 'Move words in brackets, such as (pause), into the speech or out to the far left' },
+  dual: { group: 'Line Types', name: 'Dual Dialogue', hint: 'Put two speeches side by side, or split them again', shortcut: 'CmdOrCtrl+D' },
 
   'add-scene': { group: 'Scenes', name: 'Add Scene', hint: 'Add a scene after this one', shortcut: 'CmdOrCtrl+Shift+N' },
   'duplicate-scene': { group: 'Scenes', name: 'Duplicate Scene', hint: 'Copy this scene, just after it' },
@@ -53,6 +53,10 @@ const simple = {
   'move-scene-up': { group: 'Scenes', name: 'Move Scene Up', hint: 'Put this scene before the one above', shortcut: 'CmdOrCtrl+Alt+Up' },
   'move-scene-down': { group: 'Scenes', name: 'Move Scene Down', hint: 'Put this scene after the one below', shortcut: 'CmdOrCtrl+Alt+Down' },
   'scene-numbers': { group: 'Scenes', name: 'Scene Numbers', hint: 'Show scene numbers on both sides' },
+
+  'tag-element': { group: 'Elements', name: 'Tag Element', hint: 'Put the words you’ve selected on the list of things your film needs', shortcut: 'CmdOrCtrl+Shift+E' },
+  'show-tags': { group: 'Elements', name: 'Tag Colours', hint: 'Colour the words you’ve tagged. Only on screen.' },
+  'export-elements': { group: 'Elements', name: 'Export Elements', hint: 'An element list, a packing checklist or breakdown sheets, as a PDF or a spreadsheet' },
 
   'paper-a4': { group: 'Page', name: 'A4', hint: 'The usual paper in Australia and most of the world' },
   'paper-letter': { group: 'Page', name: 'US Letter', hint: 'The usual paper in the United States' },
@@ -65,6 +69,7 @@ const simple = {
 
   'save-workspace': { group: 'Panels', name: 'Save Workspace', hint: 'Keep the way your panels are laid out now' },
   'reset-workspace': { group: 'Panels', name: 'Reset Workspace', hint: 'Put the panels back to how this workspace started' },
+  'fill-window': { group: 'Panels', name: 'Fill the Window', hint: 'Give the panel you’re in all the room, or put it back' },
   'next-panel': { group: 'Panels', name: 'Next Panel', hint: 'Move the keyboard to the next panel', shortcut: 'F6' },
   'previous-panel': { group: 'Panels', name: 'Previous Panel', hint: 'Move the keyboard to the panel before', shortcut: 'Shift+F6' },
 
@@ -128,13 +133,13 @@ export const commandList = {
   ...Object.fromEntries(
     elementChoices.map(({ choice, name, shortcut }) => [
       `element-${choice}`,
-      { group: 'Elements', name, hint: elementHints[choice], shortcut },
+      { group: 'Line Types', name, hint: elementHints[choice], shortcut },
     ]),
   ),
   ...Object.fromEntries(
     extensions.map((extension) => [
       `extension-${extension}`,
-      { group: 'Elements', name: extension, hint: `Add or remove ${extension} after a character’s name` },
+      { group: 'Line Types', name: extension, hint: `Add or remove ${extension} after a character’s name` },
     ]),
   ),
   ...Object.fromEntries(

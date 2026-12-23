@@ -85,7 +85,7 @@ export type ImportResult =
   | { kind: 'cancelled' }
   | { kind: 'problem'; message: string };
 
-export type ExportFormat = 'pdf' | ScriptFormat;
+export type ExportFormat = 'pdf' | 'csv' | ScriptFormat;
 
 export type SaveResult =
   | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean }

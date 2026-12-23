@@ -30,7 +30,7 @@ export const pagesClass = ({ pageView, darkPage }: { pageView: boolean; darkPage
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
   const isFinding = useStore(app.isFinding);
   const page = useRef<HTMLDivElement>(null);
@@ -51,6 +51,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
       {isFinding && <FindBar app={app} session={session} />}
       <div
         className="desk"
+        data-tags={showTags || undefined}
         onMouseDown={(event) => {
           // A click beside the page is about the whole script. The scroll bar is part of the desk too.
           const { target, currentTarget, button, nativeEvent } = event;

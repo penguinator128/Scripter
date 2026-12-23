@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { type Command, commandList, isKnownCommand } from '../../shared/commands';
 import type { App } from '../app';
 import { useStore } from '../store';
@@ -35,6 +35,23 @@ export function commandTip(app: App, command: Command, name?: string, hint?: str
 /** Keeps the cursor in the script while you click a button. */
 export const keepFocus = (event: MouseEvent) => event.preventDefault();
 
+/**
+ * In Safari, the first Enter in a box with a list of choices only puts the list away. With this on
+ * the form, one Enter is enough, unless you're moving through the list with the arrow keys.
+ */
+export function useOneEnter() {
+  const isChoosing = useRef(false);
+  return (event: KeyboardEvent<HTMLFormElement>) => {
+    const { key, target, currentTarget, nativeEvent } = event;
+    const hasList = target instanceof HTMLInputElement && target.list !== null;
+    if (key === 'Enter' && hasList && !isChoosing.current && !nativeEvent.isComposing) {
+      event.preventDefault();
+      currentTarget.requestSubmit();
+    }
+    isChoosing.current = key === 'ArrowDown' || key === 'ArrowUp';
+  };
+}
+
 /** A button that runs a command. Its name, what it does and its shortcut show when you point at it. */
 export function CommandButton(props: {
   app: App;
@@ -69,7 +86,7 @@ export function CommandButton(props: {
 
 const switches = new Set<Command>([
   'bold', 'italic', 'underline', 'paper-a4', 'paper-letter', 'scene-numbers', 'print-notes', 'lock-pages',
-  'spellcheck', 'light-theme', 'focus', 'page-view', 'typewriter', 'dark-page',
+  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'page-view', 'typewriter', 'dark-page',
 ]);
 
 /** Whether a command turns something on and off, so its button can stay lit. */

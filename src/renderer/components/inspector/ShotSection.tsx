@@ -1,7 +1,8 @@
 import { angleChoices, movementChoices, sizeChoices } from '../../../shared/cleanup/shot-words';
 import { type ShotColumn, shotColumns } from '../../../shared/script/shot-list';
 import { changeCell, settleUpdate, type Shot, tickShot } from '../../../shared/script/shots';
-import { ShotLink, ShotPicture, useShots } from '../shot-parts';
+import { PictureBox } from '../PictureBox';
+import { ShotLink, useShots } from '../shot-parts';
 import { TextBox } from '../TextBox';
 import type { PartProps } from './Inspector';
 import { Section } from './Section';
@@ -50,7 +51,11 @@ export function ShotSection({ app, session, shot }: PartProps & { shot: Shot }) 
       </div>
       {box('notes', { rows: 2 })}
       <h4>Picture</h4>
-      <ShotPicture shot={shot} onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))} />
+      <PictureBox
+        picture={shot.cells.image}
+        alt={`Reference for shot ${shot.number}`}
+        onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))}
+      />
       <button className="link" onClick={() => app.showPanel('shots')}>
         Open the Shot List
       </button>

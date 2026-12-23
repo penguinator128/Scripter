@@ -21,6 +21,10 @@ export interface PlacedText {
   spans: Span[];
   /** In points. Usually 12. */
   size?: number;
+  /** Everything from the script is in Courier Prime. Lists and tables are easier to read in Inter. */
+  font?: 'sans';
+  /** Black unless it says so. */
+  colour?: string;
 }
 
 export interface Box {
@@ -33,7 +37,8 @@ export interface Box {
 /** One finished page. The preview and the PDF both draw these, so they can't differ. */
 export interface Sheet {
   texts: PlacedText[];
-  boxes: Box[];
+  /** An outline, unless it's filled with a colour. */
+  boxes: (Box & { fill?: string; stroke?: string })[];
   images: (Box & { data: string })[];
   watermark?: Watermark;
   /** The colour of the paper, for a page with revisions on it. */

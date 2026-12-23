@@ -70,6 +70,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('Export PDF…', 'export-pdf'),
     item('Export Final Draft…', 'export-fdx'),
     item('Export Fountain…', 'export-fountain'),
+    item('Export Elements…', 'export-elements'),
   ];
   // On a Mac it's in the app's own menu, where every Mac app keeps it.
   if (isWebsite || !isMac) file.push(separator, always('Settings…', 'settings'));
@@ -93,7 +94,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
   ];
 
   const format: MenuItem[] = [
-    item('Choose Element…', 'choose-element'),
+    item('Choose Line Type…', 'choose-element'),
     ...elementChoices.map(({ choice, name }) => item(name, `element-${choice}`)),
     separator,
     item('Bold', 'bold'),
@@ -121,6 +122,8 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('Move Scene Up', 'move-scene-up'),
     item('Move Scene Down', 'move-scene-down'),
     separator,
+    item('Tag Element…', 'tag-element'),
+    separator,
     tick('Show Scene Numbers', 'scene-numbers'),
     tick('Print Notes', 'print-notes'),
     tick('Lock Pages', 'lock-pages'),
@@ -145,12 +148,14 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('All Tools…', 'all-tools'),
     separator,
     tick('Focus', 'focus'),
+    tick('Fill the Window With This Panel', 'fill-window'),
     item('Next Panel', 'next-panel'),
     item('Previous Panel', 'previous-panel'),
     separator,
     tick('Page View', 'page-view'),
     tick('Typewriter Mode', 'typewriter'),
     tick('Dark Page', 'dark-page'),
+    tick('Tag Colours', 'show-tags'),
     tick('Light Window', 'light-theme'),
     separator,
     item('Bigger Text', 'zoom-in'),

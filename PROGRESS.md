@@ -11,8 +11,8 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
 | Stage 3: Settings | 22 of 26 | 1 partly done, 3 not started |
 | Stage 4: Home screen and film pages | 14 of 15 | 1 partly done |
-| Stage 5: The Inspector and smart formatting | 26 of 32 | 5 partly done, 1 not started |
-| Stage 6: Elements | 0 of 13 | 13 not started |
+| Stage 5: The Inspector and smart formatting | 29 of 32 | 2 partly done, 1 not started |
+| Stage 6: Elements | 13 of 13 | Nothing |
 | Stage 7: Shot list, storyboard and script markings | 0 of 30 | 30 not started |
 | Stage 8: Characters and locations | 0 of 24 | 24 not started |
 | Stage 9: Node board, beats and outline | 0 of 27 | 27 not started |
@@ -98,6 +98,18 @@ Things I chose while you were asleep. Any of them can be changed.
 - Checks you ignore are saved with the film. Checks you turn off stay off on this computer.
 - A speech counts as long from 12 lines on the page, and action from 7. "Used only once" stays quiet until something else is used more than once.
 
+**Elements**
+
+- Elements is a panel like the others, and **Fill the Window** gives it (or any panel) all the room. That way it works the same on the website, where a second window isn't always allowed.
+- Kinds of line are called **Line Type** in the menus now, so "elements" always means the things your film needs.
+- Everyone who speaks is listed under Cast by themselves. You never have to tag them.
+- Choosing another category for words you've already tagged moves that element there, wherever it's tagged.
+- Two elements with the same name in one category become one. **Same thing as…** in the Inspector joins two with different names.
+- Elements belong to the film, so every script in it shares them, and your categories too.
+- The tag colours are never printed or exported.
+- The packing checklist leaves out people: Cast and Extras.
+- Costs are added up when they're numbers. Anything else you write there, such as "ask Mum", is kept and left out of the total.
+
 ## Checklist for 0.3
 
 ### Stage 1: Autosave and everyday basics
@@ -177,7 +189,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · Top bar icons and workspaces
 - [x] **Done** · Keyboard shortcuts: search, change, warn about clashes, reset
 - [ ] **Partly done** · Shot list, element and watermark defaults
-  - _The watermark is done. The others arrive with Stages 6 and 7_
+  - _The watermark and elements are done. The shot list arrives with Stage 7._
 - [ ] Not started · Account: Google Drive sign-in and sync (Stage 13)
 - [ ] Not started · Updates (Stage 15)
 - [ ] Not started · Goals and stats (Stage 16)
@@ -212,7 +224,7 @@ Things I chose while you were asleep. Any of them can be changed.
   - scripts I've imported
   - other scripts I've made in Scripter
 - [ ] **Partly done** · Quick links to the shot list, characters, elements and node board
-  - _The shot list and node board are there. Elements and characters get theirs in Stages 6 and 8._
+  - _Everything but characters, which arrive in Stage 8._
 - [x] **Done** · A clear Back button: script → film page → home
 
 ### Stage 5: The Inspector and smart formatting
@@ -245,20 +257,17 @@ Things I chose while you were asleep. Any of them can be changed.
   - Do the same for the other standard sizes
   - The words in my script don't change
 - [x] **Done** · If MS might mean something else, such as "Ms Jones", show a small pop-up asking if it's a shot type
-- [ ] **Partly done** · Select a word and right-click for **Shot Type** and **Tag Element**
-  - _Shot Type is there. Tag Element arrives with Stage 6._
+- [x] **Done** · Select a word and right-click for **Shot Type** and **Tag Element**
 
 **What the Inspector shows**
 
 - [x] **Done** · **Line:** its type, what Scripter thinks it is and why, plus quick fixes
-- [ ] **Partly done** · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
-  - _Everything but elements, which arrive in Stage 6._
+- [x] **Done** · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
 - [ ] **Partly done** · **Shot:** every shot detail, with its picture and linked dialogue
   - _Every detail and its picture are there. Linked dialogue arrives in Stage 7._
 - [ ] **Partly done** · **Character:** details and picture, with lines in this scene
   - _Speeches, words, scenes and lines are there. Details and a picture arrive in Stage 8._
-- [ ] **Partly done** · **Element, note, node or connection:** its own details
-  - _Notes, nodes, connections and frames are there. Elements arrive in Stage 6._
+- [x] **Done** · **Element, note, node or connection:** its own details
 - [x] **Done** · **Nothing selected:** an overview of the script
 
 **Checks**
@@ -277,19 +286,20 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 6: Elements
 
-- [ ] Not started · Select words, right-click and choose **Tag Element**
-- [ ] Not started · Categories: Props, Wardrobe, Makeup, Set Dressing, Cast, Extras, Vehicles, Animals, Sound, Music, Effects, Equipment
-- [ ] Not started · Add my own categories and colours
-- [ ] Not started · Tagged words get a subtle colour in the script, which I can hide
-- [ ] Not started · A separate **Elements** window with everything I need for the script
-- [ ] Not started · Group by category or scene, and search and filter
-- [ ] Not started · Each element has: picture, description, quantity, notes and scenes. Clicking a scene jumps to it.
-- [ ] Not started · Status: Need, Have, Packed or Returned **(extra)**
-- [ ] Not started · Who's bringing it, where it's from and what it costs **(extra)**
-- [ ] Not started · After I tag something once, offer to tag the others **(extra)**
-- [ ] Not started · A packing checklist for chosen scenes **(extra)**
-- [ ] Not started · Breakdown sheet for each scene **(extra)**
-- [ ] Not started · Export as an A4 PDF or CSV
+- [x] **Done** · Select words, right-click and choose **Tag Element**
+- [x] **Done** · Categories: Props, Wardrobe, Makeup, Set Dressing, Cast, Extras, Vehicles, Animals, Sound, Music, Effects, Equipment
+- [x] **Done** · Add my own categories and colours
+- [x] **Done** · Tagged words get a subtle colour in the script, which I can hide
+- [x] **Done** · A separate **Elements** window with everything I need for the script
+  - _It's a panel that can fill the window, so it works the same on the website._
+- [x] **Done** · Group by category or scene, and search and filter
+- [x] **Done** · Each element has: picture, description, quantity, notes and scenes. Clicking a scene jumps to it.
+- [x] **Done** · Status: Need, Have, Packed or Returned **(extra)**
+- [x] **Done** · Who's bringing it, where it's from and what it costs **(extra)**
+- [x] **Done** · After I tag something once, offer to tag the others **(extra)**
+- [x] **Done** · A packing checklist for chosen scenes **(extra)**
+- [x] **Done** · Breakdown sheet for each scene **(extra)**
+- [x] **Done** · Export as an A4 PDF or CSV
 
 ### Stage 7: Shot list, storyboard and script markings
 

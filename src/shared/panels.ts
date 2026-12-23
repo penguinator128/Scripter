@@ -1,5 +1,5 @@
 export type PanelName =
-  | 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots' | 'board' | 'beside';
+  | 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots' | 'elements' | 'board' | 'beside';
 
 interface Panel {
   title: string;
@@ -17,6 +17,7 @@ export const panels: Record<PanelName, Panel> = {
   tracker: { title: 'Tracker', home: 'left', hint: 'Pages, scenes, and where each character and location appears' },
   checks: { title: 'Checks', home: 'right', hint: 'Spelling, formatting and anything else worth a second look' },
   shots: { title: 'Shot List', home: 'bottom', hint: 'Every shot you’ve written, as a table' },
+  elements: { title: 'Elements', home: 'bottom', hint: 'Everything your film needs, such as props and costumes' },
   board: { title: 'Node Board', home: 'bottom', hint: 'Scenes and ideas as nodes you can move and connect' },
   revisions: { title: 'Revisions', home: 'right', hint: 'Coloured revisions, and what changed in each one' },
   beside: { title: 'Side by Side', home: 'beside', hint: 'Another script, an older draft or a reference, to read next to yours' },

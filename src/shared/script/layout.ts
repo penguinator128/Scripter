@@ -553,12 +553,17 @@ function spansOf(line: Node, starts: number[], row: number, boldHeadings = true)
     const text = (node.text ?? '').slice(Math.max(0, from - offset), Math.max(0, to - offset));
     if (!text) return;
     const has = (mark: string) => node.marks.some(({ type }) => type.name === mark);
-    spans.push({
+    const span: Span = {
       text: isCapitals ? capitals(text) : text,
       bold: Boolean(bold && boldHeadings) || has('bold'),
       italic: Boolean(italic) || has('italic'),
       underline: has('underline'),
-    });
+    };
+    // Words you've tagged are still printed as part of the words around them.
+    const last = spans.at(-1);
+    const isSame = last && last.bold === span.bold && last.italic === span.italic && last.underline === span.underline;
+    if (isSame) last.text += span.text;
+    else spans.push(span);
   });
 
   if (type === 'character' && vo) {

@@ -68,18 +68,19 @@ You need Windows 10 or 11.
 
 ## Write your first script
 
-1. Choose **New Script** and start typing
+1. Choose **New Film**, then **Start Writing**
    - Type `int.` or `ext.` to start a scene heading
    - **Enter** moves on to what usually comes next
    - **Tab** changes what the line is, such as Action to Character
    - The icons along the top do the same. The lit one shows what your line is now.
-2. Choose **File → Save** to pick where the file goes
-   - After that it saves by itself, a moment after you stop typing
+2. It saves by itself, a moment after you stop typing
+   - Your films are kept in **Documents → Scripter**, and **File → Save As** puts one somewhere else
 3. Choose **Export PDF** to see the finished pages, then save them
 
 | To do this | Mac | Windows |
 |---|---|---|
 | Choose what the line is | ⌘K | Ctrl+K |
+| Tag something your film needs | ⇧⌘E | Ctrl+Shift+E |
 | Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
 | Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
 | New row in the same line | Shift+Enter | Shift+Enter |
@@ -120,6 +121,18 @@ Hover over any icon to see its shortcut.
   - Anything you haven't written stays blank
   - Click any box to edit it. If the script changes later, it asks before replacing what you typed.
 - **Tracker** counts pages and scenes, and shows where each character and location appears
+
+### Everything your film needs
+
+- **Tag it in the script:** select a few words, right-click, then choose **Tag Element** and what it is, such as Props or Wardrobe
+  - If those words turn up anywhere else, it offers to tag them too
+  - The colours are only on screen. **View → Tag Colours** hides them.
+- **Elements** lists everything in one place, along with everyone who speaks
+  - Add a picture, how many you need, who's bringing it, where it's from and what it costs
+  - Group it by scene, category, status or person, and click a scene's number to go there
+  - **Fill the Window**, at the top right of any panel, gives it all the room
+- **Packing**, inside Elements, is a checklist for the scenes you're filming
+- **File → Export Elements** makes a list, a packing checklist, or a breakdown sheet for each scene, as a PDF or a spreadsheet
 
 ### Title page, watermark and revisions
 

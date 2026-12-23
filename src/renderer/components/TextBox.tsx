@@ -3,7 +3,9 @@ import type { Session } from '../session';
 
 /** A text box that passes on what you typed when you pause or leave it, as one step to undo. */
 export function TextBox(props: {
-  label: string;
+  label?: string;
+  /** For a box that's already labelled by something else. */
+  id?: string;
   value: string;
   placeholder?: string;
   isShort?: boolean;
@@ -15,12 +17,14 @@ export function TextBox(props: {
   isBare?: boolean;
   /** Fills a box in a table. The label is only read out, not shown. */
   isCell?: boolean;
-  session: Session;
+  /** The film it's part of, so everything you've typed is passed on before that's saved. */
+  session?: Session;
   onChange: (value: string) => void;
 }) {
   const { label, value, isShort, rows = 4, choices, isBare, isCell, session, onChange } = props;
   const placeholder = props.placeholder ?? (isBare ? label : undefined);
-  const id = useId();
+  const ownId = useId();
+  const id = props.id ?? ownId;
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const change = useRef(onChange);
   const passedOn = useRef(value);
@@ -53,11 +57,11 @@ export function TextBox(props: {
     };
     element.addEventListener('input', wait);
     element.addEventListener('blur', finish);
-    session.unfinished.add(finish);
+    session?.unfinished.add(finish);
     return () => {
       element.removeEventListener('input', wait);
       element.removeEventListener('blur', finish);
-      session.unfinished.delete(finish);
+      session?.unfinished.delete(finish);
       finish();
     };
   }, [session]);
@@ -68,7 +72,7 @@ export function TextBox(props: {
   const list = choices && `${id}-choices`;
   return (
     <>
-      {!isBare && <label htmlFor={id}>{label}</label>}
+      {label && !isBare && <label htmlFor={id}>{label}</label>}
       {isShort ? (
         <input type="text" list={list} aria-label={isBare ? label : undefined} {...shared} />
       ) : (

@@ -6,7 +6,7 @@ import { applyFix, ignore } from '../editor/line-commands';
 import { spellingProblems } from '../editor/plugins/spelling';
 import type { Session } from '../session';
 import { useStore } from '../store';
-import { keepFocus, tip } from './controls';
+import { keepFocus, tip, useOneEnter } from './controls';
 import { PopupMenu } from './PopupMenu';
 
 /** Everything the checks have noticed, without what you've ignored or turned off. */
@@ -129,8 +129,10 @@ export function SpeakerBox({ session, id }: { session: Session; id: string }) {
   const { editor } = session;
   const list = useId();
   const names = [...new Set(editor.snapshot.value.scenes.flatMap(({ characters }) => characters))].sort();
+  const oneEnter = useOneEnter();
   return (
     <form
+      onKeyDown={oneEnter}
       onSubmit={(event) => {
         event.preventDefault();
         editor.apply(nameSpeaker(editor.state, id, String(new FormData(event.currentTarget).get('name'))));

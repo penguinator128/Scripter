@@ -30,6 +30,7 @@ interface OpenFilm {
 const day = 24 * 60 * 60 * 1000;
 const exportTypes: Record<ExportFormat, string> = {
   pdf: 'application/pdf',
+  csv: 'text/csv',
   fdx: 'application/xml',
   fountain: 'text/plain',
 };

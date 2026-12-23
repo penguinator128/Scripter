@@ -6,12 +6,13 @@ import { type CheckKind, checkKinds } from '../shared/checks';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
 import { closePanel, type Dock, group, groupWith, openPanel, readDock, showTab, split } from '../shared/dock';
-import { filmWith, readIndex, scriptIn, type Sight } from '../shared/film/film';
+import { filmSettingsOf, filmWith, readIndex, scriptIn, type Sight, withFilmSettings } from '../shared/film/film';
 import { exportNameFor } from '../shared/film/names';
 import type { Parts } from '../shared/film/parts';
 import { type PanelName, panelNames } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
 import { defaultPreferences, type Preferences } from '../shared/preferences';
+import type { ItemDocument } from '../shared/print/items';
 import type { ElementChoice, Extension } from '../shared/script/elements';
 import { newId } from '../shared/id';
 import { newScript } from '../shared/script/schema';
@@ -28,6 +29,7 @@ import {
 import { formatDay } from './components/format';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
+import { wordsToTag } from './editor/tag-commands';
 import type { Pasted } from './editor/script-editor';
 import type { Inspected } from './inspected';
 import { commandFor } from './keys';
@@ -38,6 +40,8 @@ import { Store } from './store';
 export type Dialog =
   | { kind: 'title-page' }
   | { kind: 'export-pdf' }
+  | { kind: 'export-elements'; what?: ItemDocument; sceneIds?: string[] | null }
+  | { kind: 'categories' }
   | { kind: 'restore-backup'; isFromSettings?: boolean }
   | { kind: 'save-workspace'; isFromSettings?: boolean }
   | { kind: 'cleanup'; pasted?: Pasted }
@@ -100,8 +104,10 @@ export class App {
   readonly isFocused = new Store(false);
   /** What's switched on right now, so buttons for it stay lit. */
   readonly ticked = new Store<ReadonlySet<Command>>(new Set());
-  /** Where the list of elements is open, or null when it isn't. */
-  readonly elementMenu = new Store<{ x: number; y: number } | null>(null);
+  /** A list open at the cursor: kinds of line, or categories to tag some words with. */
+  readonly quickMenu = new Store<{ kind: 'line-type' | 'tag'; x: number; y: number } | null>(null);
+  /** The group of panels that has the whole window to itself for now, by its ID. */
+  readonly filling = new Store<string | null>(null);
   readonly isChoosingTools = new Store(false);
   /** What the menus are showing, for the ones the website draws itself. */
   readonly menu = new Store<MenuState>(startingMenu);
@@ -158,7 +164,8 @@ export class App {
       if (!event.repeat || repeatable.has(command)) this.run(command, 'key');
     });
     this.view.watch(() => rememberView(this.view.value));
-    for (const store of [this.session, this.view, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.home]) {
+    const stores = [this.session, this.view, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.filling, this.home];
+    for (const store of stores) {
       store.watch(() => this.#updateMenu());
     }
   }
@@ -186,7 +193,7 @@ export class App {
 
   /** A script with nothing in it, set up the way you've chosen in Settings. */
   #blankScript(): Node {
-    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark } = this.preferences.value;
+    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark, newCategories } = this.preferences.value;
     return newScript({
       paper: newPaper,
       sceneNumbers: newSceneNumbers,
@@ -194,6 +201,7 @@ export class App {
       header: newHeader,
       footer: newFooter,
       watermark: newWatermark,
+      itemCategories: newCategories,
     });
   }
 
@@ -235,7 +243,10 @@ export class App {
       } else if (where === 'reference') {
         session!.addReference(name, doc);
         this.say(`“${name}” is in this film’s reference scripts.`);
-      } else if (where === 'film' && (await this.#canLeave())) await this.#create(filmWith(doc), name, false);
+      } else if (where === 'film' && (await this.#canLeave())) {
+        const settings = { ...filmSettingsOf(doc), itemCategories: this.preferences.value.newCategories };
+        await this.#create(filmWith(withFilmSettings(doc, settings)), name, false);
+      }
     } finally {
       this.#isOpening = false;
     }
@@ -263,15 +274,19 @@ export class App {
     }
   }
 
-  /** What an export is called to start with, the way you've set it up in Settings. */
-  exportName(session: Session, part?: string): string {
-    const { titlePage, revisions } = session.editor.snapshot.value.settings;
+  /** What this script is called on anything you export. */
+  titleFor(session: Session): string {
+    const { titlePage } = session.editor.snapshot.value.settings;
     const { scripts, open } = session.index.value;
     const film = titlePage.title.split('\n')[0]!.trim() || session.name.value;
     // Two scripts from one film never end up with the same name.
-    const script = scripts.length > 1 && scripts.find(({ id }) => id === open)!.name;
-    const title = script ? `${film} - ${script}` : film;
-    return exportNameFor(this.preferences.value.exportName, { title, part, draft: revisions.at(-1)?.name });
+    return scripts.length > 1 ? `${film} - ${scripts.find(({ id }) => id === open)!.name}` : film;
+  }
+
+  /** What an export's file is called to start with, the way you've set it up in Settings. */
+  exportName(session: Session, part?: string): string {
+    const { revisions } = session.editor.snapshot.value.settings;
+    return exportNameFor(this.preferences.value.exportName, { title: this.titleFor(session), part, draft: revisions.at(-1)?.name });
   }
 
   /** Opens a film, on its own page unless you were in the middle of writing. */
@@ -371,7 +386,8 @@ export class App {
     this.isFinding.set(false);
     this.isFocused.set(false);
     this.isChoosingTools.set(false);
-    this.elementMenu.set(null);
+    this.quickMenu.set(null);
+    this.filling.set(null);
   }
 
   /** Goes to the first screen, once everything's saved. */
@@ -667,6 +683,18 @@ export class App {
     this.#noticeTimer = setTimeout(() => this.notice.set(null), action ? 12_000 : 6000);
   }
 
+  /** For something you might want to take back. It goes once you change anything else, so its Undo is always about this. */
+  sayWithUndo(text: string, { editor }: Session): void {
+    const { doc } = editor;
+    const action = { name: 'Undo', run: () => void editor.undo() };
+    this.say(text, action);
+    const stop = editor.snapshot.watch(() => {
+      if (editor.doc === doc) return;
+      stop();
+      if (this.notice.value?.action === action) this.notice.set(null);
+    });
+  }
+
   changePreferences(change: Partial<Preferences>): void {
     this.preferences.set({ ...this.preferences.value, ...change });
     Object.assign(this.#unsent, change);
@@ -732,7 +760,16 @@ export class App {
   changeDock(change: (dock: Dock) => Dock): void {
     const { dock } = this.preferences.value;
     const next = change(dock);
-    if (next !== dock) this.changePreferences({ dock: next });
+    if (next === dock) return;
+    this.changePreferences({ dock: next });
+    this.#keepFilling();
+  }
+
+  /** Nothing fills the window once its panels have gone or been folded away. */
+  #keepFilling(): void {
+    const id = this.filling.value;
+    const isThere = (dock: Dock): boolean => (dock.kind === 'group' ? dock.id === id && !dock.isCollapsed : dock.children.some(isThere));
+    if (id !== null && !isThere(this.preferences.value.dock)) this.filling.set(null);
   }
 
   /** Shows a layout without saving it yet, while a divider is being dragged. */
@@ -754,6 +791,18 @@ export class App {
   showPanel(name: PanelName): void {
     this.isFocused.set(false);
     this.changeDock((now) => openPanel(now, name, newId()));
+    this.#uncover(name);
+  }
+
+  /** Puts everything back where it was if some other panel is filling the window. */
+  #uncover(name: PanelName): void {
+    if (this.filling.value !== groupWith(this.preferences.value.dock, name)?.id) this.filling.set(null);
+  }
+
+  /** Gives some panels the whole window for a while, or puts them back. */
+  fillWindow(id: string): void {
+    this.isFocused.set(false);
+    this.filling.set(this.filling.value === id ? null : id);
   }
 
   closePanel(name: PanelName): void {
@@ -776,6 +825,7 @@ export class App {
       dock: readDock(workspace.dock) ?? defaultPreferences.dock,
       dockBefore: null,
     });
+    this.#keepFilling();
   }
 
   saveWorkspace(name: string): void {
@@ -792,9 +842,14 @@ export class App {
     if (name === workspace) this.useWorkspace(this.workspaces.some((one) => one.name === name) ? name : this.workspaces[0]!.name);
   }
 
+  #showScriptPanel(): void {
+    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
+    this.#uncover('script');
+  }
+
   /** Back to typing, bringing the script out from behind another tab if it's there. */
   backToScript(): void {
-    this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
+    this.#showScriptPanel();
     this.session.value?.inspect({ kind: 'cursor' });
     this.session.value?.editor.focus();
   }
@@ -803,6 +858,7 @@ export class App {
   inspect(what: Inspected): void {
     this.session.value?.inspect(what);
     this.changeDock((dock) => openPanel(dock, 'details', newId()));
+    this.#uncover('details');
   }
 
   /** Shows a scene in the script, wherever the click came from. */
@@ -856,11 +912,12 @@ export class App {
     if (!onlySmaller || zoom < this.preferences.value.zoom) this.changePreferences({ zoom });
   }
 
-  /** Opens the list of elements at your cursor, so your hands stay on the keyboard. */
-  #openElementMenu(): void {
+  /** Opens a short list at your cursor, so your hands stay on the keyboard. */
+  #openQuickMenu(kind: 'line-type' | 'tag'): void {
+    this.#showScriptPanel();
     const { view, state } = this.session.value!.editor;
     const { left, bottom } = view.coordsAtPos(state.selection.head);
-    this.elementMenu.set({ x: left, y: bottom + 4 });
+    this.quickMenu.set({ kind, x: left, y: bottom + 4 });
   }
 
   allowWord(word: string): void {
@@ -907,8 +964,8 @@ export class App {
     if (this.view.value === 'film' && !onFilmPage.has(command)) {
       if (!command.startsWith('panel-')) return;
       // Its place is beside the script, so that's where it opens.
-      this.showScript();
-      return this.changeDock((dock) => openPanel(dock, command.slice(6) as PanelName, newId()));
+      if (this.showScript()) this.showPanel(command.slice(6) as PanelName);
+      return;
     }
     const { editor } = session;
     const { settings, scenes, scene } = editor.snapshot.value;
@@ -956,6 +1013,7 @@ export class App {
         return this.dialog.set({ kind: command });
       case 'title-page':
       case 'export-pdf':
+      case 'export-elements':
         session.finishTyping();
         return this.dialog.set({ kind: command });
       case 'export-fdx':
@@ -1000,7 +1058,19 @@ export class App {
         }
         return editor.focus();
       case 'choose-element':
-        return this.#openElementMenu();
+        return this.#openQuickMenu('line-type');
+      case 'tag-element':
+        if (wordsToTag(editor.state)) return this.#openQuickMenu('tag');
+        this.say('Select a few words in one line first, or click in one of them.');
+        return editor.focus();
+      case 'show-tags':
+        return this.changePreferences({ showTags: !preferences.showTags });
+      case 'fill-window': {
+        const id = this.filling.value ?? document.activeElement?.closest<HTMLElement>('.dock-group')?.dataset.group;
+        const script = groupWith(preferences.dock, 'script')!;
+        if (id && !(id === script.id && script.active === 'script')) return this.fillWindow(id);
+        return this.say('Click in the panel you’d like more room for first. For the script, there’s Focus.');
+      }
       case 'all-tools':
         this.isFocused.set(false);
         return this.isChoosingTools.set(!this.isChoosingTools.value);
@@ -1090,6 +1160,8 @@ export class App {
       ['page-view', preferences.pageView],
       ['typewriter', preferences.typewriter],
       ['dark-page', preferences.darkPage],
+      ['show-tags', preferences.showTags],
+      ['fill-window', this.filling.value !== null],
     ];
     const snapshot = session?.editor.snapshot.value;
     const lit: [Command, boolean | undefined][] = [

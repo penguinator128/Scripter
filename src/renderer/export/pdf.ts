@@ -5,11 +5,18 @@ import type { Span } from '../../shared/script/layout';
 import { boxLine, characterWidth, type Sheets, watermarkOpacity } from '../../shared/script/sheets';
 import { columns } from '../../shared/script/wrap';
 
-export type FontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic';
+export type FontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic' | 'sans' | 'sansBold';
 export type FontFiles = Record<FontStyle, Uint8Array>;
 
-const styleOf = ({ bold, italic }: Span): FontStyle =>
-  bold ? (italic ? 'boldItalic' : 'bold') : italic ? 'italic' : 'regular';
+const styleOf = ({ bold, italic }: Span, font?: 'sans'): FontStyle => {
+  if (font === 'sans') return bold ? 'sansBold' : 'sans';
+  return bold ? (italic ? 'boldItalic' : 'bold') : italic ? 'italic' : 'regular';
+};
+
+function colourOf(hex: string) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return rgb((value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255);
+}
 
 export async function makePdf(
   { paper, sheets }: Sheets,
@@ -27,10 +34,10 @@ export async function makePdf(
 
   // Only the styles that are used go into the file, which keeps it small.
   const fonts = new Map<FontStyle, PDFFont>();
-  const styles = new Set(sheets.flatMap(({ texts }) => texts.flatMap(({ spans }) => spans.map(styleOf))));
+  const styles = new Set(sheets.flatMap(({ texts }) => texts.flatMap(({ spans, font }) => spans.map((span) => styleOf(span, font)))));
   if (sheets.some(({ watermark }) => watermark)) styles.add('bold');
   for (const style of styles) {
-    const options = { subset: true, features: { liga: false, kern: false } };
+    const options = { subset: true, features: { liga: false, kern: false, calt: false } };
     fonts.set(style, await pdf.embedFont(files[style], options));
   }
 
@@ -49,9 +56,7 @@ export async function makePdf(
   for (const sheet of sheets) {
     const page = pdf.addPage([paper.width, paper.height]);
     if (sheet.colour && sheet.colour !== 'white') {
-      const hex = Number.parseInt(paperColours[sheet.colour].slice(1), 16);
-      const color = rgb((hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
-      page.drawRectangle({ x: 0, y: 0, width: paper.width, height: paper.height, color });
+      page.drawRectangle({ x: 0, y: 0, width: paper.width, height: paper.height, color: colourOf(paperColours[sheet.colour]) });
     }
     if (sheet.watermark) {
       const { text, size, angle } = sheet.watermark;
@@ -71,15 +76,17 @@ export async function makePdf(
       const picture = await embed(data);
       if (picture) page.drawImage(picture, { x, y: paper.height - y - height, width, height });
     }
-    for (const { x, y, width, height } of sheet.boxes) {
-      page.drawRectangle({ x, y: paper.height - y - height, width, height, borderWidth: boxLine });
+    for (const { x, y, width, height, fill, stroke } of sheet.boxes) {
+      const look = fill ? { color: colourOf(fill) } : { borderWidth: boxLine, ...(stroke && { borderColor: colourOf(stroke) }) };
+      page.drawRectangle({ x, y: paper.height - y - height, width, height, ...look });
     }
-    for (const { x, y, spans, size = 12 } of sheet.texts) {
+    for (const { x, y, spans, size = 12, font, colour } of sheet.texts) {
       let left = x;
       for (const span of spans) {
         const bottom = paper.height - y;
         const width = columns(span.text) * characterWidth * (size / 12);
-        page.drawText(span.text, { x: left, y: bottom, size, font: fonts.get(styleOf(span))! });
+        const color = colour ? colourOf(colour) : undefined;
+        page.drawText(span.text, { x: left, y: bottom, size, font: fonts.get(styleOf(span, font))!, color });
         if (span.underline) {
           const start = { x: left, y: bottom - 1.6 };
           page.drawLine({ start, end: { ...start, x: left + width }, thickness: 0.6 });

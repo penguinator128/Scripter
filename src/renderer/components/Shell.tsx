@@ -4,10 +4,13 @@ import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
+import { CategoriesDialog } from './Categories';
 import { CleanupDialog } from './CleanupDialog';
 import { MessageDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
+import { ExportElementsDialog } from './ExportElementsDialog';
 import { DockView } from './DockView';
 import { FilmPage } from './FilmPage';
 import { formatDay } from './format';
@@ -76,7 +79,7 @@ function Workspace({ app, session }: { app: App; session: Session }) {
       <DockView app={app} session={session} />
       <StatusBar app={app} session={session} />
       <ScriptMenu app={app} session={session} />
-      <ElementMenu app={app} session={session} />
+      <QuickMenu app={app} session={session} />
     </div>
   );
 }
@@ -102,19 +105,25 @@ function CopyReminder({ app }: { app: App }) {
   );
 }
 
-/** The list of elements, opened at the cursor by its shortcut. */
-function ElementMenu({ app, session }: { app: App; session: Session }) {
-  const place = useStore(app.elementMenu);
+/** A short list opened at the cursor by its shortcut: kinds of line, or categories to tag words with. */
+function QuickMenu({ app, session }: { app: App; session: Session }) {
+  const menu = useStore(app.quickMenu);
   const { element } = useStore(session.editor.snapshot);
   const close = useCallback(() => {
-    app.elementMenu.set(null);
+    app.quickMenu.set(null);
     session.editor.focus();
   }, [app, session]);
-  if (!place) return null;
+  if (!menu) return null;
+  const { kind, x, y } = menu;
+  if (kind === 'tag') {
+    const tagging = tagMenu(app, session);
+    return tagging && <PopupMenu label="Tag Element" x={x} y={y} onClose={close} {...tagging} />;
+  }
   return (
     <PopupMenu
-      label="Element"
-      {...place}
+      label="Line Type"
+      x={x}
+      y={y}
       onClose={close}
       choices={elementChoices.map(({ choice, name }) => ({
         name,
@@ -147,6 +156,10 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <TitlePageDialog session={session} onClose={close} />;
     case 'export-pdf':
       return session && <ExportDialog app={app} session={session} onClose={close} />;
+    case 'export-elements':
+      return session && <ExportElementsDialog app={app} session={session} {...dialog} onClose={close} />;
+    case 'categories':
+      return session && <CategoriesDialog session={session} onClose={close} />;
     case 'cleanup':
       return session && <CleanupDialog app={app} session={session} pasted={dialog.pasted} onClose={close} />;
     case 'save-workspace':

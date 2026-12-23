@@ -1,5 +1,6 @@
 import { type Node, Schema } from 'prosemirror-model';
 import { emptyDetails, type FilmDetails } from '../film/details';
+import { type Item, type ItemCategory, startingCategories } from '../film/items';
 import { newId } from '../id';
 import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
@@ -77,13 +78,16 @@ export interface ScriptSettings {
   details: FilmDetails;
   /** Things you've told the checks to leave alone. */
   ignored: string[];
+  /** Everything the film needs, such as props and costumes. */
+  items: Item[];
+  itemCategories: ItemCategory[];
 }
 
 /**
  * The settings that belong to the whole film. They're with whichever script is open, so Undo covers
  * them, but they're saved once, so every script in the film shares them.
  */
-export const filmSettings = ['details', 'ignored'] as const satisfies (keyof ScriptSettings)[];
+export const filmSettings = ['details', 'ignored', 'items', 'itemCategories'] as const satisfies (keyof ScriptSettings)[];
 export type FilmSettings = Pick<ScriptSettings, (typeof filmSettings)[number]>;
 
 export interface LineAttributes {
@@ -121,6 +125,8 @@ export const schema = new Schema({
         labelNames: { default: {} },
         details: { default: emptyDetails },
         ignored: { default: [] },
+        items: { default: [] },
+        itemCategories: { default: startingCategories },
       },
     },
     line: {
@@ -224,6 +230,13 @@ export const schema = new Schema({
     underline: {
       parseDOM: [{ tag: 'u' }, { style: 'text-decoration=underline' }],
       toDOM: () => ['u', 0],
+    },
+    /** Words that say what one of the film's elements is. What you type after them isn't part of it. */
+    item: {
+      attrs: { id: { validate: 'string' } },
+      inclusive: false,
+      parseDOM: [{ tag: 'span[data-item]', getAttrs: (element) => ({ id: element.dataset.item }) }],
+      toDOM: (mark) => ['span', { 'data-item': mark.attrs.id }, 0],
     },
   },
 });

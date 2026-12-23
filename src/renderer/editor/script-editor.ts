@@ -32,6 +32,7 @@ import { markRevisions, unmarked } from './plugins/revisions';
 import { setSpotlight, spotlight } from './plugins/spotlight';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
 import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
+import { tagColours } from './plugins/tags';
 import { goToScene, sceneAt } from './scene-commands';
 import { typeSmartly } from './smart-quotes';
 import {
@@ -126,6 +127,7 @@ export class ScriptEditor {
         find(),
         spotlight(),
         currentLineMark(),
+        tagColours(),
       ],
     });
 

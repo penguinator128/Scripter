@@ -1,5 +1,6 @@
 import { isColour, normalDarkness, normalLightness } from './appearance';
 import { type Dock, readDock } from './dock';
+import { type ItemCategory, startingCategories } from './film/items';
 import { type FilmOrder, filmOrders } from './film/summary';
 import type { Paper } from './script/schema';
 import { builtInWorkspaces, type Workspace } from './workspaces';
@@ -50,6 +51,8 @@ export interface Preferences {
   darkPage: boolean;
   typewriter: boolean;
   highlightLine: boolean;
+  /** Whether words you've tagged are coloured in the script. */
+  showTags: boolean;
   /** Whether Focus fades every line but the one you're on. */
   fadeInFocus: boolean;
   /** How big the script is on screen. */
@@ -75,6 +78,8 @@ export interface Preferences {
   newHeader: string;
   newFooter: string;
   newWatermark: string;
+  /** The kinds of element a new film starts with. */
+  newCategories: ItemCategory[];
 
   // Files
   /** Where new films are kept. Blank means the usual place, a folder in Documents. */
@@ -122,7 +127,7 @@ export const startingTopBar: string[] = [
   'bold', 'italic', 'underline', 'find',
   'cleanup', 'spellcheck',
   'scene-numbers', 'lock-pages',
-  'panel-shots', 'panel-board',
+  'panel-shots', 'panel-elements', 'panel-board',
   'text-size', 'page-view', 'dark-page', 'focus',
   'title-page', 'export-pdf',
 ];
@@ -151,6 +156,7 @@ export const defaultPreferences: Preferences = {
   darkPage: false,
   typewriter: false,
   highlightLine: false,
+  showTags: true,
   fadeInFocus: false,
   zoom: 1,
   spellcheck: true,
@@ -168,6 +174,7 @@ export const defaultPreferences: Preferences = {
   newHeader: '',
   newFooter: '',
   newWatermark: '',
+  newCategories: startingCategories,
 
   projectsFolder: '',
   openLast: false,
@@ -217,6 +224,8 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
   detection: oneOf('automatic', 'ask', 'off'),
   checksOff: allText,
   newPaper: oneOf('a4', 'letter'),
+  newCategories: ((value: ItemCategory[]) =>
+    value.every((one) => typeof one?.id === 'string' && typeof one.name === 'string' && isColour(one.colour))) as Check,
   autosave: between(0, 600),
   backupEvery: between(1, 1440),
   backupCount: between(1, 1000),

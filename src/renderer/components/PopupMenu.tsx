@@ -4,9 +4,13 @@ export interface MenuChoice {
   name: string;
   /** Short words on the right, such as MS beside "Medium shot". */
   detail?: string;
+  /** A dot of colour beside it, such as a category's. */
+  colour?: string;
   /** What it does, or the smaller menu it opens beside it. */
   run?: () => void;
   choices?: MenuChoice[];
+  /** What the smaller menu says at the top. */
+  message?: string;
   separate?: boolean;
   /** Given for choices that can be on or off. */
   isTicked?: boolean;
@@ -105,7 +109,7 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
   return (
     <div ref={element} className="popup-menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={press}>
       {message && <p>{message}</p>}
-      {choices.map(({ name, detail, run, choices: smaller, separate, isTicked, isOff }, index) => {
+      {choices.map(({ name, detail, colour, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
         const isOpen = open?.index === index;
         const button = (
           <button
@@ -125,7 +129,14 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
               run?.();
             }}
           >
-            {name}
+            {colour ? (
+              <span className="with-dot">
+                <span className="dot" style={{ background: colour }} />
+                {name}
+              </span>
+            ) : (
+              name
+            )}
             {(detail || smaller) && <span className="quiet">{detail ?? '›'}</span>}
           </button>
         );
@@ -136,6 +147,7 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
             key={`${name} menu`}
             label={name}
             choices={smaller}
+            message={about}
             isFocused={open.isFocused}
             onClose={onClose}
             onEnter={() => clearTimeout(resting.current)}

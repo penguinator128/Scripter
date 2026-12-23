@@ -1,3 +1,5 @@
+export { formatCount } from '../../shared/count';
+
 const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit' });
 const dayAndTime = new Intl.DateTimeFormat('en-AU', {
   weekday: 'short',
@@ -34,8 +36,6 @@ export function formatDeadline(deadline: string, now = new Date()): string | nul
   return date < startOfDay(now) ? `Was due ${text}` : `Due ${text}`;
 }
 
-export const formatCount = (count: number, one: string, many = `${one}s`) =>
-  `${count.toLocaleString('en-AU')} ${count === 1 ? one : many}`;
 /** "12 min" or "1 h 32 min". */
 export function formatRunningTime(minutes: number): string {
   const all = Math.max(1, Math.round(minutes));

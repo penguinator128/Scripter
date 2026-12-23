@@ -8,7 +8,11 @@ export interface Run {
   bold: boolean;
   italic: boolean;
   underline: boolean;
+  /** Anything else about these words, such as the element they're tagged as. It isn't printed. */
+  kept?: readonly Mark[];
 }
+
+const styles = new Set(['bold', 'italic', 'underline']);
 
 /** The words in a line, as they're printed. */
 export function runsOf(line: Node): Run[] {
@@ -18,8 +22,20 @@ export function runsOf(line: Node): Run[] {
     const has = (name: string) => node.marks.some((mark) => mark.type.name === name);
     const words = node.isText ? node.text! : '\n';
     const text = elementLayouts[type].capitals ? capitals(words) : words;
-    runs.push({ text, bold: has('bold'), italic: has('italic'), underline: has('underline') });
+    const kept = node.marks.filter(({ type }) => !styles.has(type.name));
+    runs.push({ text, bold: has('bold'), italic: has('italic'), underline: has('underline'), ...(kept.length > 0 && { kept }) });
   });
+  return runs;
+}
+
+/** The same, with only what another app would understand. */
+export function printedRunsOf(line: Node): Run[] {
+  const runs: Run[] = [];
+  for (const { text, bold, italic, underline } of runsOf(line)) {
+    const last = runs.at(-1);
+    if (last && last.bold === bold && last.italic === italic && last.underline === underline) last.text += text;
+    else runs.push({ text, bold, italic, underline });
+  }
   return runs;
 }
 
@@ -30,6 +46,7 @@ export function lineFrom(type: ElementType, runs: Run[], attributes: Partial<Lin
       ...(run.bold ? [bold.create()] : []),
       ...(run.italic ? [italic.create()] : []),
       ...(run.underline ? [underline.create()] : []),
+      ...(run.kept ?? []),
     ];
     return run.text.split('\n').flatMap((part, index) => [
       ...(index > 0 ? [schema.nodes.lineBreak.create()] : []),

@@ -48,8 +48,11 @@ test('the Inspector shows all about whatever you click', async ({ openFile }) =>
   await part(opened, 'Scene').getByRole('button', { name: 'LANE' }).click();
   await expect(part(opened, 'Location')).toContainText('1 scene');
 
-  // Beside the page is the whole script. Then back to the line you were on.
-  await page.locator('.desk').click({ position: { x: 6, y: 200 } });
+  // Beside the page is the whole script. Then back to the line you were on. On a small screen, the
+  // page can be wider than the space it has, so this looks at its left edge first.
+  const desk = page.locator('.desk');
+  await desk.evaluate((element) => (element.scrollLeft = 0));
+  await desk.click({ position: { x: 6, y: 200 } });
   await expect(part(opened, 'Script')).toContainText('Scenes2');
   await inspector(opened).getByRole('button', { name: 'Back to Your Line' }).click();
   await expect(part(opened, 'Line').getByRole('combobox')).toHaveValue('dialogue');

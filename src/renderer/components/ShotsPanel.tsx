@@ -9,7 +9,8 @@ import type { Session } from '../session';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
-import { ShotLink, ShotPicture, useShots } from './shot-parts';
+import { PictureBox } from './PictureBox';
+import { ShotLink, useShots } from './shot-parts';
 import { TextBox } from './TextBox';
 
 type Menu = { x: number; y: number; id: string | null };
@@ -161,7 +162,11 @@ export function ShotsPanel({ app, session }: { app: App; session: Session }) {
                   {columns.map(({ key }) => (
                     <td key={key}>
                       {key === 'image' ? (
-                        <ShotPicture shot={shot} onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))} />
+                        <PictureBox
+                          picture={shot.cells.image}
+                          alt={`Reference for shot ${shot.number}`}
+                          onChange={(name) => change((now, all) => changeCell(now, all, shot.id, 'image', name))}
+                        />
                       ) : (
                         <TextBox
                           label={`${shotColumns[key]}, shot ${shot.number}`}

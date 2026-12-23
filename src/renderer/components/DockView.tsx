@@ -21,6 +21,7 @@ import { BesidePanel } from './BesidePanel';
 import { BoardPanel } from './BoardPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { Desk } from './Desk';
+import { ElementsPanel } from './ElementsPanel';
 import { Inspector } from './inspector/Inspector';
 import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
@@ -38,6 +39,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   checks: ChecksPanel,
   revisions: RevisionsPanel,
   shots: ShotsPanel,
+  elements: ElementsPanel,
   board: BoardPanel,
   beside: BesidePanel,
 };
@@ -48,6 +50,7 @@ const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, heig
 export function DockView({ app, session }: { app: App; session: Session }) {
   const { dock } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
+  const filling = useStore(app.filling);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [dragged, setDragged] = useState<PanelName | null>(null);
   const [target, setTarget] = useState<{ id: string; side: Side } | null>(null);
@@ -67,6 +70,8 @@ export function DockView({ app, session }: { app: App; session: Session }) {
   // Focus shows the script by itself. Its place keeps its ID, so the page stays where it was.
   const shown = isFocused ? group(groupWith(dock, 'script')!.id, 'script') : dock;
   const { groups, handles } = arrange(shown, { x: 0, y: 0, ...size });
+  // The others stay where they are underneath, so they're just the same when they come back.
+  const isFull = !isFocused && groups.some(({ group }) => group.id === filling);
 
   const drop = () => {
     if (dragged && target) {
@@ -83,7 +88,9 @@ export function DockView({ app, session }: { app: App; session: Session }) {
           key={placed.group.id}
           app={app}
           session={session}
-          placed={placed}
+          placed={isFull && placed.group.id === filling ? { ...placed, x: 0, y: 0, ...size } : placed}
+          isFull={isFull && placed.group.id === filling}
+          isCovered={isFull && placed.group.id !== filling}
           isAlone={isFocused}
           isDragging={dragged !== null}
           side={target?.id === placed.group.id ? target.side : null}
@@ -96,9 +103,10 @@ export function DockView({ app, session }: { app: App; session: Session }) {
           }}
         />
       ))}
-      {handles.map((handle) => (
-        <HandleView key={`${handle.path.join('.')}/${handle.index}`} app={app} handle={handle} />
-      ))}
+      {!isFull &&
+        handles.map((handle) => (
+          <HandleView key={`${handle.path.join('.')}/${handle.index}`} app={app} handle={handle} />
+        ))}
     </div>
   );
 }
@@ -108,6 +116,9 @@ function GroupView(props: {
   session: Session;
   placed: PlacedGroup;
   isAlone: boolean;
+  /** Whether it has the whole window to itself, or is hidden behind one that does. */
+  isFull: boolean;
+  isCovered: boolean;
   isDragging: boolean;
   side: Side | null;
   onDragStart: (panel: PanelName) => void;
@@ -115,16 +126,18 @@ function GroupView(props: {
   onDrop: () => void;
   onDragEnd: () => void;
 }) {
-  const { app, session, placed, isAlone, isDragging, side } = props;
+  const { app, session, placed, isAlone, isFull, isCovered, isDragging, side } = props;
   const { group, isStrip } = placed;
   const { id, tabs, active, isCollapsed } = group;
   const show = (panel: PanelName) => app.changeDock((dock) => showTab(dock, panel));
   const isScript = tabs.includes('script');
+  const canFill = active !== 'script' && !isCollapsed;
 
   return (
     <section
       className={['dock-group', isStrip && 'strip'].filter(Boolean).join(' ')}
-      style={place(placed)}
+      style={{ ...place(placed), visibility: isCovered ? 'hidden' : undefined }}
+      data-group={id}
       aria-label={panels[active].title}
     >
       {!isAlone && (
@@ -138,6 +151,7 @@ function GroupView(props: {
                 draggable
                 data-tip="Drag to move this panel"
                 onClick={() => show(panel)}
+                onDoubleClick={() => canFill && app.fillWindow(id)}
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = 'move';
                   event.dataTransfer.setData('text/plain', '');
@@ -150,6 +164,17 @@ function GroupView(props: {
               </button>
             ))}
           </div>
+          {canFill && (
+            <button
+              className="tiny"
+              aria-pressed={isFull}
+              aria-label={isFull ? `Put ${panels[active].title} back` : `Fill the window with ${panels[active].title}`}
+              data-tip={isFull ? 'Put it back beside your script' : 'Fill the window'}
+              onClick={() => app.fillWindow(id)}
+            >
+              <Icon name={isFull ? 'shrink' : 'expand'} />
+            </button>
+          )}
           {!isScript && !isCollapsed && (
             <button
               className="tiny"
@@ -160,7 +185,7 @@ function GroupView(props: {
               <Icon name="close" />
             </button>
           )}
-          {!isScript && (
+          {!isScript && !isFull && (
             <button
               className="tiny fold"
               aria-expanded={!isCollapsed}

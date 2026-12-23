@@ -373,7 +373,7 @@ function ElementMenu({ app, session }: Props) {
   return (
     <select
       id="element-menu"
-      aria-label="Element"
+      aria-label="Line type"
       value={element ?? ''}
       disabled={!element}
       onChange={(event) => app.run(`element-${event.target.value}` as Command, 'button')}
@@ -382,7 +382,7 @@ function ElementMenu({ app, session }: Props) {
         event.preventDefault();
         session.editor.focus();
       }}
-      {...commandTip(app, 'choose-element', 'Element', 'What kind of line this is')}
+      {...commandTip(app, 'choose-element', 'Line Type', 'What kind of line this is')}
     >
       {!element && <option value="">No line selected</option>}
       {elementChoices.map(({ choice, name }) => (

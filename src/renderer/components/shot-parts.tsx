@@ -1,10 +1,8 @@
 import { useMemo } from 'react';
 import type { ShotList } from '../../shared/script/shot-list';
 import { gatherShots, type Shot } from '../../shared/script/shots';
-import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
-import { readPicture } from '../title-art';
 
 // What the shot list and the Inspector share, so a shot looks and works the same in both.
 
@@ -40,34 +38,4 @@ export function ShotLink({ shot, onSettle }: { shot: Shot; onSettle: (takeScript
   }
   if (shot.isOwn) return <small className="quiet">Not linked to the script</small>;
   return shot.isGone ? <small className="quiet">No longer in the script</small> : null;
-}
-
-export function ShotPicture({ shot, onChange }: { shot: Shot; onChange: (name: string) => void }) {
-  const { image } = shot.cells;
-  return (
-    <label className="shot-picture" data-tip={image ? 'Choose another picture' : 'Choose a picture'}>
-      {image ? <img src={pictureUrl(image)} alt={`Reference for shot ${shot.number}`} /> : '+ Picture'}
-      <input
-        type="file"
-        accept="image/*"
-        onChange={async (event) => {
-          const file = event.target.files?.[0];
-          const name = file && (await readPicture(file, 640));
-          if (name) onChange(name);
-        }}
-      />
-      {image && (
-        <button
-          type="button"
-          className="link"
-          onClick={(event) => {
-            event.preventDefault();
-            onChange('');
-          }}
-        >
-          Remove
-        </button>
-      )}
-    </label>
-  );
 }

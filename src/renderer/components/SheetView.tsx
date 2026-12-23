@@ -25,10 +25,10 @@ export function SheetView({ sheet, paper, label }: { sheet: Sheet; paper: PaperS
       {sheet.images.map(({ data, ...place }, index) => (
         <image key={index} href={pictureUrl(data)} {...place} />
       ))}
-      {sheet.boxes.map((box, index) => (
-        <rect key={index} {...box} fill="none" stroke="currentColor" strokeWidth={boxLine} />
+      {sheet.boxes.map(({ fill, stroke = 'currentColor', ...box }, index) => (
+        <rect key={index} {...box} fill={fill ?? 'none'} {...(!fill && { stroke, strokeWidth: boxLine })} />
       ))}
-      {sheet.texts.map(({ x, y, spans, size = 12 }, index) => {
+      {sheet.texts.map(({ x, y, spans, size = 12, font, colour }, index) => {
         let left = x;
         return spans.map(({ text, bold, italic, underline }, part) => {
           const start = left;
@@ -36,8 +36,10 @@ export function SheetView({ sheet, paper, label }: { sheet: Sheet; paper: PaperS
           return (
             <text
               key={`${index}.${part}`}
+              className={font}
               x={start}
               y={y}
+              fill={colour}
               fontSize={size === 12 ? undefined : size}
               fontWeight={bold ? 700 : 400}
               fontStyle={italic ? 'italic' : 'normal'}

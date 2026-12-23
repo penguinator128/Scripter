@@ -10,6 +10,7 @@ import { startingTags, TagBox } from '../TagBox';
 import { TextBox } from '../TextBox';
 import { ColourPicker } from './ColourPicker';
 import type { PartProps } from './Inspector';
+import { SceneItems } from './ItemSection';
 import { Facts, Section } from './Section';
 
 export function SceneSection({ app, session, scene }: PartProps & { scene: Scene }) {
@@ -95,6 +96,8 @@ export function SceneSection({ app, session, scene }: PartProps & { scene: Scene
           ))}
         </div>
       )}
+
+      <SceneItems app={app} session={session} scene={scene} />
 
       <h4>Shots</h4>
       {here.length === 0 ? (

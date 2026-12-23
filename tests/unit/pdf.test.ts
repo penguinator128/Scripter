@@ -1,21 +1,13 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { type FontFiles, makePdf } from '../../src/renderer/export/pdf';
+import { makePdf } from '../../src/renderer/export/pdf';
 import { layOut } from '../../src/shared/script/layout';
 import { schema } from '../../src/shared/script/schema';
 import { emptyTitlePage } from '../../src/shared/script/title-page';
 import { makeSheets, scenesWith } from '../../src/shared/script/sheets';
+import { fonts } from '../helpers/fonts';
 import { readPdf } from '../helpers/read-pdf';
 import { pageText, script } from '../helpers/script';
 
-const fontFile = (style: string) =>
-  readFileSync(`node_modules/@expo-google-fonts/courier-prime/${style}/CourierPrime_${style}.ttf`);
-const fonts: FontFiles = {
-  regular: fontFile('400Regular'),
-  bold: fontFile('700Bold'),
-  italic: fontFile('400Regular_Italic'),
-  boldItalic: fontFile('700Bold_Italic'),
-};
 const details = { title: 'My Film', author: 'Someone', app: 'Test' };
 const wholeScript = { titlePage: false, sceneIds: null };
 const inch = 72;

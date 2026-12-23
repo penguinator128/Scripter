@@ -4,12 +4,15 @@ import { choiceFor, elementChoices } from '../../../shared/script/elements';
 import { characterName, findNode } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
 import type { App } from '../../app';
+import { tagAt } from '../../editor/tag-commands';
 import { currentLine } from '../../editor/typing';
 import type { Inspected } from '../../inspected';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
+import { useItems } from '../item-parts';
 import { useShots } from '../shot-parts';
 import { FrameSection, LinkSection, nodeName, NodeSection, useBoard } from './BoardSections';
+import { ItemSection } from './ItemSection';
 import { LineSection, SeveralLines } from './LineSection';
 import { Overview } from './Overview';
 import { CharacterSection, LocationSection } from './PeopleSections';
@@ -27,6 +30,7 @@ export function Inspector({ app, session }: PartProps) {
   const inspected = useStore(session.inspected);
   const board = useBoard(session, 'board' in inspected ? inspected.board : null);
   const { shots } = useShots(session);
+  const { items } = useItems(session);
   const shared = { app, session };
 
   // Anything that's since been deleted leaves the Inspector following the cursor.
@@ -53,6 +57,15 @@ export function Inspector({ app, session }: PartProps) {
       return (
         <Parts {...shared} path={[...(scene ? [sceneStep(scene)] : []), [`Shot ${shot.number}`]]}>
           <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />
+        </Parts>
+      );
+    }
+    case 'item': {
+      const item = items.find(({ id, same }) => id === inspected.id || same.includes(inspected.id));
+      if (!item) break;
+      return (
+        <Parts {...shared} path={[[item.name || 'Element']]}>
+          <ItemSection key={`item ${item.id}`} {...shared} item={item} />
         </Parts>
       );
     }
@@ -154,6 +167,7 @@ function AtCursor(shared: PartProps) {
   const { editor } = shared.session;
   const { doc, scene, scenes } = useStore(editor.snapshot);
   const { shots } = useShots(shared.session);
+  const { items } = useItems(shared.session);
   const { state } = editor;
   const line = currentLine(state)?.node;
   const lines = linesIn(state);
@@ -178,12 +192,15 @@ function AtCursor(shared: PartProps) {
 
   const { id, type, vo } = lineOf(line);
   const shot = shots.find((one) => one.line === id);
+  const tagged = tagAt(state)?.item.id;
+  const item = items.find((one) => one.id === tagged && !one.isCharacter);
   const name = speakerOf(state);
   const lineSection = <LineSection key={`line ${id}`} {...shared} line={line} />;
   const isHeading = type === 'scene';
   const element = elementChoices.find(({ choice }) => choice === choiceFor(type, vo))!.name;
   return (
     <Parts {...shared} path={isHeading ? [[`Scene ${scene?.number}`]] : [...start, [name && type === 'character' ? name : element]]}>
+      {item && <ItemSection key={`item ${item.id}`} {...shared} item={item} />}
       {isHeading && sceneSection}
       {lineSection}
       {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}

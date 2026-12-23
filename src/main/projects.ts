@@ -37,6 +37,7 @@ type MovableFolder = keyof typeof folderSettings;
 /** The only kinds of file the window can save. */
 const exportFilters: Record<ExportFormat, { name: string; extensions: string[] }> = {
   pdf: { name: 'PDF', extensions: ['pdf'] },
+  csv: { name: 'Spreadsheet', extensions: ['csv'] },
   fdx: { name: 'Final Draft', extensions: ['fdx'] },
   fountain: { name: 'Fountain', extensions: ['fountain'] },
 };

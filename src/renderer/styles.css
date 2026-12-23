@@ -1221,6 +1221,7 @@ input.project-name {
 .script-body,
 .scenes-body,
 .shots-body,
+.elements-body,
 .board-body,
 .beside-body {
   padding: 0;
@@ -1310,6 +1311,24 @@ input.project-name {
 .chip.faint {
   border-style: dashed;
   color: var(--quiet-text);
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--button-text);
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--quiet-text);
+}
+.with-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 .scene .chips {
   grid-column: 2;
@@ -1515,6 +1534,156 @@ input.project-name {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* The list of elements. Its rows are like the shot list's, with a heading for each group. */
+.elements table {
+  width: 100%;
+  min-width: var(--least);
+}
+.elements header select {
+  max-width: 12.6rem;
+}
+.elements header input[type='search'] {
+  width: 11rem;
+}
+.elements td:first-child {
+  padding: 0;
+}
+.elements td select {
+  width: 100%;
+  border-color: transparent;
+  background: none;
+}
+.elements td select:is(:hover, :focus) {
+  background: var(--field);
+}
+.elements td > :is(.link, .chips, span) {
+  padding: 0.4rem 0.5rem;
+}
+.elements td:has(> small) {
+  vertical-align: middle;
+}
+.elements .group-row th {
+  padding: 0.5rem 0.6rem;
+  color: var(--text);
+  font-weight: 600;
+}
+.group-row th {
+  position: static !important;
+}
+.group-row .dot {
+  margin-right: 0.6rem;
+}
+.elements .picture-box {
+  padding: 0.3rem;
+  font-size: var(--small);
+}
+.elements .picture-box img {
+  max-height: 4.8rem;
+  margin: 0 auto;
+}
+.elements .picture-box .link {
+  display: none;
+}
+.add-item {
+  display: flex;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.add-item input {
+  flex: 1;
+  width: 13rem;
+  min-width: 0;
+}
+.add-item select {
+  min-width: 0;
+}
+.inspector .add-item {
+  flex-wrap: wrap;
+}
+.inspector .add-item input {
+  flex: 1 1 100%;
+}
+.inspector .add-item select {
+  flex: 1;
+}
+.pack-for .chip {
+  min-width: 2.2rem;
+  line-height: 2rem;
+}
+.packing {
+  flex: 1;
+  min-height: 0;
+  padding: 0.4rem 0.8rem 1.2rem;
+  overflow-y: auto;
+  columns: 26rem;
+  column-gap: 2.4rem;
+}
+.packing section {
+  break-inside: avoid;
+  padding-bottom: 1.2rem;
+}
+.packing h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--divider);
+}
+.packing ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.packing .tick {
+  align-items: flex-start;
+  padding: 0.5rem 0.2rem;
+}
+.packing .tick:hover {
+  background: var(--hover);
+}
+.packing .tick input {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  margin: 0;
+}
+.packing .tick:has(:checked) > span {
+  color: var(--quiet-text);
+  text-decoration: line-through;
+}
+.packing small {
+  display: block;
+}
+.category-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.category-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.category-list input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+.colour-well {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0.3rem;
+}
+.colour-well::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.colour-well::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0.2rem;
+}
 .shot-number {
   width: 100%;
   border-color: transparent;
@@ -1534,17 +1703,18 @@ input.project-name {
   border: 1px solid var(--accent);
   border-radius: 0.3rem;
 }
-.shot-picture {
+.picture-box {
   display: block;
+  flex: none;
   padding: 0.4rem;
   color: var(--quiet-text);
   text-align: center;
 }
-.shot-picture img {
+.picture-box img {
   display: block;
   max-width: 100%;
 }
-.shot-picture input {
+.picture-box input {
   display: none;
 }
 .board {
@@ -2041,14 +2211,14 @@ input.project-name {
 .pairs input {
   width: 100%;
 }
-.inspector .shot-picture {
+.inspector .picture-box {
   border: 1px dashed var(--edge);
   border-radius: 0.3rem;
 }
-.inspector .shot-picture:hover {
+.inspector .picture-box:hover {
   background: var(--hover);
 }
-.inspector .shot-picture:has(img) {
+.inspector .picture-box:has(img) {
   padding: 0;
   border-style: solid;
 }
@@ -2312,8 +2482,8 @@ legend {
   width: 31.2rem;
 }
 .dialog.wide {
-  width: 72rem;
-  height: 55.2rem;
+  width: 100rem;
+  height: 80rem;
 }
 .dialog h2 {
   font-size: calc(1.4rem * var(--words, 1));
@@ -2444,7 +2614,7 @@ legend {
 }
 .preview .sheet {
   flex: none;
-  max-width: 40.8rem;
+  max-width: 60rem;
   margin: 0 auto;
 }
 .preview.whole {

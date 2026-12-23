@@ -17,11 +17,12 @@ const icons: Partial<Record<Command, IconName>> = {
   'element-subheader': 'subheader', 'element-intercut': 'intercut',
   'add-scene': 'add', 'duplicate-scene': 'duplicate', 'omit-scene': 'omit', 'delete-scene': 'bin',
   'move-scene-up': 'up', 'move-scene-down': 'down', 'scene-numbers': 'numbers',
+  'tag-element': 'tag', 'show-tags': 'tag-colours', 'export-elements': 'export',
   'paper-a4': 'page', 'paper-letter': 'page', 'lock-pages': 'lock', 'print-notes': 'print',
   spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history',
-  'save-workspace': 'layout', 'reset-workspace': 'layout', 'next-panel': 'forward', 'previous-panel': 'back',
+  'save-workspace': 'layout', 'reset-workspace': 'layout', 'fill-window': 'expand', 'next-panel': 'forward', 'previous-panel': 'back',
   'panel-scenes': 'scenes', 'panel-details': 'details', 'panel-notes': 'note', 'panel-tracker': 'tracker',
-  'panel-checks': 'check', 'panel-shots': 'shots', 'panel-board': 'nodes', 'panel-revisions': 'revision', 'panel-beside': 'beside',
+  'panel-checks': 'check', 'panel-shots': 'shots', 'panel-elements': 'umbrella', 'panel-board': 'nodes', 'panel-revisions': 'revision', 'panel-beside': 'beside',
   focus: 'focus', 'dark-page': 'moon', 'page-view': 'pages', typewriter: 'typewriter', 'light-theme': 'sun',
   'zoom-in': 'bigger', 'zoom-out': 'smaller', 'zoom-reset': 'text-size', 'zoom-fit': 'fit', 'all-tools': 'grid',
 };
@@ -31,7 +32,7 @@ export const iconFor = (command: Command, isOn = true): IconName | null =>
   command === 'lock-pages' && !isOn ? 'unlock' : (icons[command] ?? null);
 
 const controls = {
-  'element-menu': { group: 'Elements', name: 'Element Menu', hint: 'What kind of line this is, as a list' },
+  'element-menu': { group: 'Line Types', name: 'Line Type Menu', hint: 'What kind of line this is, as a list' },
   'text-size': { group: 'View', name: 'Text Size', hint: 'Only on screen. Exports stay at 12 pt.' },
 } as const;
 

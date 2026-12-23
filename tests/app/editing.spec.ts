@@ -304,7 +304,7 @@ test('the icon for the line you are on is lit, and clicking one changes the line
 
   // The shortcut opens the same list at the cursor, and typing a letter jumps to a choice.
   await press(opened, 'Mod+K');
-  await expect(page.getByRole('menu', { name: 'Element' })).toBeVisible();
+  await expect(page.getByRole('menu', { name: 'Line Type' })).toBeVisible();
   await page.keyboard.press('t');
   await page.keyboard.press('Enter');
   await expect(page.locator('.line').nth(1)).toHaveAttribute('data-type', 'transition');
