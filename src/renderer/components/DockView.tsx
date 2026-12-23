@@ -18,6 +18,7 @@ import { newId } from '../../shared/script/schema';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { BoardPanel } from './BoardPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { Desk } from './Desk';
 import { DetailsPanel } from './DetailsPanel';
@@ -37,6 +38,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   checks: ChecksPanel,
   revisions: RevisionsPanel,
   shots: ShotsPanel,
+  board: BoardPanel,
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });

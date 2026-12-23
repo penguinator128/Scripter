@@ -210,6 +210,7 @@ function SceneItem(props: {
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', scene.heading);
+        event.dataTransfer.setData('text/x-scene', scene.id);
         props.onDragStart();
       }}
       onDragOver={(event) => {

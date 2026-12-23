@@ -38,17 +38,27 @@ Built one milestone at a time. Every milestone is tested in the real app before 
   - **Format → Restore Original Text** brings back what a line said before
   - A Shot List panel built only from shots you've written. Anything you didn't write stays blank.
   - Your own edits are never replaced without asking
+- **Milestone G: node board**
+  - Every scene is a node linked to its scene in the script. Click one to jump there.
+  - Drag from the dot on a node to connect it to another. Connections can have a label, colour and direction.
+  - Ideas, shots, characters, notes and pictures as nodes, and an idea can become a real scene
+  - Titled groups, colours, search, zoom, a small map and several boards
+  - **Apply Board Order** shows the new order first, and asks if the connections split or go in a circle
 
 ## In progress
 
-- **Milestone G:** scene nodes
+- Nothing at the moment
 
 ## Next
 
-- README and the download
+- **Compare drafts:** see what changed between two versions
+- **Locked scene numbers:** so a new scene between 12 and 13 becomes 12A
+- **Breakdown:** tag props, wardrobe, sound and so on, with a list for each
+- **Shot list export:** as a PDF or spreadsheet. For now it stays in the app.
 
 ## Known issues
 
 - Final Draft and Fountain have no Audio, On-screen Text or Subheader element of their own. The words are kept, but audio and on-screen text come back as Action.
 - The reference images mentioned in the plan aren't in this repository, so the formatting follows the written measurements
+- Titled boxes do the job of both groups and frames on the node board
 - The app isn't signed with a paid Apple certificate, so macOS asks before opening it the first time. The README has the steps.

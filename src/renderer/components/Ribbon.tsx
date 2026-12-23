@@ -183,6 +183,9 @@ function ReviewTab({ app }: Props) {
       <CommandButton app={app} command="panel-shots" name="Shot List" hint="Every shot you’ve written, as a table" icon="shots" isOn={groupWith(dock, 'shots') !== undefined}>
         Shot List
       </CommandButton>
+      <CommandButton app={app} command="panel-board" name="Node Board" hint="Scenes and ideas as nodes you can move and connect" icon="nodes" isOn={groupWith(dock, 'board') !== undefined}>
+        Node Board
+      </CommandButton>
       <CommandButton app={app} command="panel-tracker" name="Tracker" hint="Pages, scenes, and where each character and location appears" icon="tracker" isOn={groupWith(dock, 'tracker') !== undefined}>
         Tracker
       </CommandButton>

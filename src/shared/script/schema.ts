@@ -1,5 +1,6 @@
 import { type Node, Schema } from 'prosemirror-model';
 import type { ElementType } from './elements';
+import { type Board, firstBoards } from './board';
 import { emptyShotList, type ShotList } from './shot-list';
 import { emptyTitlePage, type TitlePage } from './title-page';
 
@@ -61,6 +62,7 @@ export interface ScriptSettings {
   /** Whether pages with changes are printed in the revision's colour. */
   colourPages: boolean;
   shotList: ShotList;
+  boards: Board[];
   /** Where each page started when the pages were locked, or null while they're free to move. */
   lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
@@ -96,6 +98,7 @@ export const schema = new Schema({
         markChanges: { default: false, validate: 'boolean' },
         colourPages: { default: true, validate: 'boolean' },
         shotList: { default: emptyShotList },
+        boards: { default: firstBoards },
         lockedPages: { default: null },
         labelNames: { default: {} },
       },

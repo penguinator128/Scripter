@@ -60,9 +60,9 @@ export function PopupMenu(props: {
       }}
     >
       {message && <p>{message}</p>}
-      {choices.map(({ name, run, separate }) => (
+      {choices.map(({ name, run, separate }, index) => (
         <button
-          key={name}
+          key={index}
           role="menuitem"
           className={separate ? 'separate' : undefined}
           onClick={() => {

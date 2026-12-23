@@ -99,15 +99,16 @@ export function changeSceneInfo(
   state: EditorState,
   id: string,
   change: Partial<SceneInfo>,
+  tr = state.tr,
 ): Transaction | null {
   const scene = find(state, id);
   const node = scene && state.doc.nodeAt(scene.from);
   if (!scene || !node) return null;
   const info = { ...scene.info, ...change };
-  if (!scene.omitted) return state.tr.setNodeAttribute(scene.from, 'scene', info);
+  if (!scene.omitted) return tr.setNodeAttribute(scene.from, 'scene', info);
   const [heading, ...rest] = node.attrs.lines as { attrs: object }[];
   const lines = [{ ...heading, attrs: { ...heading!.attrs, scene: info } }, ...rest];
-  return state.tr.setNodeAttribute(scene.from, 'lines', lines);
+  return tr.setNodeAttribute(scene.from, 'lines', lines);
 }
 
 /** The scene the cursor is in. */
@@ -124,4 +125,28 @@ export function removeRevision(state: EditorState, id: string): Transaction {
     if (lineOf(line).revision === id) tr.setNodeAttribute(pos, 'revision', null);
   });
   return tr.setMeta(unmarked, true);
+}
+
+/** Puts the scenes in a new order, all at once. Anything before the first scene stays first. */
+export function reorderScenes(state: EditorState, ids: string[]): Transaction | null {
+  const scenes = listScenes(state.doc);
+  const sorted = ids.map((id) => scenes.find((scene) => scene.id === id));
+  if (sorted.length !== scenes.length || !sorted.every((scene) => scene !== undefined)) return null;
+  if (sorted.every((scene, index) => scene === scenes[index])) return null;
+  const start = scenes[0]!.from;
+  const content = sorted.reduce((all, scene) => all.append(contentOf(state, scene)), Fragment.empty);
+  return selectAt(state.tr.replaceWith(start, state.doc.content.size, content), start);
+}
+
+/** Replaces the words in one line, such as a scene's heading. */
+export function changeLineText(state: EditorState, id: string, text: string): Transaction | null {
+  let found = -1;
+  state.doc.descendants((node, pos) => {
+    if (node.type.name === 'line' && node.attrs.id === id) found = pos;
+    return found < 0;
+  });
+  const line = found < 0 ? null : state.doc.nodeAt(found)!;
+  if (!line || line.textContent === text) return null;
+  const { from, to } = { from: found + 1, to: found + 1 + line.content.size };
+  return text ? state.tr.insertText(text, from, to) : state.tr.delete(from, to);
 }
