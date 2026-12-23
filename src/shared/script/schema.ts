@@ -35,6 +35,13 @@ export const emptyTitlePage: TitlePage = {
   date: '',
 };
 
+/** The first words on a locked page. */
+export interface LockedPage {
+  id: string;
+  offset: number;
+  label: string;
+}
+
 export type Paper = 'a4' | 'letter';
 
 /** Settings that belong to the script itself, so they're saved with it and can be undone. */
@@ -47,6 +54,8 @@ export interface ScriptSettings {
   /** Printed at the top and bottom of every page. */
   header: string;
   footer: string;
+  /** Where each page started when the pages were locked, or null while they're free to move. */
+  lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
   labelNames: Partial<Record<LabelColour, string>>;
 }
@@ -71,6 +80,7 @@ export const schema = new Schema({
         sceneNumbers: { default: true, validate: 'boolean' },
         header: { default: '', validate: 'string' },
         footer: { default: '', validate: 'string' },
+        lockedPages: { default: null },
         labelNames: { default: {} },
       },
     },

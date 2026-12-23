@@ -3,13 +3,18 @@ import { type Command, type EditorState, TextSelection, type Transaction } from 
 import {
   type ElementChoice,
   type ElementType,
+  type Extension,
+  extensions,
   isSpeech,
 } from '../../shared/script/elements';
 import { lineOf, newId, newLine, textOf } from '../../shared/script/schema';
 
 /** What Enter gives you after each element. */
 const afterEnter: Record<ElementType, ElementType> = {
+  fade: 'scene',
   scene: 'action',
+  subheader: 'action',
+  intercut: 'action',
   action: 'action',
   character: 'dialogue',
   parenthetical: 'dialogue',
@@ -35,6 +40,8 @@ const tabOrderInSpeech: ElementType[] = ['dialogue', 'parenthetical', 'action', 
 
 const emptyBrackets = /^\(\s*\)?$/;
 const transitionText = /^[A-Z][A-Z ]* TO:$|^FADE (OUT|TO BLACK)[.:]?$/;
+const fadeInText = /^\s*FADE IN[:.]?$/i;
+const intercutText = /^INTERCUT\b[^a-z]*$/;
 const headingStart = /^\s*(int|ext|est|int\.?\/ext|ext\.?\/int|i\/e)\.$/i;
 const headingStartInCapitals = /^\s*(INT|EXT|INT\/EXT|I\/E) $/;
 const typedVoiceover = /^(.*\S)\s*\(\s*(v\.?\s?o\.?|voice[ -]?over)\s*\)$/i;
@@ -79,9 +86,9 @@ export const enter: Command = (state, dispatch) => {
   }
 
   if (isAtEnd) {
-    const isTransition = type === 'action' && transitionText.test(text.trim());
-    if (isTransition) changeElement(tr, pos, 'transition');
-    let next = isTransition ? 'scene' : afterEnter[type];
+    const noticed = type === 'action' ? elementFromText(text.trim()) : null;
+    if (noticed) changeElement(tr, pos, noticed);
+    let next = afterEnter[noticed ?? type];
     if ($from.depth > 1 && next !== 'dialogue') next = 'dialogue';
     const end = pos + node.nodeSize;
     tr.insert(end, newLine(next));
@@ -99,6 +106,13 @@ export const enter: Command = (state, dispatch) => {
   dispatch?.(tr.scrollIntoView());
   return true;
 };
+
+/** Lines that say what they are once you've finished typing them. */
+function elementFromText(text: string): ElementType | null {
+  if (fadeInText.test(text)) return 'fade';
+  if (transitionText.test(text)) return 'transition';
+  return intercutText.test(text) ? 'intercut' : null;
+}
 
 /** Enter while an omitted scene is selected starts a new line after it. */
 function addLineAfterSelection(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
@@ -203,6 +217,44 @@ export const removeVoiceoverMark: Command = (state, dispatch) => {
   return true;
 };
 
+/** Adds (O.S.) and so on after the name of whoever's speaking, swaps it, or takes it off again. */
+export function toggleExtension(extension: Extension): Command {
+  return (state, dispatch) => {
+    const { $from } = state.selection;
+    if ($from.parent.type.name !== 'line') return false;
+    const parent = $from.node(-1);
+    let index = $from.index(-1);
+    while (index > 0 && isSpeech(lineOf(parent.child(index)).type) && parent.child(index - 1).type.name === 'line') index--;
+    const cue = parent.child(index);
+    if (cue.type.name !== 'line' || lineOf(cue).type !== 'character') return false;
+    let pos = $from.start(-1);
+    for (let i = 0; i < index; i++) pos += parent.child(i).nodeSize;
+
+    const text = textOf(cue);
+    const { vo } = lineOf(cue);
+    const has = (one: Extension) => text.toUpperCase().includes(one) || (one === '(V.O.)' && vo);
+    const isOn = has(extension);
+    // V.O., O.S. and O.C. replace each other. CONT'D can follow any of them.
+    const wanted = extensions.filter((one) =>
+      one === extension ? !isOn : has(one) && (one === "(CONT'D)" || extension === "(CONT'D)"),
+    );
+    let end = text.length;
+    for (;;) {
+      const last = extensions.find((one) => text.slice(0, end).trimEnd().toUpperCase().endsWith(one));
+      if (!last) break;
+      end = text.slice(0, end).trimEnd().length - last.length;
+    }
+    const isOnlyVoiceover = wanted.length === 1 && wanted[0] === '(V.O.)';
+    const ending = isOnlyVoiceover ? '' : wanted.map((one) => ` ${one}`).join('');
+    const name = text.slice(0, end).trimEnd().length;
+    const tr = state.tr;
+    if (ending) tr.insertText(ending, pos + 1 + name, pos + 1 + text.length);
+    else if (name < text.length) tr.delete(pos + 1 + name, pos + 1 + text.length);
+    dispatch?.(tr.setNodeAttribute(pos, 'vo', isOnlyVoiceover).scrollIntoView());
+    return true;
+  };
+}
+
 /** Notices the element from what you're typing. Returns null when there's nothing to change. */
 export function elementFromTyping(
   state: EditorState,
@@ -220,6 +272,12 @@ export function elementFromTyping(
   if (type === 'action' && (headingStart.test(before) || headingStartInCapitals.test(before))) {
     const tr = state.tr.insertText(typed, from, to);
     changeElement(tr, line.pos, 'scene');
+    return tr;
+  }
+
+  if (type === 'action' && offset === text.length && typed === ':' && fadeInText.test(before)) {
+    const tr = state.tr.insertText(typed, from, to);
+    changeElement(tr, line.pos, 'fade');
     return tr;
   }
 

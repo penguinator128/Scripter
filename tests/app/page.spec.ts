@@ -26,7 +26,8 @@ function rowsFromEngine(doc: Node): PlacedRow[] {
   const generated = new Set([more, 'OMITTED', ...Object.values(elementLayouts).map(({ label }) => label)]);
   const rows: PlacedRow[] = [];
   for (let page = 1; page <= layout.pageCount; page++) {
-    for (const { y, column, spans } of layout.rowsOn(page)) {
+    for (const { y, column, spans, box } of layout.rowsOn(page)) {
+      if (box) continue;
       const text = spans.map(({ text }) => text).join('');
       if (generated.has(text) || text.endsWith(continued)) continue;
       rows.push({ page, y, column, text: text.replace(voiceoverMark, '') });
@@ -76,7 +77,7 @@ async function rowsOnScreen(page: Page, zoom: number): Promise<PlacedRow[]> {
   return inOrder(
     rows
       .filter(({ text }) => text.trim())
-      .map((row) => ({ ...row, column: Math.round(Math.abs(row.column)), text: row.text.trimEnd() })),
+      .map((row) => ({ ...row, column: Math.round(Math.abs(row.column) * 2) / 2, text: row.text.trimEnd() })),
   );
 }
 

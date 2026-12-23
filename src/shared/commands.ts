@@ -1,4 +1,4 @@
-import { type ElementChoice, elementChoices } from './script/elements';
+import { type ElementChoice, elementChoices, type Extension } from './script/elements';
 import type { Paper } from './script/schema';
 
 /** Everything the menus can ask the window to do. */
@@ -24,6 +24,8 @@ export type Command =
   | 'italic'
   | 'underline'
   | 'dual'
+  | `extension-${Extension}`
+  | 'lock-pages'
   | 'add-scene'
   | 'duplicate-scene'
   | 'omit-scene'

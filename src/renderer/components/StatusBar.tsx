@@ -13,7 +13,7 @@ export function StatusBar({ app, session }: { app: App; session: Session }) {
   return (
     <footer className="status-bar">
       <span>
-        Page {page} of {layout.pageCount}
+        Page {layout.labels[page - 1]} of {layout.pageCount}
       </span>
       {scene && <span>Scene {scene.number}</span>}
       <span>{formatCount(counts.words, 'word')}</span>

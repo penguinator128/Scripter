@@ -12,6 +12,7 @@ export type Reply =
   | { kind: 'suggested'; word: string; suggestions: string[] };
 
 const dictionary = nspell(rules, wordList);
+for (const word of ['intercut', 'voiceover', 'subheader', 'offscreen', 'closeup']) dictionary.add(word);
 
 /** The dictionary's own spellings use straight apostrophes. */
 const straighten = (word: string) => word.replaceAll('’', "'");

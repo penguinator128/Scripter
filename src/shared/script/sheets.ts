@@ -18,8 +18,25 @@ export interface PlacedText {
   spans: Span[];
 }
 
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** One finished page. The preview and the PDF both draw these, so they can't differ. */
-export type Sheet = PlacedText[];
+export interface Sheet {
+  texts: PlacedText[];
+  boxes: Box[];
+}
+
+export const boxLine = 0.75;
+/** How far inside its first and last row a box is drawn. */
+const boxInset = 0.35 * rowHeight;
+
+export const textsOn = (sheets: Sheet[]): string =>
+  sheets.flatMap(({ texts }) => texts.flatMap(({ spans }) => spans.map(({ text }) => text))).join('');
 
 export interface ExportOptions {
   titlePage: boolean;
@@ -45,19 +62,28 @@ export function makeSheets(doc: Node, options: ExportOptions): Sheets {
   const plain = (text: string): Span[] => [{ text, bold: false, italic: false, underline: false }];
 
   for (let page = 1; page <= layout.pageCount; page++) {
-    const sheet: Sheet = [];
-    for (const { y, column, spans, sceneNumber } of layout.rowsOn(page)) {
+    const sheet: Sheet = { texts: [], boxes: [] };
+    for (const { y, column, spans, sceneNumber, box } of layout.rowsOn(page)) {
+      if (box) {
+        sheet.boxes.push({
+          x: margins.left,
+          y: margins.top + y * rowHeight + boxInset,
+          width: paper.columns * characterWidth,
+          height: box * rowHeight - boxInset * 2,
+        });
+        continue;
+      }
       const top = margins.top + y * rowHeight + baseline;
-      sheet.push({ x: margins.left + column * characterWidth, y: top, spans });
+      sheet.texts.push({ x: margins.left + column * characterWidth, y: top, spans });
       if (sceneNumber) {
-        sheet.push({ x: margins.left / 2, y: top, spans: plain(sceneNumber) });
-        sheet.push({ x: right + 18, y: top, spans: plain(sceneNumber) });
+        sheet.texts.push({ x: margins.left / 2, y: top, spans: plain(sceneNumber) });
+        sheet.texts.push({ x: right + 18, y: top, spans: plain(sceneNumber) });
       }
     }
-    const pageNumber = page > 1 ? `${page}.` : '';
+    const pageNumber = page > 1 ? `${layout.labels[page - 1]}.` : '';
     const room = Math.floor((right - margins.left) / characterWidth);
     const add = (text: string, x: number, y: number) => {
-      if (text) sheet.push({ x, y: y + baseline, spans: plain(text) });
+      if (text) sheet.texts.push({ x, y: y + baseline, spans: plain(text) });
     };
     add(shorten(settings.header, room - 6), margins.left, headerY);
     add(pageNumber, right - pageNumber.length * characterWidth, headerY);
@@ -99,7 +125,7 @@ export function hasTitlePage(titlePage: TitlePage): boolean {
 
 /** Title in the middle, a third of the way down. Contact details and date at the bottom. */
 export function titleSheet(titlePage: TitlePage, paper: PaperSize): Sheet {
-  const sheet: Sheet = [];
+  const sheet: Sheet = { texts: [], boxes: [] };
   const middle = paper.width / 2;
   const lines = (text: string, width: number) =>
     text
@@ -112,7 +138,7 @@ export function titleSheet(titlePage: TitlePage, paper: PaperSize): Sheet {
 
   let row = Math.round(paper.rows / 3) - 4;
   const place = (text: string, x: number, atRow: number, bold = false) =>
-    sheet.push({
+    sheet.texts.push({
       x,
       y: margins.top + atRow * rowHeight + baseline,
       spans: [{ text, bold, italic: false, underline: false }],

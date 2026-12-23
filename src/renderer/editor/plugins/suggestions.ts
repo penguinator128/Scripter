@@ -1,6 +1,6 @@
 import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { capitals } from '../../../shared/script/elements';
+import { capitals, extensions } from '../../../shared/script/elements';
 import { characterName, eachLine, headingPrefix, parseHeading } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
 
@@ -82,7 +82,13 @@ export function accept(view: EditorView, index: number): void {
   const current = key.getState(view.state);
   const item = current?.items[index];
   if (!current || item === undefined) return;
-  const tr: Transaction = view.state.tr.insertText(item, current.from, current.to);
+  const tr: Transaction = view.state.tr;
+  const line = view.state.doc.resolve(current.from);
+  if (item === '(V.O.)' && lineOf(line.parent).type === 'character') {
+    // The V.O. marker is part of the line, not something typed in it.
+    const name = textOf(line.parent).slice(0, line.parentOffset).trimEnd().length;
+    tr.delete(line.start() + name, current.to).setNodeAttribute(line.before(), 'vo', true);
+  } else tr.insertText(item, current.from, current.to);
   view.dispatch(tr.setMeta(key, dismiss).scrollIntoView());
 }
 
@@ -105,6 +111,8 @@ function suggest(state: EditorState): Suggestions | null {
   };
 
   if (type === 'character') {
+    const extension = /\S\s*(\([^)]*)$/.exec(text)?.[1];
+    if (extension) return offer(extension, extensions);
     const names: string[] = [];
     eachLine(state.doc, (other) => {
       if (other !== line && lineOf(other).type === 'character') names.push(characterName(textOf(other)));

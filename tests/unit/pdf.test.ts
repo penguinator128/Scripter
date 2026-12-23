@@ -57,8 +57,8 @@ test('puts text in the standard places on the paper', async () => {
   const at = (text: string) => pages[0]!.texts.find((item) => item.text === text)!;
   expect(at('ACTION').x).toBeCloseTo(1.5 * inch, 1);
   expect(at('Speech.').x / inch).toBeCloseTo(2.5, 1);
-  expect(at('(aside)').x / inch).toBeCloseTo(3.1, 1);
-  expect(at('NAME').x / inch).toBeCloseTo(3.7, 1);
+  expect(at('(aside)').x / inch).toBeCloseTo(3, 1);
+  expect(at('NAME').x / inch).toBeCloseTo(3.25, 2);
   expect(at('INT. ROOM').y / inch).toBeCloseTo(1.12, 1);
   expect(pages[0]!.width - at('CUT TO:').x - 7 * 7.2).toBeGreaterThanOrEqual(inch);
 });
@@ -74,7 +74,7 @@ test('keeps bold, italic and underline', async () => {
     ]),
   ]);
   const { sheets } = makeSheets(doc, wholeScript);
-  expect(sheets[0]![0]!.spans).toMatchObject([
+  expect(sheets[0]!.texts[0]!.spans).toMatchObject([
     { text: 'plain ' },
     { text: 'strong', bold: true, italic: false },
     { text: ' ', bold: false },

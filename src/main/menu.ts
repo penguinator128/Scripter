@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import { type Command, type MenuState, shortcuts } from '../shared/commands';
-import { elementChoices } from '../shared/script/elements';
+import { elementChoices, extensions } from '../shared/script/elements';
 
 interface MenuOptions {
   appName: string;
@@ -99,6 +99,11 @@ export function menuTemplate(options: MenuOptions): Item[] {
       item('Underline', 'underline'),
       separator,
       item('Dual Dialogue', 'dual'),
+      {
+        label: 'After a Name',
+        enabled: state.canEdit,
+        submenu: extensions.map((extension) => item(extension, `extension-${extension}`)),
+      },
       item('Formatting Check', 'formatting-check'),
     ],
   };
@@ -116,6 +121,7 @@ export function menuTemplate(options: MenuOptions): Item[] {
       separator,
       tick('Show Scene Numbers', 'scene-numbers'),
       tick('Print Notes', 'print-notes'),
+      tick('Lock Pages', 'lock-pages'),
     ],
   };
 

@@ -97,7 +97,7 @@ function drawPages(doc: Node): PagesState {
 }
 
 function drawBreak(pageBreak: PageBreak, { paper }: Layout): Decoration {
-  const { pos, inside, emptyRows, speaker, hasMore, page } = pageBreak;
+  const { pos, inside, emptyRows, speaker, hasMore, label } = pageBreak;
   const cue = speaker && continuedCue(speaker, paper);
   return Decoration.widget(
     pos,
@@ -112,7 +112,7 @@ function drawBreak(pageBreak: PageBreak, { paper }: Layout): Decoration {
       element.style.setProperty('--empty-rows', String(emptyRows));
       element.setAttribute('aria-hidden', 'true');
       if (hasMore) element.append(part('page-break-cue', more));
-      element.append(part('page-break-bottom'), part('page-break-gap'), part('page-break-top', `${page}.`));
+      element.append(part('page-break-bottom'), part('page-break-gap'), part('page-break-top', `${label}.`));
       if (cue) element.append(part('page-break-cue', cue));
       return element;
     },
@@ -120,7 +120,7 @@ function drawBreak(pageBreak: PageBreak, { paper }: Layout): Decoration {
       side: -1,
       marks: [],
       ignoreSelection: true,
-      key: [inside, emptyRows, cue, hasMore, page].join('|'),
+      key: [inside, emptyRows, cue, hasMore, label].join('|'),
     },
   );
 }

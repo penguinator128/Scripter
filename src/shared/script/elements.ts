@@ -1,11 +1,14 @@
 /** Every kind of line a script can hold, in the order they appear in menus. */
 export const elementTypes = [
+  'fade',
   'scene',
+  'subheader',
   'action',
   'character',
   'parenthetical',
   'dialogue',
   'transition',
+  'intercut',
   'shot',
   'audio',
   'text',
@@ -33,6 +36,9 @@ export const elementChoices: { choice: ElementChoice; name: string; shortcut: st
   { choice: 'quote', name: 'Quote', shortcut: 'CmdOrCtrl+Alt+2' },
   { choice: 'note', name: 'Note', shortcut: 'CmdOrCtrl+Alt+3' },
   { choice: 'general', name: 'General', shortcut: 'CmdOrCtrl+Alt+4' },
+  { choice: 'fade', name: 'Fade In', shortcut: 'CmdOrCtrl+Alt+5' },
+  { choice: 'subheader', name: 'Subheader', shortcut: 'CmdOrCtrl+Alt+6' },
+  { choice: 'intercut', name: 'Intercut', shortcut: 'CmdOrCtrl+Alt+7' },
 ];
 
 interface ElementLayout {
@@ -44,6 +50,11 @@ interface ElementLayout {
   space: number;
   /** Shown in capitals. Your own capitals are kept underneath. */
   capitals?: boolean;
+  /** Always printed in bold, or in italics. */
+  bold?: boolean;
+  italic?: boolean;
+  /** Drawn inside a thin box as wide as the action. It takes one more row above and below. */
+  boxed?: boolean;
   /** Lined up against the right margin. */
   right?: boolean;
   /** Printed before the text, because the position alone doesn't say what it is. */
@@ -55,20 +66,24 @@ const labelWidth = 9;
 
 /**
  * Where each element sits on the page. The left margin is 1.5 inches and there are 10 characters
- * to an inch, so dialogue (indent 10) starts 2.5 inches from the edge of the paper.
+ * to an inch, so dialogue (indent 10) starts 2.5 inches from the edge of the paper, and a character
+ * name (indent 17.5) starts at 3.25.
  * src/renderer/script-page.css uses the same numbers, and a test checks that the two agree.
  */
 export const elementLayouts: Record<ElementType, ElementLayout> = {
-  scene: { indent: 0, width: null, space: 2, capitals: true },
+  fade: { indent: 0, width: null, space: 1, capitals: true },
+  scene: { indent: 0, width: null, space: 2, capitals: true, bold: true },
+  subheader: { indent: 0, width: null, space: 1, capitals: true, bold: true },
   action: { indent: 0, width: null, space: 1 },
-  character: { indent: 22, width: null, space: 1, capitals: true },
-  parenthetical: { indent: 16, width: 25, space: 1 },
+  character: { indent: 17.5, width: null, space: 1, capitals: true },
+  parenthetical: { indent: 15, width: 25, space: 1 },
   dialogue: { indent: 10, width: 35, space: 1 },
-  transition: { indent: 0, width: null, space: 1, capitals: true, right: true },
-  shot: { indent: labelWidth, width: null, space: 1, label: '[SHOT]' },
+  transition: { indent: 35, width: null, space: 1, capitals: true, right: true },
+  intercut: { indent: 0, width: null, space: 1, capitals: true },
+  shot: { indent: 0, width: null, space: 1, capitals: true },
   audio: { indent: labelWidth, width: null, space: 1, label: '[SFX]' },
   text: { indent: labelWidth, width: null, space: 1, label: '[TEXT]' },
-  quote: { indent: labelWidth, width: null, space: 1, label: '[QUOTE]' },
+  quote: { indent: 2, width: null, space: 1, italic: true, boxed: true },
   note: { indent: labelWidth, width: null, space: 1, label: '[NOTE]' },
   general: { indent: 0, width: null, space: 1 },
 };
@@ -80,6 +95,10 @@ export const dualLayouts: Partial<Record<ElementType, { indent: number; trim: nu
 };
 
 export const voiceoverMark = ' (V.O.)';
+
+/** What can follow a character's name. */
+export const extensions = ['(V.O.)', '(O.S.)', '(O.C.)', "(CONT'D)"] as const;
+export type Extension = (typeof extensions)[number];
 
 /** Lines that belong to the character speaking above them. */
 export function isSpeech(type: ElementType | undefined): boolean {

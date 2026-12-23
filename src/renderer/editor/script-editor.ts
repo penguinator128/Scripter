@@ -11,7 +11,7 @@ import {
   type Transaction,
 } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { choiceFor, type ElementChoice } from '../../shared/script/elements';
+import { choiceFor, type ElementChoice, type Extension } from '../../shared/script/elements';
 import type { Layout } from '../../shared/script/layout';
 import { cueText, headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
 import { lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
@@ -32,6 +32,7 @@ import {
   removeVoiceoverMark,
   setElement,
   toggleDual,
+  toggleExtension,
 } from './typing';
 
 /** Everything the panels need to draw themselves. There's one script, and this describes it. */
@@ -162,6 +163,7 @@ export class ScriptEditor {
   redo = () => this.run(redo);
   toggleDual = () => this.run(toggleDual);
   setElement = (choice: ElementChoice) => this.run(setElement(choice));
+  toggleExtension = (extension: Extension) => this.run(toggleExtension(extension));
   toggleMark = (mark: MarkName) => this.run(toggleMark(schema.marks[mark]));
   acceptSuggestion = (index: number) => accept(this.view, index);
 

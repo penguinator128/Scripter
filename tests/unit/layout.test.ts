@@ -61,12 +61,12 @@ test('puts every element in its standard place', () => {
     '',
     'Rain.',
     '',
-    '                      NARRATOR (V.O.)',
-    '                (quietly)',
+    '                 NARRATOR (V.O.)',
+    '               (quietly)',
     '          I kept waiting for the knock, and',
     '          it never came.',
     '',
-    '[SHOT]   quote, gold text on black',
+    'QUOTE, GOLD TEXT ON BLACK',
     '',
     `${' '.repeat(50)}CUT TO:`,
   ]);
@@ -88,7 +88,7 @@ describe('page breaks', () => {
 
   test('never strands a character name, and never starts a page with a transition', () => {
     const name = layOut(script([action(56), ['character', 'SAM'], ['dialogue', 'Hi.']]));
-    expect(pageText(name, 2)).toEqual([`${' '.repeat(22)}SAM`, `${' '.repeat(10)}Hi.`]);
+    expect(pageText(name, 2)).toEqual([`${' '.repeat(17)}SAM`, `${' '.repeat(10)}Hi.`]);
     const transition = layOut(script([action(54), action(3), ['transition', 'CUT TO:']]));
     expect(pageText(transition, 2)[0]).toBe('Row 1');
   });
@@ -99,10 +99,10 @@ describe('page breaks', () => {
     expect(pageText(layout, 1).slice(-3)).toEqual([
       `${' '.repeat(10)}Line 4`,
       `${' '.repeat(10)}Line 5`,
-      `${' '.repeat(22)}(MORE)`,
+      `${' '.repeat(17)}(MORE)`,
     ]);
     expect(pageText(layout, 2).slice(0, 2)).toEqual([
-      `${' '.repeat(22)}SAM (V.O.) (CONT'D)`,
+      `${' '.repeat(17)}SAM (V.O.) (CONT'D)`,
       `${' '.repeat(10)}Line 6`,
     ]);
   });
@@ -171,4 +171,30 @@ test('measures scenes in eighths and knows their pages', () => {
   const lengths = [...layout.scenes.values()];
   expect(lengths).toEqual([{ page: 1, eighths: 4 }, { page: 1, eighths: 6 }]);
   expect([1, 8, 11, 16].map(formatEighths)).toEqual(['1/8', '1', '1 3/8', '2']);
+});
+
+test('locked pages keep their numbers, and extra ones become 2A', () => {
+  const lines: TestLine[] = [action(57), ['action', 'Page two.'], action(55), ['action', 'Page three.']];
+  const doc = script(lines);
+  const before = layOut(doc);
+  expect(before.labels).toEqual(['1', '2', '3']);
+  const lockedPages = before.starts;
+  const longer = doc.type.create({ ...doc.attrs, lockedPages }, [
+    doc.child(0),
+    doc.child(1),
+    ...script([action(20)]).children,
+    ...doc.children.slice(2),
+  ]);
+  const after = layOut(longer);
+  expect(after.labels).toEqual(['1', '2', '2A', '3']);
+  expect(pageText(after, 4)).toEqual(['Page three.']);
+  const shorter = doc.type.create({ ...doc.attrs, lockedPages }, [action(3), ['action', 'x'] as TestLine].map((line) => script([line]).child(0)).slice(0, 1).concat(doc.children.slice(1)));
+  expect(layOut(shorter).labels).toEqual(['1', '2', '3']);
+});
+
+test('draws a quote in italics inside a box that never splits', () => {
+  const layout = layOut(script([action(55), ['quote', 'Be here now.']]));
+  const rows = layout.rowsOn(2);
+  expect(rows[0]).toMatchObject({ y: 0, column: 0, box: 3 });
+  expect(rows[1]).toMatchObject({ y: 1, column: 2, spans: [{ text: 'Be here now.', italic: true }] });
 });

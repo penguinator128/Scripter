@@ -8,7 +8,7 @@ import {
   voiceoverMark,
 } from './elements';
 import { cueText } from './scenes';
-import { lineOf, type Paper, settingsOf, textOf } from './schema';
+import { lineOf, type LockedPage, type Paper, settingsOf, textOf } from './schema';
 import { columns, wrap } from './wrap';
 
 /**
@@ -55,6 +55,8 @@ export interface Row {
   column: number;
   spans: Span[];
   sceneNumber?: string;
+  /** How many rows tall the box around this is, when it has one. The box starts at y. */
+  box?: number;
 }
 
 /** Where a page ends in the script, and what the editor draws there. */
@@ -68,8 +70,8 @@ export interface PageBreak {
   speaker: string | null;
   /** Whether there was room for (MORE) under the speech. */
   hasMore: boolean;
-  /** The page that starts here. */
-  page: number;
+  /** What's printed as the number of the page that starts here. */
+  label: string;
 }
 
 export interface SceneLength {
@@ -84,6 +86,10 @@ export interface Layout {
   /** Blank rows at the bottom of the last page. */
   emptyRowsAtEnd: number;
   breaks: PageBreak[];
+  /** The number printed on each page. After pages are locked, extra ones are 3A, 3B and so on. */
+  labels: string[];
+  /** Where each page after the first starts, ready to be locked. */
+  starts: LockedPage[];
   scenes: Map<string, SceneLength>;
   /** Scene numbers, by the ID of the scene. */
   numbers: Map<string, string>;
@@ -101,6 +107,8 @@ interface Block {
   /** Where each wrapped row starts in the text. */
   starts: number[];
   height: number;
+  /** Empty rows inside the top and bottom of a box. */
+  pad: number;
   space: number;
   /** Who's speaking, when this is part of a speech. */
   speaker: string | null;
@@ -150,7 +158,7 @@ function printedText(node: Node): string {
 
 function widthOf(type: ElementType, paper: PaperSize): number {
   const { indent, width } = elementLayouts[type];
-  return width ?? paper.columns - indent;
+  return Math.floor(width ?? paper.columns - indent * (elementLayouts[type].boxed ? 2 : 1));
 }
 
 function dualWidth(type: ElementType, paper: PaperSize): number {
@@ -188,13 +196,15 @@ function toBlocks(
     const previous = blocks.at(-1)?.type ?? undefined;
     const followsSpeech = isSpeech(type) && (previous === 'character' || isSpeech(previous));
     const starts = wrapLine(node, widthOf(type, paper));
+    const pad = elementLayouts[type].boxed ? 1 : 0;
     blocks.push({
       pos,
       node,
       kind: 'line',
       type,
       starts,
-      height: starts.length,
+      height: starts.length + pad * 2,
+      pad,
       space: followsSpeech ? 0 : elementLayouts[type].space,
       speaker: isSpeech(type) ? speaker : null,
       sceneNumber: type === 'scene' ? numberFor(id) : undefined,
@@ -212,6 +222,7 @@ function toBlocks(
         type: null,
         starts: [0],
         height: 1,
+        pad: 0,
         space: elementLayouts.scene.space,
         speaker: null,
         sceneNumber: numberFor(node.attrs.id),
@@ -226,28 +237,33 @@ function toBlocks(
       );
       return;
     }
-    blocks.push({ pos, node, kind: 'dual', type: null, starts: [0], height, space: 1, speaker: null });
+    blocks.push({ pos, node, kind: 'dual', type: null, starts: [0], height, pad: 0, space: 1, speaker: null });
   });
   return blocks;
 }
+
+/** These only make sense with whatever comes after them. */
+const leadsIn = new Set<ElementType | null>([
+  'scene',
+  'subheader',
+  'intercut',
+  'shot',
+  'fade',
+  'character',
+  'parenthetical',
+]);
 
 /** Whether a new page can start at this row without stranding a heading, a cue or a single row. */
 function canBreakAt(blocks: Block[], index: number, row: number): boolean {
   const block = blocks[index]!;
   if (row > 0) {
     const canSplit =
-      block.kind === 'line' &&
-      block.type !== 'scene' &&
-      block.type !== 'character' &&
-      block.type !== 'parenthetical' &&
-      block.type !== 'transition';
+      block.kind === 'line' && !leadsIn.has(block.type) && block.type !== 'transition' && !block.pad;
     return canSplit && row >= 2 && block.height - row >= 2;
   }
   const previous = blocks[index - 1];
   if (!previous || block.type === 'transition') return false;
-  return (
-    previous.type !== 'scene' && previous.type !== 'character' && previous.type !== 'parenthetical'
-  );
+  return !leadsIn.has(previous.type);
 }
 
 /** Whether a break here is partway through what someone's saying. */
@@ -265,7 +281,12 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
   const stacked: number[] = [];
   const blocks = toBlocks(doc, paper, options.numbers, stacked);
 
+  const locks = findLocks(blocks, settings.lockedPages);
+  const lastLock = Math.max(-1, ...locks.keys());
+
   const pages: PageContents[] = [];
+  const labels = ['1'];
+  const starts: LockedPage[] = [];
   const breaks: PageBreak[] = [];
 
   let index = 0;
@@ -280,11 +301,19 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     let used: number = top;
     let best: Place | null = null;
     let isFull = false;
+    let lock: string | undefined;
 
     while (index < blocks.length && !isFull) {
       const block = blocks[index]!;
       while (row < block.height) {
         const isTop = used === top;
+        const isStart = index === startIndex && row === startRow;
+        lock = isStart ? undefined : locks.get(index)?.get(row);
+        if (lock) {
+          best = { index, row, used };
+          isFull = true;
+          break;
+        }
         if (!isTop && canBreakAt(blocks, index, row)) {
           const needed = speakerAt(blocks, index, row) ? 1 : 0;
           if (used + needed <= paper.rows) best = { index, row, used };
@@ -314,13 +343,18 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
       startPos: blocks[startIndex] ? positionOf(blocks[startIndex], startRow) : 0,
     });
     if (isFull) {
+      const block = blocks[end.index]!;
+      const pos = positionOf(block, end.row);
+      const label = lock ?? labelAfter(labels.at(-1)!, startIndex < lastLock || end.index < lastLock);
+      labels.push(label);
+      starts.push({ id: idOf(block), offset: end.row > 0 ? pos - block.pos - 1 : 0, label });
       breaks.push({
-        pos: positionOf(blocks[end.index]!, end.row),
+        pos,
         inside: end.row > 0,
         emptyRows: paper.rows - end.used - (hasMore ? 1 : 0),
         speaker: nextSpeaker,
         hasMore,
-        page: pages.length + 1,
+        label,
       });
     }
     ({ index, row } = end);
@@ -346,6 +380,8 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     pageCount: pages.length,
     emptyRowsAtEnd,
     breaks,
+    labels,
+    starts,
     scenes: measureScenes(blocks, paper, pageAt),
     numbers: new Map(
       blocks.flatMap(({ node, sceneNumber }) => (sceneNumber ? [[node.attrs.id, sceneNumber]] : [])),
@@ -357,7 +393,36 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
 }
 
 function positionOf(block: Block, row: number): number {
-  return row === 0 ? block.pos : block.pos + 1 + Math.min(block.starts[row]!, block.node.content.size);
+  if (row === 0) return block.pos;
+  const start = block.starts[Math.min(row - block.pad, block.starts.length - 1)]!;
+  return block.pos + 1 + Math.min(start, block.node.content.size);
+}
+
+const idOf = ({ node, kind }: Block): string =>
+  kind === 'dual' ? node.child(0).child(0).attrs.id : node.attrs.id;
+
+/** Finds where the locked pages start now. The words may have moved since they were locked. */
+function findLocks(blocks: Block[], locked: LockedPage[] | null): Map<number, Map<number, string>> {
+  const locks = new Map<number, Map<number, string>>();
+  if (!locked?.length) return locks;
+  const places = new Map(blocks.map((block, index) => [idOf(block), index]));
+  for (const { id, offset, label } of locked) {
+    const index = places.get(id);
+    if (index === undefined) continue;
+    const { starts, pad } = blocks[index]!;
+    const row = offset === 0 ? 0 : starts.findLastIndex((start) => start <= offset) + pad;
+    const rows = locks.get(index) ?? new Map<number, string>();
+    locks.set(index, rows.set(row, label));
+  }
+  return locks;
+}
+
+/** 4 after 3, or 3A when page 4 is locked and comes later. */
+function labelAfter(label: string, isBeforeLock: boolean): string {
+  const [, number, letters] = /^(\d+)([A-Z]*)$/.exec(label)!;
+  if (!isBeforeLock) return String(Number(number) + 1);
+  if (!letters) return `${number}A`;
+  return letters.endsWith('Z') ? `${number}${letters}A` : number + letters.slice(0, -1) + String.fromCharCode(letters.charCodeAt(letters.length - 1) + 1);
 }
 
 function placePieces(
@@ -413,7 +478,8 @@ export function formatEighths(eighths: number): string {
 
 /** The cue at the top of the page a speech carries on to. A very long name is shortened to fit. */
 export function continuedCue(speaker: string, paper: PaperSize): string {
-  const room = paper.columns - elementLayouts.character.indent - continued.length;
+  if (speaker.endsWith(continued)) return speaker;
+  const room = Math.floor(paper.columns - elementLayouts.character.indent) - continued.length;
   return speaker.slice(0, room).trimEnd() + continued;
 }
 
@@ -446,9 +512,12 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
       });
     } else {
       const { indent, right, label } = elementLayouts[block.type!];
+      if (block.pad) rows.push({ y, column: 0, spans: [], box: to - from });
       if (label && from === 0) rows.push({ y, column: 0, spans: [plain(label)] });
       for (let row = from; row < to; row++) {
-        const spans = spansOf(block.node, block.starts, row);
+        const textRow = row - block.pad;
+        if (textRow < 0 || textRow >= block.starts.length) continue;
+        const spans = spansOf(block.node, block.starts, textRow);
         const width = spans.reduce((total, { text }) => total + columns(text), 0);
         rows.push({
           y: y + row - from,
@@ -469,15 +538,16 @@ function spansOf(line: Node, starts: number[], row: number): Span[] {
   const to = starts[row + 1] ?? Infinity;
   const { type, vo } = lineOf(line);
   const spans: Span[] = [];
+  const { capitals: isCapitals, bold, italic } = elementLayouts[type];
 
   line.forEach((node, offset) => {
     const text = (node.text ?? '').slice(Math.max(0, from - offset), Math.max(0, to - offset));
     if (!text) return;
     const has = (mark: string) => node.marks.some(({ type }) => type.name === mark);
     spans.push({
-      text: elementLayouts[type].capitals ? capitals(text) : text,
-      bold: has('bold'),
-      italic: has('italic'),
+      text: isCapitals ? capitals(text) : text,
+      bold: Boolean(bold) || has('bold'),
+      italic: Boolean(italic) || has('italic'),
       underline: has('underline'),
     });
   });

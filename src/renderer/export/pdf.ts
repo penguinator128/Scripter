@@ -1,7 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, type PDFFont } from 'pdf-lib';
 import type { Span } from '../../shared/script/layout';
-import { characterWidth, type Sheets } from '../../shared/script/sheets';
+import { boxLine, characterWidth, type Sheets } from '../../shared/script/sheets';
 import { columns } from '../../shared/script/wrap';
 
 export type FontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic';
@@ -24,14 +24,17 @@ export async function makePdf(
 
   // Only the styles that are used go into the file, which keeps it small.
   const fonts = new Map<FontStyle, PDFFont>();
-  for (const style of new Set(sheets.flat().flatMap(({ spans }) => spans.map(styleOf)))) {
+  for (const style of new Set(sheets.flatMap(({ texts }) => texts.flatMap(({ spans }) => spans.map(styleOf))))) {
     const options = { subset: true, features: { liga: false, kern: false } };
     fonts.set(style, await pdf.embedFont(files[style], options));
   }
 
   for (const sheet of sheets) {
     const page = pdf.addPage([paper.width, paper.height]);
-    for (const { x, y, spans } of sheet) {
+    for (const { x, y, width, height } of sheet.boxes) {
+      page.drawRectangle({ x, y: paper.height - y - height, width, height, borderWidth: boxLine });
+    }
+    for (const { x, y, spans } of sheet.texts) {
       let left = x;
       for (const span of spans) {
         const bottom = paper.height - y;

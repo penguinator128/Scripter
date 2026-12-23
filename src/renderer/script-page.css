@@ -96,19 +96,28 @@
   margin: var(--row) 0 0 calc(var(--indent) * 1ch);
 }
 
+.line:is([data-type='fade'], [data-type='intercut'], [data-type='shot'], [data-type='subheader']) {
+  text-transform: uppercase;
+}
+
+.line[data-type='subheader'] {
+  font-weight: 700;
+}
+
 .line[data-type='scene'] {
   margin-top: calc(2 * var(--row));
+  font-weight: 700;
   text-transform: uppercase;
 }
 
 .line[data-type='character'] {
-  --indent: 22;
+  --indent: 17.5;
 
   text-transform: uppercase;
 }
 
 .line[data-type='parenthetical'] {
-  --indent: 16;
+  --indent: 15;
   --width: 25;
 }
 
@@ -118,13 +127,35 @@
 }
 
 .line[data-type='transition'] {
-  margin-left: -0.3ch;
+  --indent: 35;
+
+  margin-left: calc((var(--indent) - 0.3) * 1ch);
   text-align: right;
   text-transform: uppercase;
 }
 
-.line:is([data-type='shot'], [data-type='audio'], [data-type='text'], [data-type='quote'], [data-type='note']) {
+.line:is([data-type='audio'], [data-type='text'], [data-type='note']) {
   --indent: 9;
+}
+
+/* A quote sits in a thin box as wide as the action, with an empty row inside the top and bottom. */
+.line[data-type='quote'] {
+  --indent: 2;
+  --width: calc(var(--columns) - 4);
+
+  padding: var(--row) 0;
+  font-style: italic;
+}
+.line[data-type='quote']::before {
+  content: '';
+  position: absolute;
+  top: calc(0.35 * var(--row));
+  bottom: calc(0.35 * var(--row));
+  left: -2ch;
+  box-sizing: border-box;
+  width: calc(var(--columns) * 1ch);
+  border: calc(0.75 * var(--pt)) solid;
+  pointer-events: none;
 }
 
 /* Speech sits directly under the name, or under more of the same speech. */
@@ -148,22 +179,16 @@
   text-transform: none;
 }
 
-.line[data-type='shot']::before {
-  content: '[SHOT]';
-}
 .line[data-type='audio']::before {
   content: '[SFX]';
 }
 .line[data-type='text']::before {
   content: '[TEXT]';
 }
-.line[data-type='quote']::before {
-  content: '[QUOTE]';
-}
 .line[data-type='note']::before {
   content: '[NOTE]';
 }
-.line:is([data-type='shot'], [data-type='audio'], [data-type='text'], [data-type='quote'], [data-type='note'])::before {
+.line:is([data-type='audio'], [data-type='text'], [data-type='note'])::before {
   position: absolute;
   left: -9ch;
 }
@@ -201,6 +226,9 @@
   opacity: 0.7;
   pointer-events: none;
 }
+.line[data-type='quote'][data-hint]::after {
+  top: var(--row);
+}
 .line[data-type='transition'][data-hint]::after {
   right: 1.3ch;
   left: auto;
@@ -220,6 +248,7 @@
   --width: calc(var(--dual-columns) - var(--indent));
 
   margin-top: 0;
+  padding: 0;
 }
 .dual:not(.dual-stacked) .line[data-type='character'] {
   --indent: 7;
@@ -265,7 +294,7 @@
 }
 .page-break-cue {
   width: max-content;
-  margin-left: calc((22 - var(--indent)) * 1ch);
+  margin-left: calc((17.5 - var(--indent)) * 1ch);
   color: var(--quiet-ink);
   white-space: pre;
 }

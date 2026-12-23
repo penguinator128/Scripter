@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { productName } from '../../../package.json';
 import { unprintable } from '../../shared/script/checks';
 import { settingsOf } from '../../shared/script/schema';
-import { charactersIn, hasTitlePage, makeSheets, scenesWith } from '../../shared/script/sheets';
+import { charactersIn, hasTitlePage, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -32,7 +32,7 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
   }, [part, chosen, character, doc]);
   const { paper, sheets } = useMemo(() => makeSheets(doc, { titlePage, sceneIds }), [doc, titlePage, sceneIds]);
   const missing = useMemo(
-    () => unprintable(sheets.flat().flatMap(({ spans }) => spans.map(({ text }) => text)).join('')),
+    () => unprintable(textsOn(sheets)),
     [sheets],
   );
   const isNothing = sceneIds !== null && sceneIds.length === 0;

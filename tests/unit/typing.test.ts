@@ -8,6 +8,7 @@ import {
   removeVoiceoverMark,
   setElement,
   toggleDual,
+  toggleExtension,
 } from '../../src/renderer/editor/typing';
 import { lineTexts, script } from '../helpers/script';
 
@@ -123,4 +124,27 @@ test('dual dialogue puts two speeches side by side, and splits them again', () =
   expect(run(open(doc, 4), toggleDual).doc.child(0).type.name).toBe('dual');
   // There's nothing to pair a lone line of action with.
   expect(toggleDual(open(doc, 5))).toBe(false);
+});
+
+test('FADE IN: and INTERCUT are noticed, and a scene heading follows FADE IN:', () => {
+  const doc = type(open(script([['action', '']])), 'FADE IN:\nINT. CAR\nINTERCUT - PHONE CALL\n').doc;
+  expect(lineTexts(doc)).toEqual([
+    ['fade', 'FADE IN:'], ['scene', 'INT. CAR'], ['intercut', 'INTERCUT - PHONE CALL'], ['action', ''],
+  ]);
+  expect(lineTexts(type(open(script([['action', '']])), 'Intercut with her.\n').doc)[0]![0]).toBe('action');
+});
+
+test('adds, swaps and removes what follows a name, from anywhere in the speech', () => {
+  let state = open(script([['voiceover', 'Sam'], ['parenthetical', '(low)'], ['dialogue', 'Hi.']]));
+  const cue = () => [state.doc.child(0).textContent, state.doc.child(0).attrs.vo];
+  state = run(state, toggleExtension("(CONT'D)"));
+  expect(cue()).toEqual(["Sam (V.O.) (CONT'D)", false]);
+  state = run(state, toggleExtension('(O.S.)'));
+  expect(cue()).toEqual(["Sam (O.S.) (CONT'D)", false]);
+  state = run(state, toggleExtension('(O.S.)'));
+  state = run(state, toggleExtension("(CONT'D)"));
+  expect(cue()).toEqual(['Sam', false]);
+  state = run(state, toggleExtension('(V.O.)'));
+  expect(cue()).toEqual(['Sam', true]);
+  expect(toggleExtension('(O.S.)')(open(script([['action', 'Rain.']])))).toBe(false);
 });

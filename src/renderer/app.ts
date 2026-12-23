@@ -1,7 +1,7 @@
 import type { Home, OpenSource, StartInfo } from '../shared/bridge';
 import type { Command, MenuState } from '../shared/commands';
 import type { Preferences } from '../shared/preferences';
-import type { ElementChoice } from '../shared/script/elements';
+import type { ElementChoice, Extension } from '../shared/script/elements';
 import { readScript, settingsOf } from '../shared/script/schema';
 import {
   addScene,
@@ -294,6 +294,13 @@ export class App {
       return;
     }
 
+    if (command.startsWith('extension-')) {
+      if (!editor.toggleExtension(command.slice(10) as Extension)) {
+        this.say('Put the cursor in a character name, or in what they say, first.');
+      }
+      return editor.focus();
+    }
+
     switch (command) {
       case 'save':
         return void this.save();
@@ -312,6 +319,15 @@ export class App {
         return editor.changeSettings({ sceneNumbers: !settings.sceneNumbers });
       case 'print-notes':
         return editor.changeSettings({ printNotes: !settings.printNotes });
+      case 'lock-pages':
+        editor.changeSettings({
+          lockedPages: settings.lockedPages ? null : editor.snapshot.value.layout.starts,
+        });
+        return this.say(
+          settings.lockedPages
+            ? 'Pages unlocked, so they number from the start again.'
+            : 'Pages locked. Anything that doesn’t fit goes on to an extra page, such as 3A.',
+        );
       case 'undo':
         return void editor.undo();
       case 'redo':
@@ -407,6 +423,7 @@ export class App {
       ['paper-letter', settings?.paper === 'letter'],
       ['scene-numbers', settings?.sceneNumbers],
       ['print-notes', settings?.printNotes],
+      ['lock-pages', Boolean(settings?.lockedPages)],
       ['spellcheck', preferences.spellcheck],
       ['show-scenes', preferences.showScenes && !isFocused],
       ['show-details', preferences.showDetails && !isFocused],

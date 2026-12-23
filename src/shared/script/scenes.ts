@@ -92,7 +92,7 @@ export function parseHeading(text: string): Heading {
 
 /** SAM from "Sam (O.S.)", so every way of cueing someone counts as the same person. */
 export function characterName(cue: string): string {
-  return capitals(cue.replace(/\s*\([^)]*\)?\s*$/, '').trim());
+  return capitals(cue.replace(/(\s*\([^)]*\)?)+\s*$/, '').trim());
 }
 
 /** A character cue as it's printed, such as NARRATOR (V.O.). */

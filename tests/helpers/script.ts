@@ -27,7 +27,8 @@ function toNode(line: TestLine): Node {
 /** A page as plain text, the way it would look if you typed it on a typewriter. */
 export function pageText(layout: Layout, page: number): string[] {
   const lines: string[] = [];
-  for (const { y, column, spans } of layout.rowsOn(page)) {
+  for (const { y, column, spans, box } of layout.rowsOn(page)) {
+    if (box) continue;
     const text = spans.map((span) => span.text).join('');
     lines[y] = (lines[y] ?? '').padEnd(column) + text;
   }
