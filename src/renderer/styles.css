@@ -2143,11 +2143,14 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .picture-box .picture-picker:has(img) {
   flex: 1 1 100%;
 }
+/* The label around it takes the click. In Safari, its own button would spill out over whatever's next to it. */
 .picture-picker input {
   position: absolute;
+  overflow: hidden;
   width: 1px;
   height: 1px;
   opacity: 0;
+  pointer-events: none;
 }
 .picture-picker:has(:focus-visible) {
   outline: 1px solid var(--accent);
@@ -2607,6 +2610,46 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .inspector-part > h4 .icon {
   width: 1.4rem;
   height: 1.4rem;
+}
+.found h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.found h4 .link {
+  margin-left: auto;
+}
+.found ul {
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.found li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.3rem;
+}
+.found li:hover {
+  background: var(--hover);
+}
+.found li > .link {
+  min-width: 0;
+  padding: 0.2rem 0.3rem;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+}
+.found li > .link + :is(.tiny, .quiet) {
+  margin-right: auto;
+}
+.found li > .link + .tiny {
+  margin-right: 0;
+  margin-left: auto;
+}
+.chip .icon {
+  width: 1rem;
+  height: 1rem;
 }
 .facts {
   display: grid;

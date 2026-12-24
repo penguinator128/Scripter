@@ -302,14 +302,17 @@ export function dropOn(
   sideAt: (event: DragEvent) => 'before' | 'after',
   onTarget: (target: DropTarget | null) => void,
 ) {
+  const over = (event: DragEvent) => {
+    const isWords = isDraggingWords(session);
+    if (!isWords && !event.dataTransfer.types.includes(shotDrag)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = isWords ? 'copy' : 'move';
+    onTarget({ id, side: isWords ? 'link' : sideAt(event) });
+  };
   return {
-    onDragOver(event: DragEvent) {
-      const isWords = isDraggingWords(session);
-      if (!isWords && !event.dataTransfer.types.includes(shotDrag)) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = isWords ? 'copy' : 'move';
-      onTarget({ id, side: isWords ? 'link' : sideAt(event) });
-    },
+    // Safari only says "enter" at first, so letting go straight away would be missed without it.
+    onDragEnter: over,
+    onDragOver: over,
     onDrop(event: DragEvent) {
       const isWords = isDraggingWords(session);
       const moved = event.dataTransfer.getData(shotDrag);

@@ -110,6 +110,10 @@ function List({ app, session }: Props) {
           (scene) => change({ scene }),
         )}
         {pick('Show status', status, 'Any status', [...itemStatuses.map((one): [string, string] => [one, one]), ['none', 'No status']], (status) => change({ status }))}
+        <button className="tool with-text" data-tip="Find what your script mentions, and tag it all at once" onClick={() => app.run('auto-tag', 'button')}>
+          <Icon name="auto-tag" />
+          Auto Tag…
+        </button>
         <button className="tool with-text" data-tip="Change their names and colours, or add your own" onClick={() => app.dialog.set({ kind: 'categories' })}>
           <Icon name="palette" />
           Categories…
@@ -133,7 +137,7 @@ function List({ app, session }: Props) {
               <button onClick={() => change(noFilter)}>Show Everything</button>
             </>
           ) : (
-            'Select a few words in the script, right-click and choose Tag Element. You can also add things here that aren’t written down.'
+            'Auto Tag finds props, costumes and so on in your script. Or select a few words, right-click and choose Tag Element. You can also add things here that aren’t written down.'
           )}
         </p>
       ) : (

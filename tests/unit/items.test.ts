@@ -385,7 +385,7 @@ describe('nothing else notices', () => {
 
 test('a new category gets a colour of its own', () => {
   const colours = startingCategories.map(({ colour }) => colour);
-  expect(new Set(colours).size).toBe(12);
+  expect(new Set(colours).size).toBe(startingCategories.length);
   expect(nextColour(startingCategories.slice(1))).toBe(colours[0]);
   expect(nextColour([...startingCategories, { id: 'x', name: 'X', colour: colours[0]! }])).toBe(colours[1]);
 });

@@ -57,6 +57,7 @@ const starting: [name: string, colour: string][] = [
   ['Extras', '#c79320'],
   ['Vehicles', '#a8683a'],
   ['Animals', '#7f9a2e'],
+  ['Weather', '#5aa9d6'],
   ['Sound', '#2a9c9c'],
   ['Music', '#5c6ddb'],
   ['Effects', '#e07a3a'],

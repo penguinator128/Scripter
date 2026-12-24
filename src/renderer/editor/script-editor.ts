@@ -23,6 +23,7 @@ import { Speller } from '../spelling/speller';
 import { Store } from '../store';
 import { dispatchAlone } from './one-step';
 import { plainText } from './plain-text';
+import { autoTag, tagLater } from './plugins/auto-tag';
 import { currentLineMark } from './plugins/current-line';
 import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
 import { permanentIds } from './plugins/ids';
@@ -129,6 +130,7 @@ export class ScriptEditor {
         spotlight(),
         currentLineMark(),
         tagColours(),
+        autoTag(() => preferences().autoTag),
         shotLinks(),
       ],
     });
@@ -202,7 +204,7 @@ export class ScriptEditor {
 
   /** Applies a change to the script, as one step to undo. Null means there was nothing to do. */
   apply(change: Transaction | null): boolean {
-    if (change) dispatchAlone(this.view, change);
+    if (change) dispatchAlone(this.view, change.docChanged ? tagLater(change) : change);
     return change !== null;
   }
 

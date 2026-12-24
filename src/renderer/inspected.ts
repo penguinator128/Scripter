@@ -3,6 +3,8 @@ export type Inspected =
   | { kind: 'cursor' }
   /** The whole script at a glance. */
   | { kind: 'script' }
+  /** Everything Scripter's found that you could tag. */
+  | { kind: 'auto-tag' }
   | { kind: 'scene' | 'shot' | 'item'; id: string }
   | { kind: 'character' | 'location'; name: string }
   /** Something on a node board. */

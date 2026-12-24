@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { alwaysKey, type CheckKind, checkKinds, checkOrder, countByKind, type Problem } from '../../shared/checks';
+import { isLeftOut } from '../../shared/script/things';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -7,8 +8,8 @@ import { tip } from './controls';
 import { formatCount } from './format';
 import { ProblemRow, useProblems } from './ProblemRow';
 
-/** Titles you've said aren't shots are kept in the same list, but they're answers, not problems. */
-const isAnswer = (key: string) => key.startsWith('title:');
+/** Titles you've said aren't shots, and things you don't want tagged, are kept in the same list. They're answers, not problems. */
+const isAnswer = (key: string) => key.startsWith('title:') || isLeftOut(key);
 
 /** Little things that might be worth a second look. Everything here can be ignored or turned off. */
 export function ChecksPanel({ app, session }: { app: App; session: Session }) {

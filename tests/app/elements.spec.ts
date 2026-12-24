@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { startingCategories } from '../../src/shared/film/items';
 import { settingsOf } from '../../src/shared/script/schema';
 import { tagsIn } from '../../src/shared/script/tags';
 import {
@@ -197,5 +198,5 @@ test('categories can be renamed, recoloured, added and deleted', async ({ openFi
   // The usual ones can come back.
   await list.getByRole('button', { name: 'Categories…' }).click();
   await dialog.getByRole('button', { name: 'Bring Back the Usual Ones' }).click();
-  await expect(dialog.locator('li')).toHaveCount(13);
+  await expect(dialog.locator('li')).toHaveCount(startingCategories.length + 1);
 });

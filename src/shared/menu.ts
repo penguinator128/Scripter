@@ -125,6 +125,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('Add Shot Here', 'add-shot'),
     item('Link to Shot…', 'link-shot'),
     item('Tag Element…', 'tag-element'),
+    item('Auto Tag…', 'auto-tag'),
     separator,
     tick('Show Scene Numbers', 'scene-numbers'),
     tick('Print Notes', 'print-notes'),

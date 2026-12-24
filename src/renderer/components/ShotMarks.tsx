@@ -160,10 +160,13 @@ export function ShotMarks({ app, session }: { app: App; session: Session }) {
       }
       finish();
     };
+    // Safari only says "enter" at first, so letting go straight away would be missed without it.
+    desk.addEventListener('dragenter', over, true);
     desk.addEventListener('dragover', over, true);
     desk.addEventListener('drop', drop, true);
     desk.addEventListener('dragleave', leave);
     return () => {
+      desk.removeEventListener('dragenter', over, true);
       desk.removeEventListener('dragover', over, true);
       desk.removeEventListener('drop', drop, true);
       desk.removeEventListener('dragleave', leave);

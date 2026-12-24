@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, useRef, useState } from 'react';
+import { type CSSProperties, type DragEvent, memo, useRef, useState } from 'react';
 import type { Scene } from '../../shared/script/scenes';
 import type { Column, ShotField } from '../../shared/script/shot-list';
 import { readFrame, usualFrame } from '../../shared/script/shot-list';
@@ -137,6 +137,11 @@ const Card = memo(
       return event.clientX < left + width / 2 ? 'before' : 'after';
     }, onTarget);
     const isFile = ({ dataTransfer }: { dataTransfer: DataTransfer }) => dataTransfer.types.includes('Files');
+    const over = (event: DragEvent) => {
+      if (!isFile(event)) return drop.onDragOver(event);
+      event.preventDefault();
+      onTarget({ id, side: 'link' });
+    };
     const setPicture = (name: string) => void fillIn(session, id, 'frame', name);
     const sketch = () => app.dialog.set({ kind: 'sketch', shot: id });
     const box = (key: ShotField, more?: { placeholder: string }) => (
@@ -153,11 +158,8 @@ const Card = memo(
           event.preventDefault();
           onMenu({ x: event.clientX, y: event.clientY, shot: id });
         }}
-        onDragOver={(event) => {
-          if (!isFile(event)) return drop.onDragOver(event);
-          event.preventDefault();
-          onTarget({ id, side: 'link' });
-        }}
+        onDragEnter={over}
+        onDragOver={over}
         onDrop={async (event) => {
           if (!isFile(event)) return drop.onDrop(event);
           event.preventDefault();

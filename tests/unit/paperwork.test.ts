@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { measureWith } from '../../src/renderer/export/measure';
 import { makePdf } from '../../src/renderer/export/pdf';
-import { newItem } from '../../src/shared/film/items';
+import { newItem, startingCategories } from '../../src/shared/film/items';
 import { pictureSize } from '../../src/shared/picture-size';
 import { makeCsv } from '../../src/shared/print/csv';
 import { breakdown, type ItemChoices, itemList, itemRows, type ItemSource, notPacked, packingList } from '../../src/shared/print/items';
@@ -164,7 +164,7 @@ describe('lists of elements', () => {
   test('with a box for every category if you want to write in them', () => {
     const boxes = (work: Paperwork) => work.blocks.filter((block) => block.kind === 'boxes').map(({ boxes }) => boxes.length);
     expect(boxes(breakdown(source, choices))).toEqual([3, 1]);
-    expect(boxes(breakdown(source, { ...choices, hasEmptyBoxes: true, without: ['music'] }))).toEqual([11, 11]);
+    expect(boxes(breakdown(source, { ...choices, hasEmptyBoxes: true, without: ['music'] }))).toEqual([startingCategories.length - 1, startingCategories.length - 1]);
   });
 
   test('a spreadsheet has every column, and copes with commas and quotes', () => {

@@ -2,6 +2,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { hasItemDetails, type Item, type ItemCategory, itemFinder, itemKey, joinItems, newItem, nextColour } from '../../shared/film/items';
 import { lineOf, schema, settingsOf } from '../../shared/script/schema';
 import { mentionsOf, type Tag, tagsIn } from '../../shared/script/tags';
+import { isFound, keyOf, leaveOut, leaveOutHere, type Thing } from '../../shared/script/things';
 import { unmarked } from './plugins/revisions';
 
 /** Some words in one line of the script. */
@@ -101,10 +102,16 @@ export function tagWords(
   return { change: tr, item };
 }
 
+/** Remembers that Auto Tag shouldn't bring something back. */
+const leaveAlone = (tr: Transaction, key: string) => tr.setDocAttribute('ignored', [...new Set([...settingsOf(tr.doc).ignored, key])]);
+
 /** Takes a tag off some words. The element stays on the list if there's anything else to it. */
-export function untag(state: EditorState, { from, to, item }: Tag, hasOtherScripts: boolean): Transaction {
+export function untag(state: EditorState, { from, to, item, line, text }: Tag, hasOtherScripts: boolean): Transaction {
   const tr = quietly(state.tr).removeMark(from, to, schema.marks.item);
   if (!hasOtherScripts) dropUnused(tr, [item]);
+  const $from = state.doc.resolve(from);
+  const start = $from.parentOffset;
+  if (isFound($from.parent, start, start + to - from, settingsOf(state.doc))) leaveAlone(tr, leaveOutHere(text, line));
   return tr;
 }
 
@@ -114,6 +121,19 @@ export function tagMentions(state: EditorState, { id, name }: Item): Transaction
   const tr = quietly(state.tr);
   for (const { from, to } of mentionsOf(state.doc, name)) tr.addMark(from, to, mark(id));
   return tr.docChanged ? tr : null;
+}
+
+/** Tags what Scripter's found, everywhere it is. Anything that isn't on the list yet is put there. */
+export function tagThings(state: EditorState, things: Thing[]): Transaction | null {
+  const { items } = settingsOf(state.doc);
+  const tr = quietly(state.tr);
+  const added: Item[] = [];
+  for (const { item, name, category, places } of things) {
+    const id = item ?? added[added.push(newItem(name, category)) - 1]!.id;
+    for (const { from, to } of places) tr.addMark(from, to, mark(id));
+  }
+  if (added.length > 0) setItems(tr, [...items, ...added]);
+  return things.length > 0 ? tr : null;
 }
 
 /** Changes the list of elements, and nothing in the script. */
@@ -152,9 +172,13 @@ export const changeCategories = (state: EditorState, categories: ItemCategory[])
 
 /** Takes an element off the list, and its tags out of the script. */
 export function removeItem(state: EditorState, id: string): Transaction {
-  const { items } = settingsOf(state.doc);
+  const settings = settingsOf(state.doc);
+  const { items } = settings;
   const find = itemFinder(items);
   const tr = quietly(state.tr);
   for (const { from, to, item } of tagsIn(state.doc)) if (find(item)?.id === id) tr.removeMark(from, to, schema.marks.item);
+  const gone = find(id);
+  const key = gone && keyOf(gone, settings);
+  if (key) leaveAlone(tr, leaveOut({ key }));
   return setItems(tr, items.filter((item) => item.id !== id));
 }

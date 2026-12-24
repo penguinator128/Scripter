@@ -18,7 +18,7 @@ const icons: Partial<Record<Command, IconName>> = {
   'add-scene': 'add', 'duplicate-scene': 'duplicate', 'omit-scene': 'omit', 'delete-scene': 'bin',
   'move-scene-up': 'up', 'move-scene-down': 'down', 'scene-numbers': 'numbers',
   'add-shot': 'add-shot', 'link-shot': 'link', 'show-shots': 'markers',
-  'tag-element': 'tag', 'show-tags': 'tag-colours', 'export-elements': 'export',
+  'tag-element': 'tag', 'auto-tag': 'auto-tag', 'show-tags': 'tag-colours', 'export-elements': 'export',
   'paper-a4': 'page', 'paper-letter': 'page', 'lock-pages': 'lock', 'print-notes': 'print',
   spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history',
   'save-workspace': 'layout', 'reset-workspace': 'layout', 'fill-window': 'expand', 'next-panel': 'forward', 'previous-panel': 'back',

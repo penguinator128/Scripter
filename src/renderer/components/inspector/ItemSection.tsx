@@ -8,6 +8,7 @@ import { formatCount } from '../format';
 import { AddItem, CategorySelect, Dot, StatusSelect, useItems } from '../item-parts';
 import { PictureBox } from '../PictureBox';
 import { TextBox } from '../TextBox';
+import { FoundInScene } from './AutoTag';
 import type { PartProps } from './Inspector';
 import { SceneChips } from './PeopleSections';
 import { Section } from './Section';
@@ -154,7 +155,12 @@ export function SceneItems({ app, session, scene }: PartProps & { scene: Scene }
           ))}
         </div>
       )}
-      {!scene.omitted && <AddItem app={app} session={session} scene={scene.id} />}
+      {!scene.omitted && (
+        <>
+          <FoundInScene app={app} session={session} scene={scene} />
+          <AddItem app={app} session={session} scene={scene.id} />
+        </>
+      )}
     </>
   );
 }

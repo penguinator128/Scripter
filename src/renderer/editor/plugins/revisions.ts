@@ -15,6 +15,18 @@ function linesIn(doc: Node, from: number, to: number): Map<string, { node: Node;
   return lines;
 }
 
+/** Lines that are new, or don't say the same as they did. One that's only moved isn't here. */
+export function rewritten(before: Node, after: Node): { node: Node; pos: number }[] {
+  const now = changedPart(before, after);
+  const then = changedPart(after, before);
+  const old = linesIn(before, then.from, then.to);
+  return [...linesIn(after, now.from, now.to)].flatMap(([id, line]) => {
+    const { node } = old.get(id) ?? {};
+    const isSame = node && ['type', 'vo'].every((name) => node.attrs[name] === line.node.attrs[name]) && node.content.eq(line.node.content);
+    return isSame ? [] : [line];
+  });
+}
+
 /** While changes are being marked, puts the newest revision on every line you change. */
 export function markRevisions(): Plugin {
   return new Plugin({
@@ -32,14 +44,7 @@ export function markRevisions(): Plugin {
       // One more line than changed, so a deletion can be marked on the line after it.
       const newLines = linesIn(state.doc, Math.max(0, now.from), Math.min(state.doc.content.size, now.to + 2));
       const oldLines = linesIn(before.doc, then.from, then.to);
-      const wanted: number[] = [];
-      for (const [id, { node, pos }] of newLines) {
-        if (pos >= now.to) continue;
-        const old = oldLines.get(id)?.node;
-        const isSame =
-          old && old.attrs.type === node.attrs.type && old.attrs.vo === node.attrs.vo && old.content.eq(node.content);
-        if (!isSame) wanted.push(pos);
-      }
+      const wanted = rewritten(before.doc, state.doc).map(({ pos }) => pos);
       const isLineGone = [...oldLines.keys()].some((id) => !newLines.has(id));
       if (isLineGone && wanted.length === 0) {
         const next = [...newLines.values()].find(({ pos }) => pos >= now.to) ?? [...newLines.values()].at(-1);

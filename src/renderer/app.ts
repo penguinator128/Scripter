@@ -882,6 +882,13 @@ export class App {
     this.backToScript();
   }
 
+  /** Shows some words in the script. The Inspector stays as it is, so you can go on through a list. */
+  goToWords(words: { from: number; to: number }): void {
+    this.#showScriptPanel();
+    this.session.value?.editor.showWords(words);
+    this.session.value?.editor.focus();
+  }
+
   // Checks
 
   /** Every check that's off. Spelling is switched on and off by the setting it's always had. */
@@ -1074,6 +1081,9 @@ export class App {
         if (wordsToTag(editor.state)) return this.#openQuickMenu('tag');
         this.say('Select a few words in one line first, or click in one of them.');
         return editor.focus();
+      case 'auto-tag':
+        this.changePreferences({ folded: preferences.folded.filter((name) => name !== 'auto-tag-list') });
+        return this.inspect({ kind: 'auto-tag' });
       case 'add-shot':
         this.#showScriptPanel();
         return addShotFromScript(this, session);

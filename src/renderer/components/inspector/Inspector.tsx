@@ -11,6 +11,7 @@ import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { useItems } from '../item-parts';
 import { useShots } from '../shot-parts';
+import { AutoTagList, AutoTagSection } from './AutoTag';
 import { FrameSection, LinkSection, nodeName, NodeSection, useBoard } from './BoardSections';
 import { ItemSection } from './ItemSection';
 import { LineSection, SeveralLines } from './LineSection';
@@ -39,6 +40,13 @@ export function Inspector({ app, session }: PartProps) {
       return (
         <Parts {...shared} path={[]}>
           <Overview {...shared} />
+          <AutoTagSection {...shared} />
+        </Parts>
+      );
+    case 'auto-tag':
+      return (
+        <Parts {...shared} path={[['Auto Tag']]}>
+          <AutoTagList {...shared} />
         </Parts>
       );
     case 'scene': {
@@ -179,6 +187,7 @@ function AtCursor(shared: PartProps) {
       <Parts {...shared} path={[...start, [`${lines.length} lines`]]}>
         <SeveralLines {...shared} lines={lines} />
         {sceneSection}
+        <AutoTagSection {...shared} />
       </Parts>
     );
   }
@@ -186,6 +195,7 @@ function AtCursor(shared: PartProps) {
     return (
       <Parts {...shared} path={scene ? [[`Scene ${scene.number}`]] : []}>
         {sceneSection ?? <Overview {...shared} />}
+        <AutoTagSection {...shared} />
       </Parts>
     );
   }
@@ -206,6 +216,7 @@ function AtCursor(shared: PartProps) {
       {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}
       {name && <CharacterSection key={name} {...shared} name={name} scene={scene} />}
       {!isHeading && sceneSection}
+      <AutoTagSection {...shared} />
     </Parts>
   );
 }

@@ -14,6 +14,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 5: The Inspector and smart formatting | 31 of 32 | 1 partly done |
 | Stage 6: Elements | 13 of 13 | Nothing |
 | Stage 7: Shot list, storyboard and script markings | 30 of 30 | Nothing |
+| Added along the way: Auto Tag | 3 of 3 | Nothing |
 | Stage 8: Characters and locations | 0 of 24 | 24 not started |
 | Stage 9: Node board, beats and outline | 0 of 27 | 27 not started |
 | Stage 10: Side by side, comparing and PDF import | 0 of 16 | 16 not started |
@@ -109,6 +110,16 @@ Things I chose while you were asleep. Any of them can be changed.
 - The tag colours are never printed or exported.
 - The packing checklist leaves out people: Cast and Extras.
 - Costs are added up when they're numbers. Anything else you write there, such as "ask Mum", is kept and left out of the total.
+
+**Auto Tag**
+
+- It finds things with word lists and rules on your computer, with no AI. It'll miss a few, and now and then it'll offer something you don't need, so you can see the list before anything's tagged.
+- **Tag as I write** is off to start with, so your script only gets coloured in when you ask. The switch is right there in the Inspector.
+- It looks at lines that say what's there, such as action, shots and sounds. It leaves dialogue alone, because talking about a boat doesn't mean you need one.
+- Weather is a new category. You can rename, recolour or delete it like the others, and Auto Tag only looks for categories you've kept.
+- "A red umbrella" and "the umbrella" a line later are one element. If there's a blue one in the scene too, it's kept apart instead of guessed.
+- Rain in the action goes under Weather, and rain in a sound line goes under Sound.
+- Anything you leave out, untag or delete isn't offered again, until you choose **Bring Them Back**.
 
 **Shot list, storyboard and markers**
 
@@ -375,6 +386,15 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · A simple sketch pad: pen, eraser, colours, undo and frame shape
 - [x] **Done** · Choose the frame shape, such as 16:9, 2.39:1 or 9:16 **(extra)**
   - _One shape for the whole film_
+
+### Added along the way: Auto Tag
+
+- [x] **Done** · An auto tagger, as part of the Inspector
+  - _**Scene → Auto Tag…** opens it too, and so does the Elements panel._
+- [x] **Done** · It detects props, costumes, set design, weather and things like that
+  - _Animals, vehicles, extras, makeup, sounds, music and effects as well._
+- [x] **Done** · It tags them automatically, all through the script
+  - _**Tag Them All** does it in one click, and **Tag as I write** does it as you go._
 
 ### Stage 8: Characters and locations
 

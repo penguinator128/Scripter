@@ -59,6 +59,7 @@ const simple = {
   'show-shots': { group: 'Shots', name: 'Shot Markers', hint: 'Show which lines each shot covers, beside the script. Only on screen.' },
 
   'tag-element': { group: 'Elements', name: 'Tag Element', hint: 'Put the words you’ve selected on the list of things your film needs', shortcut: 'CmdOrCtrl+Shift+E' },
+  'auto-tag': { group: 'Elements', name: 'Auto Tag', hint: 'Find the props, costumes, weather and so on in your script, and tag them all at once' },
   'show-tags': { group: 'Elements', name: 'Tag Colours', hint: 'Colour the words you’ve tagged. Only on screen.' },
   'export-elements': { group: 'Elements', name: 'Export Elements', hint: 'An element list, a packing checklist or breakdown sheets, as a PDF or a spreadsheet' },
 

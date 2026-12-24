@@ -147,6 +147,11 @@ Hover over any icon to see its shortcut.
 - **Tag it in the script:** select a few words, right-click, then choose **Tag Element** and what it is, such as Props or Wardrobe
   - If those words turn up anywhere else, it offers to tag them too
   - The colours are only on screen. **View → Tag Colours** hides them.
+- **Auto Tag**, in the Inspector, finds the props, costumes, set dressing, weather, animals, vehicles and sounds your script mentions
+  - **See Them First** lists them. Click one to go to it, **+** tags it everywhere, and **×** leaves it out.
+  - **Tag Them All** does the lot, and one Undo takes it all back
+  - **Tag as I write** does it by itself, a line at a time. It's off until you turn it on.
+  - It works from word lists on your computer, so it won't catch everything
 - **Elements** lists everything in one place, along with everyone who speaks
   - Add a picture, how many you need, who's bringing it, where it's from and what it costs
   - Group it by scene, category, status or person, and click a scene's number to go there
