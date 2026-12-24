@@ -1,15 +1,18 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dualColumns, type PaperSize, papers } from '../../shared/script/layout';
 import { titleSheet } from '../../shared/script/sheets';
 import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
 import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
+import { hereInStory, stepsIn } from '../plan';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { keepFocus } from './controls';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
 import { ShotMarks } from './ShotMarks';
+import { FollowStoryline, useFollowed } from './storyline-parts';
+import { StructureLines, useStructure } from './StructureLines';
 import { ToneBox } from './ToneBox';
 
 /** Everything on a page is sized from these, so zooming never changes where its lines break. */
@@ -35,8 +38,11 @@ const holding = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots, offerTones } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots, showStructure, offerTones } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
+  const followed = useFollowed(session)?.id ?? null;
+  const planned = useStructure(session);
+  const structure = showStructure && !isFocused ? planned : null;
   const isFinding = useStore(app.isFinding);
   const page = useRef<HTMLDivElement>(null);
   const paper = papers[settings.paper];
@@ -49,11 +55,16 @@ export function Desk({ app, session }: { app: App; session: Session }) {
     page.current!.append(editor.view.dom);
     // Starts where you left off. A script that's never been written in has the title page just above.
     if (!editor.showCursor()) page.current!.scrollIntoView();
+    // When there isn't room for the whole page, the start of each line matters more than the end.
+    page.current!.closest('.desk')!.scrollLeft = 0;
   }, [editor]);
+
+  useEffect(() => editor.follow(followed), [editor, followed]);
 
   return (
     <div className="desk-area">
       {isFinding && <FindBar app={app} session={session} />}
+      {followed && !isFocused && <FollowBar app={app} session={session} />}
       <div
         className="desk"
         data-tags={showTags || undefined}
@@ -69,7 +80,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
         data-highlight={highlightLine || undefined}
         data-fade={(fadeInFocus && isFocused) || undefined}
       >
-        <div className={pagesClass({ pageView, darkPage }, settings.boldHeadings)}>
+        <div className={pagesClass({ pageView, darkPage }, settings.boldHeadings)} style={{ '--strip': structure?.width } as CSSProperties}>
           {pageView && hasTitlePage(settings.titlePage) && (
             <button
               className="title-sheet"
@@ -88,6 +99,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
             }}
             onMouseDown={(event) => {
               const { target, currentTarget, button } = event;
+              if (isBesideWords(target)) return;
               session.inspect({ kind: 'cursor' });
               if (button !== 0) session.toneBox.set(null);
               const note = (target as Element).closest<HTMLElement>('.tone-note');
@@ -98,12 +110,14 @@ export function Desk({ app, session }: { app: App; session: Session }) {
               editor.focus();
             }}
             onClick={({ target }) => {
+              if (isBesideWords(target)) return;
               const note = (target as Element).closest<HTMLElement>('.tone-note');
               if (note) session.toneBox.set({ reach: { note: note.dataset.note! }, writeIn: note.dataset.side as 'above' | 'below' });
               // Whatever you click or select in a speech can be given a tone. Anywhere else, nothing shows.
               else session.toneBox.set(offerTones && !isFocused ? { reach: 'here' } : null);
             }}
           >
+            {structure && <StructureLines app={app} session={session} structure={structure} />}
             {showShots && <ShotMarks app={app} session={session} />}
           </div>
         </div>
@@ -111,6 +125,24 @@ export function Desk({ app, session }: { app: App; session: Session }) {
       <SuggestionList session={session} />
       <OfferBox session={session} />
       <ToneBox app={app} session={session} />
+    </div>
+  );
+}
+
+/** Whether a click was on a marker or a line beside the script, which look after their own. */
+const isBesideWords = (target: EventTarget) => (target as Element).closest('.shot-marks, .structure') !== null;
+
+/** Goes through a storyline from here, while everything that isn't part of it is faded. */
+function FollowBar({ app, session }: { app: App; session: Session }) {
+  useStore(session.editor.snapshot);
+  useStore(session.inspected);
+  const steps = stepsIn(session, useFollowed(session)!.id);
+  const here = hereInStory(session);
+  const at = steps.findIndex(({ id }) => id === here);
+  return (
+    <div className="follow-bar">
+      <FollowStoryline app={app} session={session} />
+      <span className="quiet">{at < 0 ? formatCount(steps.length, 'scene or beat', 'scenes and beats') : `${at + 1} of ${steps.length}`}</span>
     </div>
   );
 }

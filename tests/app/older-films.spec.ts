@@ -32,7 +32,8 @@ for (const version of ['0.1', '0.2']) {
       // The four that were put there, and one for each of the other two scenes.
       await expect(page.locator('.board-node')).toHaveCount(6);
       const sizes = () => page.locator('.board-node img').evaluateAll((all) => all.map((one) => (one as HTMLImageElement).naturalWidth));
-      await expect.poll(sizes).toEqual([4]);
+      // One's a card of its own, and the other's on the card for its shot.
+      await expect.poll(sizes).toEqual([4, 4]);
       await expect(page.getByText('What if it sinks?')).toBeVisible();
     }
 

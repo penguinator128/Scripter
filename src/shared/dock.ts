@@ -178,7 +178,7 @@ export function movePanel(dock: Dock, panel: PanelName, targetId: string, side: 
 export function openPanel(dock: Dock, panel: PanelName, newId: string): Dock {
   if (groupWith(dock, panel)) return showTab(dock, panel);
   const { home } = panels[panel];
-  if (home === 'beside') return movePanel(dock, panel, groupWith(dock, 'script')!.id, 'right', newId);
+  if (home === 'beside' || home === 'top') return movePanel(dock, panel, groupWith(dock, 'script')!.id, home === 'top' ? 'top' : 'right', newId);
   const neighbour = groupsIn(dock).find(({ tabs }) => tabs.some((tab) => panels[tab].home === home));
   if (neighbour) return movePanel(dock, panel, neighbour.id, 'middle', newId);
   const added = group(newId, panel);

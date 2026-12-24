@@ -127,15 +127,25 @@ export function removeRevision(state: EditorState, id: string): Transaction {
   return tr.setMeta(unmarked, true);
 }
 
-/** Puts the scenes in a new order, all at once. Anything before the first scene stays first. */
-export function reorderScenes(state: EditorState, ids: string[]): Transaction | null {
+/**
+ * Puts the scenes in a new order, all at once. Anything before the first scene stays first, and the
+ * cursor stays in the words it was in.
+ */
+export function reorderScenes(state: EditorState, ids: string[], tr = state.tr): Transaction | null {
   const scenes = listScenes(state.doc);
   const sorted = ids.map((id) => scenes.find((scene) => scene.id === id));
   if (sorted.length !== scenes.length || !sorted.every((scene) => scene !== undefined)) return null;
   if (sorted.every((scene, index) => scene === scenes[index])) return null;
   const start = scenes[0]!.from;
   const content = sorted.reduce((all, scene) => all.append(contentOf(state, scene)), Fragment.empty);
-  return selectAt(state.tr.replaceWith(start, state.doc.content.size, content), start);
+  tr.replaceWith(start, state.doc.content.size, content);
+  const { from, to } = state.selection;
+  const here = scenes.findLast((scene) => scene.from <= from);
+  if (!here) return tr.setSelection(TextSelection.near(tr.doc.resolve(from)));
+  const before = sorted.slice(0, sorted.indexOf(here)).reduce((sum, scene) => sum + scene.to - scene.from, start);
+  const moved = (pos: number) => before + Math.min(pos, here.to - 1) - here.from;
+  if (here.omitted) return selectAt(tr, before);
+  return tr.setSelection(TextSelection.between(tr.doc.resolve(moved(from)), tr.doc.resolve(moved(to))));
 }
 
 /** Replaces the words in one line, such as a scene's heading. */

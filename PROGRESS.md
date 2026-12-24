@@ -16,7 +16,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 7: Shot list, storyboard and script markings | 30 of 30 | Nothing |
 | Added along the way: Auto Tag | 3 of 3 | Nothing |
 | Stage 8: Characters and locations | 24 of 24 | Nothing |
-| Stage 9: Node board, beats and outline | 0 of 27 | 27 not started |
+| Stage 9: Node board, beats and outline | 27 of 27 | Nothing |
 | Stage 10: Side by side, comparing and PDF import | 0 of 16 | 16 not started |
 | Stage 11: Notes and markup around the page | 0 of 13 | 13 not started |
 | Stage 12: Exporting and watermarks | 0 of 20 | 20 not started |
@@ -149,6 +149,21 @@ Things I chose while you were asleep. Any of them can be changed.
 - Shots in scenes you've omitted stay on the list, but aren't counted in the total time.
 - Printing the shot list and storyboard comes with the other exports, in Stage 12.
 - **Continue Writing** goes back to the exact line you were on, even if you've only clicked somewhere since your last change.
+
+**Node board, beats and outline**
+
+- There's one story order. Beats, acts and scenes all sit in it, so the board, the beats list, the outline and the lines beside your script always agree.
+- Beats have a board of their own, which is always there. A new beat goes at the end of the story, unless you add it after another one.
+- A beat and its scene are the same thing once it's in the script. The scene's notes, label and storylines are the beat's, so changing one changes both. The beat keeps its own title, picture and page goal.
+- A beat you send becomes a scene whose heading starts as the beat's title. Nothing else is written for you.
+- Deleting a beat never deletes its scene.
+- Dragging a beat or an act moves it straight away. Dragging a scene, or an act with scenes in it, is only shown until you press **Change the Script**.
+- A beat with no page goal is drawn a page long with a dashed, faded edge, and is left out of every total.
+- The lanes in the outline are your storylines. You can name, colour and reorder them.
+- The outline isn't open to start with. It has its own icon in the top bar, and a workspace called **Outline**.
+- The structure lines sit beside the page, to the left. They never print or move a word, and only turn up once you've planned something.
+- Following a storyline fades the other scenes in the script, but never the one you're writing in.
+- Titled boxes from 0.2 are areas now, with everything still in them.
 
 ## Checklist for 0.3
 
@@ -457,52 +472,57 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Node board**
 
-- [ ] Not started · Make it really easy to add several nodes in a row. It took me a while to work out how to add more than one.
+- [x] **Done** · Make it really easy to add several nodes in a row. It took me a while to work out how to add more than one.
+  - _Choose what to add and it stays on, so each click adds another. Tab adds the next one, already joined up. Every kind has a letter too, such as I for an idea._
   - A clear Add button that stays on, a hint on an empty board, and quick keys
-- [ ] Not started · Add pictures to ideas and other nodes
-- [ ] Not started · Make it nicer to look at: clean cards, clear types and good spacing
-- [ ] Not started · Several connections can go into one node, and several can leave it
-- [ ] Not started · Shot → idea → shot → idea should be quick to build
+- [x] **Done** · Add pictures to ideas and other nodes
+  - _Any card can have one. You can also drop pictures on the board, or paste them._
+- [x] **Done** · Make it nicer to look at: clean cards, clear types and good spacing
+- [x] **Done** · Several connections can go into one node, and several can leave it
+- [x] **Done** · Shot → idea → shot → idea should be quick to build
+  - _Type, press Tab, type, press Tab. The kinds take turns by themselves._
 
 **Connections that go around things**
 
-- [ ] Not started · Lines never run through nodes. They find a path around and in.
-- [ ] Not started · Where two lines have to cross, show a small break or bridge in the lower one, so it's clear which passes over
-- [ ] Not started · Lines update smoothly while I drag
+- [x] **Done** · Lines never run through nodes. They find a path around and in.
+- [x] **Done** · Where two lines have to cross, show a small break or bridge in the lower one, so it's clear which passes over
+- [x] **Done** · Lines update smoothly while I drag
 
 **Tidy button**
 
-- [ ] Not started · A small button in the corner that fixes anything making lines clash
-- [ ] Not started · Move nodes only slightly, and as few as possible
-- [ ] Not started · Don't move anything clearly placed on purpose, such as nodes inside an area or ones I've locked
-- [ ] Not started · One Undo puts it all back
+- [x] **Done** · A small button in the corner that fixes anything making lines clash
+- [x] **Done** · Move nodes only slightly, and as few as possible
+- [x] **Done** · Don't move anything clearly placed on purpose, such as nodes inside an area or ones I've locked
+- [x] **Done** · One Undo puts it all back
 
 **Areas**
 
-- [ ] Not started · Big coloured areas, such as one around everything in Scene 1
-- [ ] Not started · Drag to make a rectangle or circle
-- [ ] Not started · Draw my own shape, and it snaps into a clean, smooth vector
-- [ ] Not started · Name, colour, resize and reshape areas
-- [ ] Not started · Moving an area moves what's inside
-- [ ] Not started · The Tidy button never changes anything inside an area
+- [x] **Done** · Big coloured areas, such as one around everything in Scene 1
+- [x] **Done** · Drag to make a rectangle or circle
+- [x] **Done** · Draw my own shape, and it snaps into a clean, smooth vector
+- [x] **Done** · Name, colour, resize and reshape areas
+- [x] **Done** · Moving an area moves what's inside
+- [x] **Done** · The Tidy button never changes anything inside an area
 
 **Beat board**
 
-- [ ] Not started · Beat cards with a title, description, colour, picture and page goal
-- [ ] Not started · Send a beat to the script as a new scene, with my notes attached
-- [ ] Not started · See the same cards as connected nodes or a list
+- [x] **Done** · Beat cards with a title, description, colour, picture and page goal
+- [x] **Done** · Send a beat to the script as a new scene, with my notes attached
+- [x] **Done** · See the same cards as connected nodes or a list
 
 **Storylines**
 
-- [ ] Not started · Give each storyline a colour, such as one for each main character
-- [ ] Not started · Follow it across the node board, outline and script
+- [x] **Done** · Give each storyline a colour, such as one for each main character
+- [x] **Done** · Follow it across the node board, outline and script
+  - _In your Scenes list and beside the page too._
 
 **Outline editor and structure lines**
 
-- [ ] Not started · An outline above the script, showing acts, scenes and beats by length
-- [ ] Not started · Several lanes, which I can name and colour
-- [ ] Not started · Drag to rearrange, with a preview before the script order changes
-- [ ] Not started · Structure lines beside the page, to follow the story arcs as I write
+- [x] **Done** · An outline above the script, showing acts, scenes and beats by length
+- [x] **Done** · Several lanes, which I can name and colour
+  - _Each lane is a storyline._
+- [x] **Done** · Drag to rearrange, with a preview before the script order changes
+- [x] **Done** · Structure lines beside the page, to follow the story arcs as I write
 
 ### Stage 10: Side by side, comparing and PDF import
 
@@ -731,5 +751,4 @@ Things I chose while you were asleep. Any of them can be changed.
 
 - Final Draft and Fountain have no Audio, On-screen Text or Subheader element of their own. The words are kept, but audio and on-screen text come back as Action.
 - The reference images mentioned in the plan aren't in this repository, so the formatting follows the written measurements
-- Titled boxes do the job of both groups and frames on the node board
 - The app isn't signed with a paid certificate, so macOS and Windows ask before opening it the first time. The README has the steps.

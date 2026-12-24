@@ -6,6 +6,8 @@ export type Inspected =
   /** Everything Scripter's found that you could tag. */
   | { kind: 'auto-tag' }
   | { kind: 'scene' | 'shot' | 'item'; id: string }
+  /** Something in your plan. */
+  | { kind: 'beat' | 'act' | 'storyline'; id: string }
   | { kind: 'character' | 'location'; name: string }
   /** Something on a node board. */
   | { kind: 'node' | 'link' | 'frame'; board: string; id: string };

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { afterPress } from '../press';
 import type { Session } from '../session';
 
 /** A text box that passes on what you typed when you pause or leave it, as one step to undo. */
@@ -56,12 +57,13 @@ export function TextBox(props: {
       // Long bits of typing are passed on every few seconds too, so they're saved as you go.
       timer.current = setTimeout(finish, Math.max(0, Math.min(700, startedAt + 3000 - Date.now())));
     };
+    const leave = () => afterPress(finish);
     element.addEventListener('input', wait);
-    element.addEventListener('blur', finish);
+    element.addEventListener('blur', leave);
     session?.unfinished.add(finish);
     return () => {
       element.removeEventListener('input', wait);
-      element.removeEventListener('blur', finish);
+      element.removeEventListener('blur', leave);
       session?.unfinished.delete(finish);
       finish();
     };
@@ -79,7 +81,7 @@ export function TextBox(props: {
       {isShort ? (
         <input type={type} step="any" list={list} aria-label={isBare ? label : undefined} {...shared} />
       ) : (
-        <textarea rows={rows} {...shared} />
+        <textarea rows={rows} aria-label={isBare ? label : undefined} {...shared} />
       )}
       {choices && (
         <datalist id={list}>

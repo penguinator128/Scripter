@@ -83,6 +83,7 @@ const simple = {
   focus: { group: 'View', name: 'Focus', hint: 'Only the script', shortcut: 'CmdOrCtrl+Shift+F' },
   'dark-page': { group: 'View', name: 'Dark Page', hint: 'Light words on a dark page. Exports stay black on white.' },
   'page-view': { group: 'View', name: 'Pages', hint: 'See the script as pages, or as one long page' },
+  'show-structure': { group: 'View', name: 'Structure Lines', hint: 'Show your acts, beats and storylines down the side of the script. Only on screen.' },
   typewriter: { group: 'View', name: 'Typewriter', hint: 'Keep the line you’re on in the middle' },
   'light-theme': { group: 'View', name: 'Light Window', hint: 'Make the window light or dark' },
   'zoom-in': { group: 'View', name: 'Bigger Text', hint: 'Only on screen. Exports stay at 12 pt.', shortcut: 'CmdOrCtrl+=' },

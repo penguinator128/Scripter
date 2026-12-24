@@ -161,6 +161,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     tick('Typewriter Mode', 'typewriter'),
     tick('Dark Page', 'dark-page'),
     tick('Shot Markers', 'show-shots'),
+    tick('Structure Lines', 'show-structure'),
     tick('Tag Colours', 'show-tags'),
     tick('Light Window', 'light-theme'),
     separator,

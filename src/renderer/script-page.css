@@ -67,7 +67,8 @@
   --indent: 0;
 
   width: calc(var(--paper-width) * var(--pt));
-  margin: 0 auto;
+  /* In the middle, unless whatever's beside it needs more room than that leaves. */
+  margin: 0 auto 0 max(0px, var(--strip, 0px) - 2rem, (100% - var(--paper-width) * var(--pt)) / 2);
 }
 
 .page {
@@ -478,6 +479,103 @@
   background-position: bottom;
   background-repeat: no-repeat;
   background-size: 100% calc(var(--links) * 2px);
+}
+
+/*
+ * Acts, beats and storylines beside the page. From the left: a bar for each act, a bar for each beat,
+ * then a line for each storyline.
+ */
+.structure {
+  --small-row: 1.7rem;
+
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: var(--strip);
+  font: 1.05rem / 1.6rem 'Inter', sans-serif;
+  pointer-events: none;
+}
+.structure > button {
+  position: absolute;
+  min-height: 0.6rem;
+  padding: 0;
+  border: 0;
+  pointer-events: auto;
+}
+.structure-bar {
+  right: calc(0.9rem + var(--lines));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 1.6rem;
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 32%, var(--desk));
+  color: var(--desk-text);
+}
+.structure[data-beats] > .structure-bar:not(.beat) {
+  right: calc(2.8rem + var(--lines));
+}
+.structure > .structure-bar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 55%, var(--desk));
+}
+.structure > .structure-bar.chosen {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+/* Up the side, and it stays in view while you're anywhere beside it. */
+.bar-name {
+  position: sticky;
+  top: 1rem;
+  overflow: hidden;
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: 0.4rem 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+.structure-bar:not(.beat) .bar-name {
+  font-weight: 600;
+}
+.bar-done {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.2rem;
+  background: var(--label, var(--quiet-text));
+}
+.structure > .structure-bar.waiting {
+  overflow: hidden;
+  border: 1px dashed color-mix(in srgb, var(--label, var(--quiet-text)) 70%, var(--desk));
+  background: none;
+  line-height: 1.2rem;
+}
+.structure > .structure-line {
+  right: calc(0.6rem + var(--lane) * var(--lane-width));
+  width: var(--lane-width);
+  border-radius: 0;
+}
+.structure > .structure-line:not(:disabled) {
+  background: linear-gradient(var(--label, var(--quiet-text)) 0 0) center / 60% 100% no-repeat;
+}
+.structure > .structure-line:is(:hover, .chosen):not(:disabled) {
+  background-size: 90% 100%;
+}
+.structure > .structure-line.waiting {
+  opacity: 0.5;
+}
+.structure-thread {
+  position: absolute;
+  right: calc(0.6rem + (var(--lane) + 0.5) * var(--lane-width));
+  width: 1px;
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 60%, transparent);
+}
+.structure > .faded {
+  opacity: 0.25;
+}
+.ProseMirror > .other-storyline {
+  opacity: 0.35;
 }
 
 /*

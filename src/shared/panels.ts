@@ -1,11 +1,11 @@
 export type PanelName =
   | 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots' | 'storyboard' | 'characters' | 'elements' | 'board'
-  | 'beside';
+  | 'outline' | 'beside';
 
 interface Panel {
   title: string;
-  /** Where it opens. "beside" shares the script's room equally. */
-  home: 'middle' | 'left' | 'right' | 'bottom' | 'beside';
+  /** Where it opens. "top" is just above the script, and "beside" shares the script's room equally. */
+  home: 'middle' | 'left' | 'right' | 'top' | 'bottom' | 'beside';
   hint: string;
 }
 
@@ -21,7 +21,8 @@ export const panels: Record<PanelName, Panel> = {
   storyboard: { title: 'Storyboard', home: 'bottom', hint: 'A card for each shot, with a picture or a sketch' },
   characters: { title: 'Characters', home: 'bottom', hint: 'Everyone in your film, how they’re connected, and your locations' },
   elements: { title: 'Elements', home: 'bottom', hint: 'Everything your film needs, such as props and costumes' },
-  board: { title: 'Node Board', home: 'bottom', hint: 'Scenes and ideas as nodes you can move and connect' },
+  board: { title: 'Node Board', home: 'bottom', hint: 'Scenes, beats and ideas as cards you can move and connect' },
+  outline: { title: 'Outline', home: 'top', hint: 'Your whole story by length: acts, scenes, beats and storylines' },
   revisions: { title: 'Revisions', home: 'right', hint: 'Coloured revisions, and what changed in each one' },
   beside: { title: 'Side by Side', home: 'beside', hint: 'Another script, an older draft or a reference, to read next to yours' },
 };

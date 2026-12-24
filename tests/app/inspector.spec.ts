@@ -82,7 +82,7 @@ test('anything on a node board can be changed in the Inspector', async ({ openFi
   const { page } = opened;
   await clickMenu(opened, 'View > Panels > Node Board');
   await page.getByRole('group', { name: 'Scene: EXT. LANE - DAY' }).click();
-  await expect(part(opened, 'Node')).toContainText('Scene');
+  await expect(part(opened, 'Card')).toContainText('Scene');
   await part(opened, 'Scene').getByLabel('Synopsis').fill('Rose follows the sound.');
   await expect(page.getByRole('group', { name: 'Scene: EXT. LANE - DAY' })).toContainText('Rose follows the sound.');
 });

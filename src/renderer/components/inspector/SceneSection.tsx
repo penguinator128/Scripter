@@ -9,6 +9,7 @@ import { useStore } from '../../store';
 import { formatCount, formatShortTime } from '../format';
 import { useCast } from '../people-parts';
 import { useShots } from '../shot-parts';
+import { StorylineChips } from '../storyline-parts';
 import { startingTags, TagBox } from '../TagBox';
 import { TextBox } from '../TextBox';
 import { ColourPicker } from './ColourPicker';
@@ -68,6 +69,9 @@ export function SceneSection({ app, session, scene }: PartProps & { scene: Scene
           <option key={status}>{status}</option>
         ))}
       </select>
+
+      <h4>Storylines</h4>
+      <StorylineChips app={app} session={session} value={info.storylines} onChange={(storylines) => change({ storylines })} />
 
       <h4>Tags</h4>
       <TagBox

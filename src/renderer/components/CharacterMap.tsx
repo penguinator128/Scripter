@@ -1,6 +1,6 @@
 import { type PointerEvent, useRef, useState } from 'react';
 import type { Point, Relationship } from '../../shared/film/people';
-import type { Character } from '../../shared/script/cast';
+import { type Character, shortDetails } from '../../shared/script/cast';
 import { grid } from '../../shared/script/board';
 import { cardSize, mapLines, notConnected, type Placed, placeCast } from '../../shared/script/map';
 import type { App } from '../app';
@@ -9,9 +9,9 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { areaAround, dotsFor, spaceFor, useCanvas, type View, ZoomButtons } from './canvas';
 import { AddCharacter, CastHeader } from './CharactersPanel';
-import { keepFocus } from './controls';
+import { keepFocus, useLetGo } from './controls';
 import { Icon } from './Icon';
-import { addToBoard, shortDetails, useCast } from './people-parts';
+import { addToBoard, useCast } from './people-parts';
 import { Portrait } from './Portrait';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 
@@ -68,6 +68,12 @@ export function CharacterMap({ app, session }: { app: App; session: Session }) {
     if (name) setDrag({ kind: target.closest('.port') ? 'connect' : 'move', name, start, now: start });
     else setDrag({ kind: 'pan', view, start, now: start });
   };
+  const move = (event: PointerEvent) => {
+    if (!drag) return;
+    const now = pointIn(event);
+    setDrag({ ...drag, now });
+    if (drag.kind === 'pan') setView({ ...drag.view, x: drag.view.x + now.x - drag.start.x, y: drag.view.y + now.y - drag.start.y });
+  };
   const release = (event: PointerEvent) => {
     setDrag(null);
     if (!drag || drag.kind === 'pan') return;
@@ -78,6 +84,7 @@ export function CharacterMap({ app, session }: { app: App; session: Session }) {
     } else if (Math.hypot(now.x - start.x, now.y - start.y) > 3) editor.apply(placePeople(editor.state, placesOf(people)));
     else open(name);
   };
+  const letGo = useLetGo(move, release);
   const nudge = (name: string, x: number, y: number) => {
     const places = placesOf(settled);
     const at = places.get(name)!;
@@ -123,13 +130,8 @@ export function CharacterMap({ app, session }: { app: App; session: Session }) {
         aria-label="Character map"
         style={dotsFor(view)}
         onPointerDown={press}
-        onPointerMove={(event) => {
-          if (!drag) return;
-          const now = pointIn(event);
-          setDrag({ ...drag, now });
-          if (drag.kind === 'pan') setView({ ...drag.view, x: drag.view.x + now.x - drag.start.x, y: drag.view.y + now.y - drag.start.y });
-        }}
-        onPointerUp={release}
+        onPointerMove={move}
+        onPointerUp={letGo}
         onPointerCancel={() => setDrag(null)}
       >
         <div className="board-space" style={spaceFor(view)}>

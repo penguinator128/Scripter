@@ -124,6 +124,9 @@ export function nameIn(cue: string): { from: number; to: number } {
   return { from: name.length - name.trimStart().length, to: name.length };
 }
 
+/** A scene's number and heading, for lists. */
+export const sceneName = ({ number, heading }: Pick<Scene, 'number' | 'heading'>) => `${number}. ${heading || 'Untitled scene'}`;
+
 /** SAM from "Sam (O.S.)", so every way of cueing someone counts as the same person. */
 export function characterName(cue: string): string {
   const { from, to } = nameIn(cue);

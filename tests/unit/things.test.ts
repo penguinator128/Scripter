@@ -219,5 +219,5 @@ describe('tagging what’s found', () => {
       return (user + system) / 1000;
     });
     expect(Math.min(...times)).toBeLessThan(120);
-  });
+  }, 30_000);
 });

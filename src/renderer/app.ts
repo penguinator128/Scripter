@@ -17,6 +17,7 @@ import type { ElementChoice, Extension } from '../shared/script/elements';
 import { newId } from '../shared/id';
 import { newScript } from '../shared/script/schema';
 import { type Column, defaultColumns, emptyShotList } from '../shared/script/shot-list';
+import type { Storyline } from '../shared/script/plan';
 import { type Shortcuts, shortcutsWith } from '../shared/shortcuts';
 import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
@@ -881,6 +882,12 @@ export class App {
     this.#uncover('details');
   }
 
+  /** Follows a storyline through the board, the outline, your scenes and the script. */
+  followStoryline(storyline: Storyline): void {
+    this.session.value?.following.set(storyline.id);
+    this.inspect({ kind: 'storyline', id: storyline.id });
+  }
+
   /** Shows a scene in the script, wherever the click came from. */
   goToScene(id: string): void {
     this.session.value?.editor.showScene(id);
@@ -934,7 +941,10 @@ export class App {
     const desk = document.querySelector('.desk:not(.reading)');
     const page = desk?.querySelector('.page');
     if (!desk || !page) return;
-    const wanted = (this.preferences.value.zoom * (desk.clientWidth - 40)) / page.getBoundingClientRect().width;
+    // The lines beside it need their room too.
+    const strip = desk.querySelector<HTMLElement>('.structure')?.offsetWidth ?? 0;
+    const room = desk.clientWidth - Math.max(40, strip + 20);
+    const wanted = (this.preferences.value.zoom * room) / page.getBoundingClientRect().width;
     const zoom = Math.floor(Math.min(zoomSteps.at(-1)!, Math.max(zoomSteps[0]!, wanted)) * 100) / 100;
     if (!onlySmaller || zoom < this.preferences.value.zoom) this.changePreferences({ zoom });
   }
@@ -1112,6 +1122,8 @@ export class App {
         return editor.focus();
       case 'show-shots':
         return this.changePreferences({ showShots: !preferences.showShots });
+      case 'show-structure':
+        return this.changePreferences({ showStructure: !preferences.showStructure });
       case 'show-tags':
         return this.changePreferences({ showTags: !preferences.showTags });
       case 'fill-window': {
@@ -1210,6 +1222,7 @@ export class App {
       ['typewriter', preferences.typewriter],
       ['dark-page', preferences.darkPage],
       ['show-shots', preferences.showShots],
+      ['show-structure', preferences.showStructure],
       ['show-tags', preferences.showTags],
       ['fill-window', this.filling.value !== null],
     ];

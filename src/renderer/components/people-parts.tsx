@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { heardChoices } from '../../shared/film/people';
-import { type BoardNode, emptyBoard, freeSpot } from '../../shared/script/board';
-import { castOf, type Character, gatherCast, gatherLocations } from '../../shared/script/cast';
+import { blankNode, boardsIn, freeSpot } from '../../shared/script/board';
+import { castOf, gatherCast, gatherLocations, shortDetails } from '../../shared/script/cast';
 import { capitals } from '../../shared/script/elements';
 import { characterName } from '../../shared/script/scenes';
 import { newId } from '../../shared/id';
 import type { App } from '../app';
-import { changeBoard } from '../editor/board-commands';
 import { rename } from '../editor/line-commands';
+import { changeBoard, knownIn } from '../known';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { Icon } from './Icon';
@@ -38,10 +37,6 @@ export function sceneMenu(app: App, { editor }: Session): { message?: string; ch
     ],
   };
 }
-
-/** The few words that go under somebody's name. */
-export const shortDetails = ({ about, heard }: Character): string =>
-  [about.actor || about.voiceActor, about.age, heard === 'voice' ? heardChoices.voice : ''].map((one) => one.trim()).filter(Boolean).join(' · ');
 
 /**
  * Changes a character's or a location's name, everywhere it is. If the new name's already taken, it
@@ -127,16 +122,18 @@ export function AddByName({ label, onAdd }: { label: string; onAdd: (text: strin
 /** Puts somebody on the node board that's open, or shows where they already are. */
 export function addToBoard(app: App, session: Session, name: string): void {
   const { editor } = session;
-  const { settings, scenes } = editor.snapshot.value;
-  const board = settings.boards.find(({ id }) => id === session.board.value) ?? settings.boards[0] ?? emptyBoard('scenes', 'Scenes', true);
+  const boards = boardsIn(editor.snapshot.value.settings.boards);
+  const board = boards.find(({ id }) => id === session.board.value) ?? boards[0]!;
   const known = board.nodes.find(({ kind, text }) => kind === 'character' && characterName(text) === name);
   const id = known?.id ?? newId();
   if (!known) {
-    const add = (nodes: BoardNode[]): BoardNode => {
-      const { x, y } = freeSpot(nodes);
-      return { id, kind: 'character', x, y, text: name, link: null, colour: null, image: '' };
-    };
-    editor.apply(changeBoard(editor.state, scenes, board, (now) => ({ ...now, nodes: [...now.nodes, add(now.nodes)] })));
+    const { heights } = knownIn(editor.snapshot.value);
+    editor.apply(
+      changeBoard(editor, board.id, (now) => ({
+        ...now,
+        nodes: [...now.nodes, { ...blankNode(id, 'character', freeSpot(now.nodes, 0, heights)), text: name }],
+      })),
+    );
   }
   app.showPanel('board');
   session.nodeToShow.set(id);

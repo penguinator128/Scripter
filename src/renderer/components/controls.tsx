@@ -1,4 +1,5 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef } from 'react';
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { type Command, commandList, isKnownCommand } from '../../shared/commands';
 import type { App } from '../app';
 import { useStore } from '../store';
@@ -34,6 +35,21 @@ export function commandTip(app: App, command: Command, name?: string, hint?: str
 
 /** Keeps the cursor in the script while you click a button. */
 export const keepFocus = (event: MouseEvent) => event.preventDefault();
+
+/**
+ * What to do when the pointer's let go at the end of a drag. A quick drag can end before its last bit
+ * of movement has been drawn, so that's drawn first, and nothing lands short of where you left it.
+ */
+export function useLetGo<E>(move: (event: E) => void, release: (event: E) => void): (event: E) => void {
+  const latest = useRef(release);
+  useLayoutEffect(() => {
+    latest.current = release;
+  });
+  return (event) => {
+    flushSync(() => move(event));
+    latest.current(event);
+  };
+}
 
 /**
  * In Safari, the first Enter in a box with a list of choices only puts the list away. With this on
@@ -87,7 +103,7 @@ export function CommandButton(props: {
 
 const switches = new Set<Command>([
   'bold', 'italic', 'underline', 'paper-a4', 'paper-letter', 'scene-numbers', 'print-notes', 'lock-pages',
-  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'show-shots', 'page-view', 'typewriter', 'dark-page',
+  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'show-shots', 'show-structure', 'page-view', 'typewriter', 'dark-page',
 ]);
 
 /** Whether a command turns something on and off, so its button can stay lit. */

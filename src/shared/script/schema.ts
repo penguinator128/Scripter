@@ -5,6 +5,7 @@ import type { Person, PersonField, Place, Relationship } from '../film/people';
 import { newId } from '../id';
 import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
+import type { Plan, Storyline } from './plan';
 import { emptyShotList, type ShotList, usualFrame } from './shot-list';
 import { emptyTitlePage, type TitlePage } from './title-page';
 
@@ -24,9 +25,11 @@ export interface SceneInfo {
   status: Status | null;
   /** Your own short tags, such as Flashback. */
   tags: string[];
+  /** The storylines it's part of, by ID. */
+  storylines: string[];
 }
 
-export const emptySceneInfo: SceneInfo = { synopsis: '', notes: '', label: null, status: null, tags: [] };
+export const emptySceneInfo: SceneInfo = { synopsis: '', notes: '', label: null, status: null, tags: [], storylines: [] };
 
 /** The colours each new version of a script is printed on, in their usual order. */
 export const revisionColours = [
@@ -71,6 +74,9 @@ export interface ScriptSettings {
   colourPages: boolean;
   shotList: ShotList;
   boards: Board[];
+  /** Your beats and acts, in the order of the story. */
+  plan: Plan;
+  storylines: Storyline[];
   /** Where each page started when the pages were locked, or null while they're free to move. */
   lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
@@ -132,6 +138,8 @@ export const schema = new Schema({
         colourPages: { default: true, validate: 'boolean' },
         shotList: { default: emptyShotList },
         boards: { default: firstBoards },
+        plan: { default: [] },
+        storylines: { default: [] },
         lockedPages: { default: null },
         labelNames: { default: {} },
         details: { default: emptyDetails },

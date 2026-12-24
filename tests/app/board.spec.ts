@@ -68,7 +68,7 @@ test('an idea can be written on a board, grouped, and turned into a scene', asyn
   await page.getByRole('button', { name: 'Board options' }).click();
   await page.getByRole('menuitem', { name: 'New Board…' }).click();
   await page.getByLabel('Board name').fill('Ideas');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
   await expect(page.locator('.board-node')).toHaveCount(0);
 
   await page.getByRole('application').dblclick();
@@ -76,8 +76,10 @@ test('an idea can be written on a board, grouped, and turned into a scene', asyn
   await page.keyboard.press('Enter');
   const idea = page.getByRole('group', { name: 'Idea: EXT. BEACH - DAWN' });
   await expect(idea).toBeVisible();
-  await page.getByRole('button', { name: 'Group' }).click();
-  await expect(page.locator('.board-frame')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Area', exact: true }).click();
+  await page.keyboard.type('Later');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('group', { name: 'Area: Later' })).toBeVisible();
   expect(await linesOnPage(opened)).toHaveLength(6);
 
   await idea.click({ button: 'right' });
@@ -89,5 +91,5 @@ test('an idea can be written on a board, grouped, and turned into a scene', asyn
   expect(await linesOnPage(opened)).toHaveLength(6);
 
   const boards = async () => (await savedScript(opened)).attrs.boards as { name: string }[];
-  await expect.poll(async () => (await boards()).map(({ name }) => name)).toEqual(['Scenes', 'Ideas']);
+  await expect.poll(async () => (await boards()).map(({ name }) => name)).toEqual(['Scenes', 'Beats', 'Ideas']);
 });

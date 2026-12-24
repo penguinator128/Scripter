@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { LabelColour } from '../../shared/script/schema';
 import { Portrait } from './Portrait';
 
 export interface MenuChoice {
@@ -7,6 +8,8 @@ export interface MenuChoice {
   detail?: string;
   /** A dot of colour beside it, such as a category's. */
   colour?: string;
+  /** The same, in one of the label colours. Null keeps its space, so names still line up. */
+  label?: LabelColour | null;
   /** Somebody's picture beside it. Blank shows an outline. */
   picture?: string;
   /** What it does, or the smaller menu it opens beside it. */
@@ -114,7 +117,7 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
   return (
     <div ref={element} className="popup-menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={press}>
       {message && <p>{message}</p>}
-      {choices.map(({ name, detail, colour, picture, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
+      {choices.map(({ name, detail, colour, label: dot, picture, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
         const isOpen = open?.index === index;
         const button = (
           <button
@@ -134,9 +137,9 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
               run?.();
             }}
           >
-            {colour ? (
+            {colour || dot !== undefined ? (
               <span className="with-dot">
-                <span className="dot" style={{ background: colour }} />
+                <span className="dot" data-label={dot ?? undefined} style={{ background: colour ?? 'var(--label, var(--quiet-text))' }} />
                 {name}
               </span>
             ) : picture !== undefined ? (

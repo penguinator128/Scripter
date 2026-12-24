@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type Dispatch, type RefObject, type SetStateAction, useEffect, useRef, useState } from 'react';
 import type { Point } from '../../shared/film/people';
 import { grid } from '../../shared/script/board';
 
@@ -27,7 +27,7 @@ export function areaAround(boxes: Area[]): Area {
 export interface Canvas {
   element: RefObject<HTMLDivElement | null>;
   view: View;
-  setView: (view: View) => void;
+  setView: Dispatch<SetStateAction<View>>;
   /** How big it is on screen. */
   size: { width: number; height: number };
   /** Where a click is, from its top left corner. */
@@ -35,8 +35,8 @@ export interface Canvas {
   /** The same place, going by what's drawn there. */
   onCanvas: (point: Point) => Point;
   zoomTo: (zoom: number, at?: Point) => void;
-  /** Shows everything at once. */
-  fit: () => void;
+  /** Shows everything at once, as long as that isn't smaller than you'd like. */
+  fit: (smallest?: number) => void;
   centreOn: (point: Point) => void;
 }
 
@@ -52,10 +52,12 @@ export function useCanvas(showing: string, everything: () => Area): Canvas {
     return { x: event.clientX - left, y: event.clientY - top };
   };
   const zoomTo = (zoom: number, at: Point = { x: size.width / 2, y: size.height / 2 }) => setView((now) => zoomed(now, zoom, at));
-  const fit = () => {
+  const fit = (smallest = furthest.out) => {
     const { x, y, width, height } = everything();
-    const zoom = limit(Math.min(1, (size.width - 40) / width, (size.height - 60) / height));
-    setView({ zoom, x: (size.width - width * zoom) / 2 - x * zoom, y: (size.height - height * zoom) / 2 - y * zoom });
+    const zoom = Math.max(smallest, Math.min(1, (size.width - 40) / width, (size.height - 60) / height));
+    // In the middle, or from the start when it's too big for that.
+    const from = (room: number, length: number) => Math.max((room - length * zoom) / 2, length * zoom > room ? 20 : 0);
+    setView({ zoom, x: from(size.width, width) - x * zoom, y: from(size.height, height) - y * zoom });
   };
 
   useEffect(() => {
@@ -81,7 +83,8 @@ export function useCanvas(showing: string, everything: () => Area): Canvas {
   useEffect(() => {
     if (size.width < 100 || fitted.current === showing) return;
     fitted.current = showing;
-    fit();
+    // It's always big enough to read to start with.
+    fit(0.6);
   });
 
   return {
@@ -124,7 +127,7 @@ export function ZoomButtons({ canvas: { view, zoomTo, fit }, all }: { canvas: Ca
       <button className="tool" aria-label="Zoom in" onClick={() => zoomTo(view.zoom * 1.25)}>
         +
       </button>
-      <button className="tool with-text" data-tip={all} onClick={fit}>
+      <button className="tool with-text" data-tip={all} onClick={() => fit()}>
         Fit
       </button>
     </>

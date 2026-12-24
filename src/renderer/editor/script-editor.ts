@@ -27,9 +27,11 @@ import { plainText } from './plain-text';
 import { autoTag, tagLater } from './plugins/auto-tag';
 import { currentLineMark } from './plugins/current-line';
 import { find, type FindState, findStateOf, type Search, selectMatch, setSearch } from './plugins/find';
+import { followed, setFollowed } from './plugins/follow';
 import { permanentIds } from './plugins/ids';
 import { acceptOffer, type Offer, offerIn, offers, refuseOffer } from './plugins/offers';
 import { emptyLineHints, layoutOf, pages } from './plugins/pages';
+import { keepPlan } from './plugins/plan';
 import { markRevisions, unmarked } from './plugins/revisions';
 import { shotLinks } from './plugins/shot-links';
 import { setSpotlight, spotlight } from './plugins/spotlight';
@@ -133,6 +135,8 @@ export class ScriptEditor {
         tagColours(),
         autoTag(() => preferences().autoTag),
         shotLinks(),
+        keepPlan(),
+        followed(),
       ],
     });
 
@@ -282,6 +286,11 @@ export class ScriptEditor {
     return found;
   }
 
+  /** Whether there's a line in the script with this ID. */
+  has(id: string): boolean {
+    return this.#find(id) !== null;
+  }
+
   showScene(id: string): void {
     if (!this.apply(goToScene(this.state, id))) return;
     this.#scrollToSelection();
@@ -311,6 +320,11 @@ export class ScriptEditor {
   light(ids: string[]): void {
     this.apply(setSpotlight(this.state, ids));
     this.view.dom.querySelector('.spotlight')?.scrollIntoView({ block: 'center' });
+  }
+
+  /** Fades every scene that isn't in a storyline. Null brings them all back. */
+  follow(storyline: string | null): void {
+    this.apply(setFollowed(this.state, storyline));
   }
 
   /** Brings your place into view when a script opens. False when that's just the first line. */

@@ -66,6 +66,9 @@ export function FilmPage({ app, session }: Props) {
               <CommandButton app={app} command="panel-board">
                 Node Board
               </CommandButton>
+              <CommandButton app={app} command="panel-outline">
+                Outline
+              </CommandButton>
               <CommandButton app={app} command="side-by-side">
                 Side by Side
               </CommandButton>

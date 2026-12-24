@@ -5,7 +5,7 @@ import { defineConfig } from '@playwright/test';
 
 // Dragging and pointing need the window in front, so another one opening can interrupt them.
 // These files wait until the others have finished, then run one at a time.
-const dragging = /(panels|board|topbar|markers)\.spec\.ts/;
+const dragging = /(panels|board|topbar|markers|outline)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests',

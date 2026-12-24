@@ -60,6 +60,8 @@ export interface Preferences {
   autoTag: boolean;
   /** Whether each shot is marked beside the lines it covers. */
   showShots: boolean;
+  /** Draws your acts, beats and storylines down the side of the page. */
+  showStructure: boolean;
   /** Whether Focus fades every line but the one you're on. */
   fadeInFocus: boolean;
   /** How big the script is on screen. */
@@ -144,7 +146,7 @@ export const startingTopBar: string[] = [
   'bold', 'italic', 'underline', 'find',
   'cleanup', 'spellcheck',
   'scene-numbers', 'lock-pages',
-  'panel-shots', 'panel-elements', 'panel-board',
+  'panel-shots', 'panel-elements', 'panel-board', 'panel-outline',
   'text-size', 'page-view', 'dark-page', 'focus',
   'title-page', 'export-pdf',
 ];
@@ -177,6 +179,7 @@ export const defaultPreferences: Preferences = {
   offerTones: true,
   autoTag: false,
   showShots: true,
+  showStructure: true,
   fadeInFocus: false,
   zoom: 1,
   spellcheck: true,

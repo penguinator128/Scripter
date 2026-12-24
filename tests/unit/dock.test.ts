@@ -32,6 +32,15 @@ test('closes and reopens panels, but never the script', () => {
   expect(tabs(openPanel(openPanel(closed, 'notes', 'a'), 'details', 'b'))).toEqual(['script', 'notes+details']);
 });
 
+test('the outline opens just above the script', () => {
+  expect(tabs(openPanel(writing, 'outline', 'a'))).toEqual(['scenes', 'outline', 'script', 'details+notes']);
+  const { groups } = arrange(openPanel(writing, 'outline', 'a'), area);
+  const [, outline, script] = groups;
+  expect(outline!.x).toBe(script!.x);
+  expect(outline!.width).toBe(script!.width);
+  expect(outline!.height).toBeLessThan(script!.height / 2);
+});
+
 test('resizes only the two neighbours, and never past a usable size', () => {
   const [first] = arrange(writing, area).handles;
   const width = (dock: Dock) => arrange(dock, area).groups.map((group) => Math.round(group.width));
@@ -75,6 +84,6 @@ test('a damaged layout is ignored', () => {
 test('a saved workspace can replace a built-in one', () => {
   const mine = { name: 'Review', dock: writing };
   const all = allWorkspaces([mine, { name: 'Mine', dock: writing }]);
-  expect(all.map(({ name }) => name)).toEqual(['Writing', 'Planning', 'Review', 'Side by Side', 'Mine']);
-  expect(all[2]).toBe(mine);
+  expect(all.map(({ name }) => name)).toEqual(['Writing', 'Planning', 'Outline', 'Review', 'Side by Side', 'Mine']);
+  expect(all[3]).toBe(mine);
 });

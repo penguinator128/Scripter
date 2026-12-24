@@ -100,7 +100,7 @@ Hover over any icon to see its shortcut.
   - Drag a tab to move a panel, or drag the line between two to resize them
   - Open and close them from **View → Panels**
 - **Workspaces**, at the top right
-  - **Writing** for the script, **Planning** for the node board and shot list, **Review** for checking
+  - **Writing** for the script, **Planning** for the node board and shot list, **Outline** for your story by length, and **Review** for checking
   - Save your own layout with **Save Workspace**
 
 ### Clean up rough notes
@@ -112,15 +112,38 @@ Hover over any icon to see its shortcut.
 4. Check the before and after, untick anything you don't want, then click **Apply**
    - A backup is saved first, and one Undo puts it all back
 
-### Plan your scenes
+### Plan your story
 
-- **Scenes** lists every scene. Click one to go there, drag to reorder, and filter by tag, status or character.
-- **Node Board** shows every scene as a node
-  - Click a node to go to its scene
-  - Drag from the dot on its right to connect it to another
-  - Double-click an empty space to add an idea
-  - Moving nodes doesn't change your script. **Apply Board Order** does, after showing you the new order.
+- **Scenes** lists every scene. Click one to go there, drag to reorder, and filter by tag, status, storyline or character.
 - **Tracker** counts pages and scenes, and shows where each character and location appears
+
+**Node Board** is for ideas, beats, shots, scenes, characters, notes and pictures
+
+1. Choose what to add, such as **Idea**, then click as many times as you like
+   - Or press its letter, such as **I** for an idea, **B** for a beat or **S** for a shot. **Escape** stops.
+   - **Tab** adds the next one, already joined up, so shot → idea → shot → idea takes a few seconds
+2. Drag from the dot on a card's right to join it to another. The lines find their own way around things.
+3. Drag a **Rectangle** or **Circle** around things to group them in a coloured area, or **Draw** any shape you like
+   - Moving an area moves everything in it
+4. If the lines get tangled, press **Tidy** in the corner
+   - It moves as little as it can, and leaves areas and locked cards alone
+5. Moving cards doesn't change your script. **Apply Board Order** does, after showing you the new order.
+
+**Beats** are the things that happen in your story, before they're written
+
+- They have a board of their own, as cards or a **List**. Each one has a title, what happens, a colour, a picture and a page goal.
+- **Send to Script** turns one into a scene, with your notes attached
+
+**Outline** shows your whole story by length: acts, scenes and beats, with a lane for each storyline
+
+- Click an empty space under a scene to add a beat or start an act, or to put that scene in a storyline
+- Drag a scene to try it somewhere else. Your script only changes if you choose **Change the Script**.
+- Drag the end of a beat you haven't written yet to change its page goal
+
+**Storylines** are the threads of your story, such as one for each main character
+
+- Click a storyline's name in the outline to follow it. Everything else fades, on the board, in your scenes and in the script.
+- Your acts, beats and storylines run down the side of the page while you write. **View → Structure Lines** hides them.
 
 ### Plan your shots
 
@@ -195,7 +218,7 @@ Hover over any icon to see its shortcut.
 
 - Open a Final Draft (`.fdx`) or Fountain file with **File → Import**. It opens as a new script, and the original file isn't touched.
 - Save one with **File → Export**
-- These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board and shot list stay in your `.scripter` file.
+- These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board, outline and shot list stay in your `.scripter` file.
 
 ### Where your work is kept
 

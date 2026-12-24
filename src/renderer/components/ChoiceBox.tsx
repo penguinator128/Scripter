@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { Choice } from '../../shared/script/shot-list';
+import { afterPress } from '../press';
 
 /** What "Custom…" says it is. It's never something you could have written. */
 const custom = '\u0000custom';
@@ -52,8 +53,11 @@ export function ChoiceBox(props: {
           }}
           onBlur={({ target }) => {
             const written = target.value.trim();
-            if (!isCancelled.current && written && written !== value) onWrite(written);
-            setWriting(false);
+            const isNew = !isCancelled.current && written && written !== value;
+            afterPress(() => {
+              if (isNew) onWrite(written);
+              setWriting(false);
+            });
           }}
         />
       </>

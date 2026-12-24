@@ -26,6 +26,15 @@ export const builtInWorkspaces: Workspace[] = [
     ),
   },
   {
+    name: 'Outline',
+    dock: split(
+      'row',
+      [group('left', 'scenes'), 0.165],
+      [split('column', [group('top', 'outline'), 0.3], [group('main', 'script'), 0.7]), 0.635],
+      [group('right', 'details', 'notes'), 0.2],
+    ),
+  },
+  {
     name: 'Review',
     dock: split(
       'row',

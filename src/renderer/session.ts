@@ -13,13 +13,16 @@ import { newId } from '../shared/id';
 import type { PanelName } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
 import type { Preferences } from '../shared/preferences';
+import type { Move } from '../shared/script/plan';
 import { count } from '../shared/script/scenes';
 import { settingsOf } from '../shared/script/schema';
+import type { BoardView } from './board-view';
 import type { CastView } from './cast-view';
 import { type Pasted, ScriptEditor, type ScriptMenu } from './editor/script-editor';
 import type { ToneReach } from './editor/tone-commands';
 import type { Inspected } from './inspected';
 import { type ItemView, startingItemView } from './item-view';
+import type { OutlineZoom } from './outline-zoom';
 import { addPictures, pictureBytes } from './pictures';
 import { Store } from './store';
 
@@ -50,8 +53,20 @@ export class Session {
   readonly castView = new Store<CastView>('characters');
   /** The node board that's open, by its ID. */
   readonly board = new Store('');
+  /** How the boards are being used. */
+  readonly boardView = new Store<BoardView>({ isSnapping: true, isList: false });
+  /** The storyline you're following. Everything that isn't in it fades. */
+  readonly following = new Store<string | null>(null);
+  /** What you've dragged somewhere new in the outline or the list of beats, before the script changes to match. */
+  readonly proposed = new Store<Move[]>([]);
   /** A node to pick and bring into view, once the board's in front. */
   readonly nodeToShow = new Store<string | null>(null);
+  /** A scene or a beat you've just gone to, for the board and the outline to bring into view. */
+  readonly stepToShow = new Store<{ id: string } | null>(null);
+  /** A beat or an act you've just added, by its ID, so the Inspector's ready for its name. */
+  readonly toName = new Store<string | null>(null);
+  /** How far the outline's zoomed in. */
+  readonly outlineZoom = new Store<OutlineZoom>(null);
   /** Set while there's a small box beside the script for saying how something's said. */
   readonly toneBox = new Store<{ reach: ToneReach; writeIn?: 'above' | 'below' } | null>(null);
   /** Called when you've pasted something that could be formatted. */
@@ -189,6 +204,9 @@ export class Session {
     const next = this.#edit(doc, this.index.value.scripts.find((one) => one.id === id)!);
     this.#changeIndex({ open: id }, false);
     this.inspected.set({ kind: 'cursor' });
+    // Another script has its own plan.
+    this.following.set(null);
+    this.proposed.set([]);
     this.editing.set(next);
     before.close();
   }

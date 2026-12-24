@@ -1,6 +1,7 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import type { Command } from '../../shared/commands';
 import { formatEighths, type SceneLength } from '../../shared/script/layout';
+import { type Storyline, storylineName } from '../../shared/script/plan';
 import type { Scene } from '../../shared/script/scenes';
 import { type LabelColour, labelColours, statuses } from '../../shared/script/schema';
 import type { App } from '../app';
@@ -11,8 +12,9 @@ import { CommandButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
+import { useFollowed } from './storyline-parts';
 
-const noFilters = { character: '', location: '', label: '', status: '', tag: '' };
+const noFilters = { character: '', location: '', label: '', status: '', storyline: '', tag: '' };
 type Filters = typeof noFilters;
 
 const tagsOf = ({ info, noticed }: Scene) => [...new Set([...info.tags, ...noticed])];
@@ -29,13 +31,17 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
   /** The scene the dragged one would land in front of. Null means the end. */
   const [target, setTarget] = useState<string | null | undefined>(undefined);
   const list = useRef<HTMLOListElement>(null);
+  const followed = useFollowed(session);
+  const storylines = settings.storylines.map((line, index) => ({ ...line, name: storylineName(line, index) }));
+  const storylinesOf = ({ info }: Scene) => storylines.filter(({ id }) => info.storylines.includes(id));
 
   const labelName = (label: LabelColour | null) =>
     label ? settings.labelNames[label]?.trim() || capitalise(label) : '';
 
   const isShown = (scene: Scene) => {
     const { info } = scene;
-    const text = [scene.number, scene.heading, info.synopsis, info.notes, labelName(info.label), ...tagsOf(scene), ...scene.characters];
+    const lines = storylinesOf(scene).map(({ name }) => name);
+    const text = [scene.number, scene.heading, info.synopsis, info.notes, labelName(info.label), ...tagsOf(scene), ...scene.characters, ...lines];
     if (!text.join('\n').toLowerCase().includes(search.trim().toLowerCase())) return false;
     if (!filters) return true;
     return (
@@ -43,6 +49,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
       (!filters.location || scene.location === filters.location) &&
       (!filters.label || info.label === filters.label) &&
       (!filters.status || info.status === filters.status) &&
+      (!filters.storyline || info.storylines.includes(filters.storyline)) &&
       (!filters.tag || tagsOf(scene).includes(filters.tag))
     );
   };
@@ -108,6 +115,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           {filter('location', 'Location', same(unique(scenes.map(({ location }) => location))))}
           {filter('label', 'Label', labelColours.map((label) => [label, labelName(label)]))}
           {filter('status', 'Status', same([...statuses]))}
+          {storylines.length > 0 && filter('storyline', 'Storyline', storylines.map(({ id, name }) => [id, name]))}
           {filter('tag', 'Tag', same(unique(scenes.flatMap(tagsOf))))}
           <button onClick={() => setFilters(noFilters)}>Clear</button>
         </div>
@@ -140,6 +148,8 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
             length={layout.scenes.get(scene.id)}
             page={layout.labels[(layout.scenes.get(scene.id)?.page ?? 1) - 1]!}
             labelName={labelName(scene.info.label)}
+            storylines={storylinesOf(scene)}
+            isFaded={followed !== null && !scene.info.storylines.includes(followed.id)}
             isCurrent={scene.id === current?.id}
             isDragged={scene.id === dragged}
             isTarget={scene.id === target}
@@ -188,6 +198,9 @@ function SceneItem(props: {
   length: SceneLength | undefined;
   page: string;
   labelName: string;
+  storylines: Storyline[];
+  /** It isn't in the storyline you're following. */
+  isFaded: boolean;
   isCurrent: boolean;
   isDragged: boolean;
   isTarget: boolean;
@@ -196,7 +209,7 @@ function SceneItem(props: {
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
-  const { scene, length, labelName } = props;
+  const { scene, length, labelName, storylines } = props;
   const { info } = scene;
   return (
     <li
@@ -205,6 +218,7 @@ function SceneItem(props: {
         props.isDragged && 'dragged',
         props.isTarget && 'drop-before',
         scene.omitted && 'omitted-scene',
+        props.isFaded && 'faded',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -227,10 +241,19 @@ function SceneItem(props: {
         <span className="number">{scene.number}</span>
         <span className="heading">{scene.heading || 'Untitled scene'}</span>
         {info.synopsis && <span className="synopsis">{info.synopsis}</span>}
-        <span className="facts">
-          {scene.omitted ? 'Omitted' : length && `Page ${props.page} · ${formatEighths(length.eighths)} pg`}
-          {info.status && ` · ${info.status}`}
+        <span className="scene-facts">
+          <span>
+            {scene.omitted ? 'Omitted' : length && `Page ${props.page} · ${formatEighths(length.eighths)} pg`}
+            {info.status && ` · ${info.status}`}
+          </span>
           {labelName && <span className="label">{labelName}</span>}
+          {storylines.length > 0 && (
+            <span className="dots" data-tip={storylines.map(({ name }) => name).join(', ')} data-tip-hint="The storylines it’s in">
+              {storylines.map(({ id, name, colour }) => (
+                <span key={id} className="dot" role="img" aria-label={name} data-label={colour ?? ''} />
+              ))}
+            </span>
+          )}
         </span>
         {tagsOf(scene).length > 0 && (
           <span className="chips">

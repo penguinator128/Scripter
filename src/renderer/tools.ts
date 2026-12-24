@@ -23,8 +23,8 @@ const icons: Partial<Record<Command, IconName>> = {
   spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history',
   'save-workspace': 'layout', 'reset-workspace': 'layout', 'fill-window': 'expand', 'next-panel': 'forward', 'previous-panel': 'back',
   'panel-scenes': 'scenes', 'panel-details': 'details', 'panel-notes': 'note', 'panel-tracker': 'tracker',
-  'panel-checks': 'check', 'panel-shots': 'shots', 'panel-storyboard': 'storyboard', 'panel-characters': 'people', 'panel-elements': 'umbrella', 'panel-board': 'nodes', 'panel-revisions': 'revision', 'panel-beside': 'beside',
-  focus: 'focus', 'dark-page': 'moon', 'page-view': 'pages', typewriter: 'typewriter', 'light-theme': 'sun',
+  'panel-checks': 'check', 'panel-shots': 'shots', 'panel-storyboard': 'storyboard', 'panel-characters': 'people', 'panel-elements': 'umbrella', 'panel-board': 'nodes', 'panel-outline': 'outline', 'panel-revisions': 'revision', 'panel-beside': 'beside',
+  focus: 'focus', 'dark-page': 'moon', 'page-view': 'pages', typewriter: 'typewriter', 'show-structure': 'structure', 'light-theme': 'sun',
   'zoom-in': 'bigger', 'zoom-out': 'smaller', 'zoom-reset': 'text-size', 'zoom-fit': 'fit', 'all-tools': 'grid',
 };
 

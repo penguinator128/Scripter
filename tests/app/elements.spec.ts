@@ -75,10 +75,9 @@ test('tagging some words puts them on the list, and offers to tag the others', a
   await expect(page.locator('.desk')).toHaveAttribute('data-tags', 'true');
   await clickMenu(opened, 'View > Tag Colours');
   await expect(page.locator('.desk')).not.toHaveAttribute('data-tags');
+  await expect.poll(async () => settingsOf(await savedScript(opened)).itemCategories.at(-1)!.name).toBe('Breakables');
   await expect.poll(async () => tagsIn(await savedScript(opened)).map(({ text }) => text)).toEqual(['red umbrella', 'red umbrella', 'red umbrella']);
-  const doc = await savedScript(opened);
-  expect(settingsOf(doc).items.map(({ name }) => name)).toEqual(['red umbrella']);
-  expect(settingsOf(doc).itemCategories.at(-1)!.name).toBe('Breakables');
+  expect(settingsOf(await savedScript(opened)).items.map(({ name }) => name)).toEqual(['red umbrella']);
 });
 
 test('the Elements list can be filled in, sorted, searched and jumped from', async ({ openFile }) => {

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { afterPress } from '../press';
 
 export const startingTags = ['VO', 'Flashback', 'Dream', 'Montage', 'Location', 'Stunt', 'Night shoot', 'Extras'];
 
@@ -42,7 +43,7 @@ export function TagBox(props: { tags: string[]; noticed: string[]; known: string
           event.preventDefault();
           add(text);
         }}
-        onBlur={() => add(text)}
+        onBlur={() => afterPress(() => add(text))}
       />
       <datalist id={id}>
         {known.filter((tag) => !has(tag)).map((tag) => (

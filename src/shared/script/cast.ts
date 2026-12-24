@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { itemFinder } from '../film/items';
 import {
-  aboutPerson, aboutPlace, type Heard, isCast, isPlaceWrittenAbout, isWrittenAbout, pageFinder, type Person, type Place, type Relationship,
+  aboutPerson, aboutPlace, type Heard, heardChoices, isCast, isPlaceWrittenAbout, isWrittenAbout, pageFinder, type Person, type Place, type Relationship,
   type Setting,
 } from '../film/people';
 import { characterName, parseHeading, type Scene } from './scenes';
@@ -24,6 +24,10 @@ export interface Character {
   /** False when you've written about them or connected them to somebody, but they aren't in this script. */
   isHere: boolean;
 }
+
+/** The few words that go under somebody's name. */
+export const shortDetails = ({ about, heard }: Character): string =>
+  [about.actor || about.voiceActor, about.age, heard === 'voice' ? heardChoices.voice : ''].map((one) => one.trim()).filter(Boolean).join(' · ');
 
 const casts = new WeakMap<Node, Character[]>();
 

@@ -22,7 +22,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
     icon: 'pages',
     usual: startingWith(
       'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark', 'newShotLayout', 'newFrame', 'newCategories',
-      'pageView', 'darkPage', 'showShots', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
+      'pageView', 'darkPage', 'showShots', 'showStructure', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
       'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'offerTones', 'autoTag', 'smartQuotes', 'checksOff',
     ),
     keeps: 'The script that’s open and your dictionary stay as they are.',
@@ -120,6 +120,12 @@ export function writingSection({ app, session, preferences, change }: Details): 
             hint: 'A coloured marker for each one, next to the lines it covers. Only on screen.',
             words: 'shot markers markings lines cover colour',
             control: switchFor(preferences.showShots, (showShots) => change({ showShots })),
+          },
+          {
+            name: 'Structure lines beside the script',
+            hint: 'Your acts, beats and storylines, down the side of the page. Only on screen.',
+            words: 'act beat storyline outline arc lines',
+            control: switchFor(preferences.showStructure, (showStructure) => change({ showStructure })),
           },
           {
             name: 'Colour the words I’ve tagged',

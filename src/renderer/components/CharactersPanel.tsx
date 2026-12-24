@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { settingChoices } from '../../shared/film/people';
-import type { Character, Location } from '../../shared/script/cast';
+import { type Character, type Location, shortDetails } from '../../shared/script/cast';
 import { hasVoiceoverMark } from '../../shared/script/scenes';
 import type { App } from '../app';
 import { castViews } from '../cast-view';
@@ -11,7 +11,7 @@ import { useStore } from '../store';
 import { CharacterMap } from './CharacterMap';
 import { formatCount } from './format';
 import { Icon } from './Icon';
-import { AddByName, addToBoard, Segments, shortDetails, tidyName, useCast } from './people-parts';
+import { AddByName, addToBoard, Segments, tidyName, useCast } from './people-parts';
 import { Portrait } from './Portrait';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 

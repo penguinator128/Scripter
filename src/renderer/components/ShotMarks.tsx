@@ -1,4 +1,3 @@
-import type { EditorView } from 'prosemirror-view';
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { giveLanes } from '../../shared/script/lanes';
 import { type Place, placeShot, type Shot } from '../../shared/script/shots';
@@ -7,6 +6,7 @@ import { linesBetween, moveEnds } from '../editor/shot-commands';
 import type { Session } from '../session';
 import { changeShotList, isDraggingWords, linkDragged, openShot, shotMenu, shotName } from '../shots';
 import { formatCount } from './format';
+import { lineElement, scrollNear } from './page-parts';
 import { PopupMenu } from './PopupMenu';
 import { shotDrag, useShots } from './shot-parts';
 
@@ -291,19 +291,4 @@ export function ShotMarks({ app, session }: { app: App; session: Session }) {
       )}
     </div>
   );
-}
-
-/** A line on the page. Knowing where it starts saves looking through the whole script for it. */
-function lineElement(view: EditorView, id: string, pos?: number): Element | null {
-  const there = pos === undefined ? null : view.nodeDOM(pos);
-  if (there instanceof HTMLElement && there.dataset.id === id) return there;
-  return view.dom.querySelector(`.line[data-id="${id}"]`);
-}
-
-/** Keeps the page moving while you drag near its top or bottom. */
-function scrollNear(desk: Element, clientY: number): void {
-  const { top, bottom } = desk.getBoundingClientRect();
-  const edge = 36;
-  const past = clientY < top + edge ? clientY - top - edge : clientY > bottom - edge ? clientY - bottom + edge : 0;
-  if (past) desk.scrollBy({ top: past / 2 });
 }

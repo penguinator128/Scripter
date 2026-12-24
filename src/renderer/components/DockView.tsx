@@ -18,7 +18,7 @@ import type { App } from '../app';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { BesidePanel } from './BesidePanel';
-import { BoardPanel } from './BoardPanel';
+import { BoardPanel } from './board/BoardPanel';
 import { CharactersPanel } from './CharactersPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { Desk } from './Desk';
@@ -26,6 +26,7 @@ import { ElementsPanel } from './ElementsPanel';
 import { Inspector } from './inspector/Inspector';
 import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
+import { OutlinePanel } from './outline/OutlinePanel';
 import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
 import { ShotsPanel } from './ShotsPanel';
@@ -45,6 +46,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   characters: CharactersPanel,
   elements: ElementsPanel,
   board: BoardPanel,
+  outline: OutlinePanel,
   beside: BesidePanel,
 };
 

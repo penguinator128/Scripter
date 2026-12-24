@@ -3,10 +3,12 @@ import type { EditorState } from 'prosemirror-state';
 import { choiceFor, elementChoices } from '../../../shared/script/elements';
 import { characterName, findNode } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
+import { actName, storylineName } from '../../../shared/script/plan';
 import type { App } from '../../app';
 import { tagAt } from '../../editor/tag-commands';
 import { currentLine } from '../../editor/typing';
 import type { Inspected } from '../../inspected';
+import { knownIn } from '../../known';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { useItems } from '../item-parts';
@@ -20,6 +22,7 @@ import { LineSection, SeveralLines } from './LineSection';
 import { LocationPage } from './LocationPage';
 import { Overview } from './Overview';
 import { CharacterSection } from './PeopleSections';
+import { ActSection, BeatSection, StorylineSection, useActs } from './PlanSections';
 import { SceneSection } from './SceneSection';
 import { ShotSection } from './ShotSection';
 
@@ -30,12 +33,15 @@ export interface PartProps {
 
 /** Everything about whatever you've clicked. In the script, that's the line you're on and its scene. */
 export function Inspector({ app, session }: PartProps) {
-  const { scenes } = useStore(session.editor.snapshot);
+  const snapshot = useStore(session.editor.snapshot);
+  const { scenes } = snapshot;
+  const known = knownIn(snapshot);
   const inspected = useStore(session.inspected);
   const board = useBoard(session, 'board' in inspected ? inspected.board : null);
   const { shots } = useShots({ app, session });
   const { items } = useItems(session);
   const { cast, locations } = useCast(session);
+  const acts = useActs(session);
   const shared = { app, session };
 
   // Anything that's since been deleted leaves the Inspector following the cursor.
@@ -104,14 +110,46 @@ export function Inspector({ app, session }: PartProps) {
         </Parts>
       );
     }
+    case 'beat': {
+      const beat = known.beats.get(inspected.id);
+      if (!beat) break;
+      const { scene } = beat;
+      return (
+        <Parts {...shared} path={[[beat.title.trim() || 'Beat']]}>
+          <BeatSection key={`beat ${beat.id}`} {...shared} beat={beat} />
+          {scene && <SceneSection key={`scene ${scene.id}`} {...shared} scene={scene} />}
+        </Parts>
+      );
+    }
+    case 'act': {
+      const index = acts.findIndex(({ id }) => id === inspected.id);
+      if (index < 0) break;
+      return (
+        <Parts {...shared} path={[[actName(acts[index]!, index)]]}>
+          <ActSection key={inspected.id} {...shared} act={acts[index]!} />
+        </Parts>
+      );
+    }
+    case 'storyline': {
+      const { storylines } = snapshot.settings;
+      const index = storylines.findIndex(({ id }) => id === inspected.id);
+      if (index < 0) break;
+      return (
+        <Parts {...shared} path={[[storylineName(storylines[index]!, index)]]}>
+          <StorylineSection key={inspected.id} {...shared} storyline={storylines[index]!} index={index} />
+        </Parts>
+      );
+    }
     case 'node': {
       const node = board?.nodes.find(({ id }) => id === inspected.id);
       if (!board || !node) break;
-      const scene = node.kind === 'scene' ? scenes.find(({ id }) => id === node.link) : undefined;
+      const beat = node.kind === 'beat' ? known.beats.get(node.link ?? '') : undefined;
+      const scene = beat ? beat.scene : node.kind === 'scene' ? scenes.find(({ id }) => id === node.link) : undefined;
       const shot = node.kind === 'shot' ? shots.find(({ line }) => line !== null && line === node.link) : undefined;
       const person = node.kind === 'character' ? cast.find(({ name }) => name === characterName(node.text)) : undefined;
       return (
-        <Parts {...shared} path={[[board.name], [nodeName(node, scenes)]]}>
+        <Parts {...shared} path={[[board.name], [nodeName(node, known)]]}>
+          {beat && <BeatSection key={`beat ${beat.id}`} {...shared} beat={beat} />}
           <NodeSection key={node.id} {...shared} board={board} node={node} />
           {scene && <SceneSection key={`scene ${scene.id}`} {...shared} scene={scene} />}
           {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}
@@ -132,7 +170,7 @@ export function Inspector({ app, session }: PartProps) {
       const frame = board?.frames.find(({ id }) => id === inspected.id);
       if (!board || !frame) break;
       return (
-        <Parts {...shared} path={[[board.name], [frame.name || 'Frame']]}>
+        <Parts {...shared} path={[[board.name], [frame.name || 'Area']]}>
           <FrameSection key={frame.id} {...shared} board={board} frame={frame} />
         </Parts>
       );
@@ -152,21 +190,23 @@ function Parts({ app, session, path, children }: PartProps & { path: Step[]; chi
   return (
     <div className="inspector">
       <nav aria-label="Where this is">
-        {steps.map(([name, goes], index) =>
-          goes && index < steps.length - 1 ? (
-            <span key={index}>
-              <button className="link" onClick={() => app.inspect(goes)}>
+        <span className="trail">
+          {steps.map(([name, goes], index) =>
+            goes && index < steps.length - 1 ? (
+              <span key={index}>
+                <button className="link" onClick={() => app.inspect(goes)}>
+                  {name}
+                </button>
+                <span className="quiet"> › </span>
+              </span>
+            ) : (
+              <span key={index} aria-current="true">
                 {name}
-              </button>
-              <span className="quiet"> › </span>
-            </span>
-          ) : (
-            <span key={index} aria-current="true">
-              {name}
-              {index < steps.length - 1 && <span className="quiet"> › </span>}
-            </span>
-          ),
-        )}
+                {index < steps.length - 1 && <span className="quiet"> › </span>}
+              </span>
+            ),
+          )}
+        </span>
         {inspected.kind !== 'cursor' && (
           <button className="link" data-tip="Follow the cursor again" onClick={() => app.inspect({ kind: 'cursor' })}>
             Back to Your Line
