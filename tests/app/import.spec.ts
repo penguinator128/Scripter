@@ -153,17 +153,25 @@ test('a scanned PDF says so, and can still be read', async ({ openFile }) => {
 test('old kinds of scan are drawn too, and so are symbols, with nothing from the internet', async ({ openFile }) => {
   const opened = await openFile(mine());
   const { page } = opened;
+  const said: string[] = [];
+  page.on('console', (message) => said.push(message.text()));
+  page.on('pageerror', ({ message }) => said.push(message));
+  page.on('requestfailed', (request) => said.push(`${request.url()} failed`));
   await chooseFile(opened, file('Oddities.pdf', await printOddities()), () => clickMenu(opened, 'File > Import…'));
   await page.getByRole('dialog').getByRole('button', { name: 'Open for Reference' }).click();
   const pages = page.locator('.pdf-page');
   await expect(pages).toHaveCount(3);
-  const said: string[] = [];
-  page.on('console', (message) => said.push(message.text()));
   /** Whether a page's middle looks different from its corner, or else what's known about why it doesn't. */
   const look = async (index: number) => {
-    const state = await pages.nth(index).evaluate((page) => {
+    const state = await pages.nth(index).evaluate(async (page) => {
       const canvas = page.querySelector('canvas');
-      if (!canvas) return page.textContent || 'Not drawn yet';
+      if (!canvas) {
+        const isMoving = await Promise.race([new Promise((done) => requestAnimationFrame(() => done(true))), new Promise((done) => setTimeout(done, 500, false))]);
+        const loaded = performance.getEntriesByType('resource').map(({ name, duration }) => `${name.split('/').at(-1)} ${Math.round(duration)} ms`);
+        const { top, bottom } = page.getBoundingClientRect();
+        const about = { busy: page.ariaBusy, isMoving, visible: document.visibilityState, top, bottom, loaded: loaded.slice(-8), text: page.textContent };
+        return `Not drawn yet: ${JSON.stringify(about)}`;
+      }
       const at = (part: number) => canvas.getContext('2d')!.getImageData(canvas.width * part, canvas.height * part, 1, 1).data[0]!;
       return Math.abs(at(0.5) - at(0.05)) > 200 ? 'Drawn' : `Blank: ${at(0.5)} and ${at(0.05)}`;
     });

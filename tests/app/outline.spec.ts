@@ -110,7 +110,10 @@ test('storylines are lanes you can name, colour and fill in', async ({ openFile 
   const { page, row, block } = await openOutline(opened);
   const lines = async () => listScenes(await savedScript(opened)).map(({ info }) => info.storylines.length);
   const yard = await boxOf(block('Scenes', '2. EXT. YARD - DAY'));
-  const lane = async (name: string) => (await boxOf(row(name)));
+  const lane = async (name: string) => {
+    await row(name).scrollIntoViewIfNeeded();
+    return boxOf(row(name));
+  };
 
   // A click under a scene puts it in.
   const dog = await lane('The lost dog');

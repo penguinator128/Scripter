@@ -108,8 +108,8 @@ export function SelectionTools(props: {
   link: BoardLink | undefined;
   nodes: BoardNode[];
   area: BoardFrame | undefined;
-  /** Where the cards that are picked are, inside the board. Null while something's being dragged. */
-  places: Box[] | null;
+  /** Where what's picked is, inside the board, and everything else. Null while something's being dragged. */
+  places: { picked: Box[]; others: Box[] } | null;
   isReshaping: boolean;
   isBeatBoard: boolean;
   /** Beats that aren't in the script yet. */
@@ -133,29 +133,33 @@ export function SelectionTools(props: {
   const name = (colour: LabelColour) => labelNames[colour] || colour[0]!.toUpperCase() + colour.slice(1);
   const bar = useRef<HTMLDivElement>(null);
   const isLow = useRef(false);
-  // On a small board it moves out of the way of what you've just picked: to the bottom, or else beside it.
+  // On a small board it moves out of the way of what you've just picked: to the bottom, or else beside
+  // it. It keeps off the other cards too, if there's anywhere that does.
   useLayoutEffect(() => {
     if (!places) return;
+    const { picked, others } = places;
     const tools = bar.current!;
     const board = tools.parentElement!.getBoundingClientRect();
     const rooms = {
-      left: Math.min(board.width, ...places.map(({ x }) => x)),
-      right: board.width - Math.max(0, ...places.map(({ x, width }) => x + width)),
+      left: Math.min(board.width, ...picked.map(({ x }) => x)),
+      right: board.width - Math.max(0, ...picked.map(({ x, width }) => x + width)),
     };
-    /** Puts it somewhere, and says how much of it would be cut off, or null if it's in the way. */
+    /** Puts it somewhere, and says how bad that is: covering what's picked is worst, then being cut off, then covering a card. */
     const put = (spot: string) => {
       tools.className = `board-tools ${spot}`.trimEnd();
       tools.style.setProperty('--room', spot === 'left' || spot === 'right' ? `${rooms[spot]}px` : null);
       const { left, top, width, height } = tools.getBoundingClientRect();
-      const y = top - board.top;
-      const isInTheWay = places.some((box) => overlaps({ x: left - board.left, y, width, height }, box));
-      return isInTheWay ? null : Math.max(0, -y, y + height - board.height);
+      const here = { x: left - board.left, y: top - board.top, width, height };
+      const covers = (boxes: Box[]) => boxes.filter((box) => overlaps(here, box)).length;
+      return (covers(picked) > 0 ? 1e6 : 0) + Math.max(0, -here.y, here.y + height - board.height) * 100 + covers(others);
     };
-    let best = { spot: '', missing: Infinity };
+    let best = { spot: '', harm: Infinity };
     for (const spot of [...(isLow.current ? ['below', ''] : ['', 'below']), ...(rooms.left > rooms.right ? ['left', 'right'] : ['right', 'left'])]) {
-      const missing = put(spot);
-      if (missing !== null && missing < best.missing) best = { spot, missing };
-      if (missing === 0) break;
+      // It's tidiest across the top or the bottom, so it's only beside things when it has to be.
+      if (best.harm < 100 && (spot === 'left' || spot === 'right')) break;
+      const harm = put(spot);
+      if (harm < best.harm) best = { spot, harm };
+      if (harm === 0) break;
     }
     put(best.spot);
     isLow.current = best.spot === 'below';

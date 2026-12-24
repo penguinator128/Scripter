@@ -145,6 +145,16 @@ export function BoardCanvas(props: {
     return [label, title, text, scene?.info.synopsis, ...(scene?.characters ?? [])].join('\n').toLowerCase().includes(wanted);
   };
   const isIn = (id: string, storyline: string) => faces.get(id)!.storylines.includes(storyline);
+  /** Where the cards are on screen. What's in an area counts as picked when the area is. */
+  const placesOnScreen = () => {
+    const { zoom, ...by } = canvas.view;
+    const main = new Set([...selected, ...(onlyArea ? insideOf(filled, onlyArea, heights) : [])]);
+    const boxOf = ({ id }: BoardNode) => {
+      const { x, y, width, height } = boxes.get(id)!;
+      return { x: x * zoom + by.x, y: y * zoom + by.y, width: width * zoom, height: height * zoom };
+    };
+    return { picked: nodes.filter(({ id }) => main.has(id)).map(boxOf), others: nodes.filter(({ id }) => !main.has(id)).map(boxOf) };
+  };
 
   /** The words in a card's text box. A beat's title is its first row. */
   const wordsOf = (node: BoardNode): string => {
@@ -799,15 +809,7 @@ export function BoardCanvas(props: {
             link={onlyLink}
             nodes={picked}
             area={onlyArea}
-            places={
-              drag
-                ? null
-                : picked.map(({ id }) => {
-                    const { x, y, width, height } = boxes.get(id)!;
-                    const { zoom, ...by } = canvas.view;
-                    return { x: x * zoom + by.x, y: y * zoom + by.y, width: width * zoom, height: height * zoom };
-                  })
-            }
+            places={drag ? null : placesOnScreen()}
             isReshaping={reshaping !== null}
             isBeatBoard={Boolean(saved.hasAllBeats)}
             waiting={picked.flatMap(({ kind, link }) => (kind === 'beat' && link && !known.beats.get(link)?.scene ? [link] : []))}

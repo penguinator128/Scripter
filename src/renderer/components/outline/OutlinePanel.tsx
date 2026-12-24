@@ -34,7 +34,8 @@ type Drag = { startX: number; startY: number; x: number; hasMoved: boolean } & (
       /** The storyline it's been dragged on to. */
       lane: string | null;
     }
-  | { kind: 'goal'; id: string; was: number; goal: number }
+  /** The size stays as it was, so the end of the beat stays under the pointer when the whole story's fitted in. */
+  | { kind: 'goal'; id: string; was: number; goal: number; size: number }
   /** Somewhere with nothing there yet, or the page numbers. */
   | { kind: 'space'; row: string; id: string }
 );
@@ -74,7 +75,7 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
   const story = storyNow(session, moves);
   const spans = lengthsOf(story, plan, lengths);
   const steps = new Map([...spans.scenes, ...spans.beats].map((span) => [span.id, span]));
-  const size = sizeOf(zoom, room, spans.end);
+  const size = drag?.kind === 'goal' ? drag.size : sizeOf(zoom, room, spans.end);
   const written = beatsByScene(plan);
   const acts = story.flatMap(({ kind, id }) => (kind === 'act' ? [plan.find((item): item is Act => item.kind === 'act' && item.id === id)!] : []));
   const order = story.filter(({ kind }) => kind !== 'act');
@@ -263,7 +264,7 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
     const grip = target.closest<HTMLElement>('[data-grip]')?.dataset.grip;
     if (grip === 'goal') {
       const was = steps.get(step)!.to - steps.get(step)!.from;
-      return begin({ kind: 'goal', id: step, was, goal: was, ...start });
+      return begin({ kind: 'goal', id: step, was, goal: was, size, ...start });
     }
     const ids = row === 'acts' && grip !== 'start' ? stepsOfAct(story, step).map(({ id }) => id) : [step];
     begin({ kind: 'move', row, step, ids, gap: null, lane: null, ...start });

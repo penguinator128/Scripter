@@ -68,7 +68,7 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
   const picture = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [isNear, setIsNear] = useState(false);
-  const [isBroken, setIsBroken] = useState(false);
+  const [state, setState] = useState<'waiting' | 'drawn' | 'broken'>('waiting');
 
   useEffect(() => {
     // On a busy computer it can hear about several changes at once. The last one is how things are now.
@@ -97,12 +97,12 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
       stop = () => drawing.cancel();
       await drawing.promise;
       picture.current?.replaceChildren(canvas);
-      setIsBroken(false);
+      setState('drawn');
     };
     const giveUp = (error: unknown) => {
       if (!isWanted) return;
       console.warn(`Page ${number} couldn't be drawn.`, error);
-      setIsBroken(true);
+      setState('broken');
     };
     // While you're resizing, the last picture stretches until you stop.
     const timer = setTimeout(() => void draw().catch(giveUp), picture.current!.hasChildNodes() ? 120 : 0);
@@ -130,14 +130,15 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
       layer?.cancel();
       container.replaceChildren();
       picture.current?.replaceChildren();
+      setState('waiting');
     };
   }, [isNear, pdf, number]);
 
   return (
-    <section ref={element} className="pdf-page" aria-label={`Page ${number}`} style={{ width: size.width * scale, height: size.height * scale }}>
+    <section ref={element} className="pdf-page" aria-label={`Page ${number}`} aria-busy={isNear && state === 'waiting'} style={{ width: size.width * scale, height: size.height * scale }}>
       <div ref={picture} aria-hidden="true" />
       <div ref={words} className="pdf-words" />
-      {isBroken && <p className="quiet">This page couldn’t be drawn, but the rest of the file’s fine.</p>}
+      {state === 'broken' && <p className="quiet">This page couldn’t be drawn, but the rest of the file’s fine.</p>}
     </section>
   );
 }

@@ -12,7 +12,6 @@ const middleOf = async (locator: Locator): Promise<Point> => {
   const { x, y, width, height } = (await locator.boundingBox())!;
   return { x: x + width / 2, y: y + height / 2 };
 };
-/** Everything's kept inside the smallest screen these tests run on, which is 1024 by 768. */
 const drag = async (page: Page, points: Point[]) => {
   await page.mouse.move(points[0]!.x, points[0]!.y);
   await page.mouse.down();
@@ -20,7 +19,7 @@ const drag = async (page: Page, points: Point[]) => {
   await page.mouse.up();
 };
 
-/** A new board with nothing on it, filling the window. */
+/** A new board with nothing on it, filling the window. The places on it in these tests are for one that's 500 high. */
 async function blankBoard(opened: Opened, name = 'Ideas') {
   const { page } = opened;
   await clickMenu(opened, 'View > Panels > Node Board');
@@ -30,8 +29,11 @@ async function blankBoard(opened: Opened, name = 'Ideas') {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
   const board = page.getByRole('application');
-  const { x, y } = (await board.boundingBox())!;
-  return { page, board, at: (across: number, down: number): Point => ({ x: x + across, y: y + down }) };
+  const { x, y, height } = (await board.boundingBox())!;
+  // On a small screen everything's drawn smaller, so it all fits.
+  let zoom = 1;
+  for (; height < 500 * zoom && zoom > 0.5; zoom /= 1.25) await page.getByRole('button', { name: 'Zoom out' }).click();
+  return { page, board, at: (across: number, down: number): Point => ({ x: x + across * zoom, y: y + down * zoom }) };
 }
 const card = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
@@ -170,7 +172,7 @@ test('areas you draw move what’s inside them, and can be reshaped', async ({ o
   await expect(points).toHaveCount(count + 1);
   await page.keyboard.press('Delete');
   await expect(points).toHaveCount(count);
-  await expect.poll(async () => (await boardsIn(opened)).find(({ name }) => name === 'Ideas')!.frames.map(({ shape }) => shape)).toEqual(['rectangle', 'drawn']);
+  await expect.poll(async () => (await boardsIn(opened)).find(({ name }) => name === 'Ideas')?.frames.map(({ shape }) => shape)).toEqual(['rectangle', 'drawn']);
 });
 
 test('Tidy moves as little as it can, leaves areas and locked cards alone, and one Undo puts it back', async ({ openFile }) => {
