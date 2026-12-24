@@ -1,4 +1,4 @@
-import type { Revision } from '../script/schema';
+import { type Revision, type RevisionColour, revisionColours } from '../script/schema';
 import type { FilmIndex, ScriptEntry, Sight, Version } from './film';
 import { pinnedFirst, type ScriptSummary } from './summary';
 
@@ -35,6 +35,32 @@ export const sightOf = ({ script, version, isNow }: Draft): Sight | null =>
 /** The same text for the same thing, so sights can be compared and chosen from a list. */
 export const sightKey = (sight: Sight): string =>
   [sight.kind, sight.kind === 'other' ? sight.film : '', sight.id].join(' ');
+
+/** The paper colour in a name, such as "Kettle GOLD v2", as a place in their usual order. -1 when there isn't one. */
+function colourIn(name: string): number {
+  const words = name.toLowerCase().match(/[a-z]+/g) ?? [];
+  return Math.max(-1, ...words.map((word) => revisionColours.indexOf((word === 'gold' ? 'goldenrod' : word) as RevisionColour)));
+}
+
+/**
+ * Two drafts, with the older one first. What you're writing is always the newest, and drafts you've
+ * imported go by the colours in their names, if they have them.
+ */
+export function byAge(index: FilmIndex, one: Sight, other: Sight): [older: Sight, newer: Sight] {
+  const ageOf = (sight: Sight): number => {
+    if (sight.kind === 'script') return sight.id === index.open ? 2e15 : 1e15;
+    if (sight.kind === 'version') return index.versions.find(({ id }) => id === sight.id)?.savedAt ?? 0;
+    return sight.kind === 'reference' ? colourIn(index.references.find(({ id }) => id === sight.id)?.name ?? '') : -1;
+  };
+  return ageOf(one) > ageOf(other) ? [other, one] : [one, other];
+}
+
+/** What to compare a script with if you haven't said: the last draft of it that was kept. */
+export function lastDraft(index: FilmIndex, script: string): Sight | null {
+  const entry = index.scripts.find(({ id }) => id === script);
+  const kept = entry && draftsOf(index, entry).find(({ isNow, version }) => !isNow && version);
+  return kept ? sightOf(kept) : null;
+}
 
 /** Another film, as far as choosing one of its scripts goes. */
 export interface OtherFilm {
@@ -87,3 +113,7 @@ export function sightGroups(index: FilmIndex, films: OtherFilm[]): SightGroup[] 
   ];
   return groups.filter(({ choices }) => choices.length > 0);
 }
+
+/** What something's called in those lists. Empty when it isn't there any more. */
+export const sightName = (groups: SightGroup[], sight: Sight): string =>
+  groups.flatMap(({ choices }) => choices).find((choice) => sightKey(choice.sight) === sightKey(sight))?.name ?? '';

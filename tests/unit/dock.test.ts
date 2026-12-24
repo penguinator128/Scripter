@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  arrange, closePanel, type Dock, foldGroup, groupsIn, movePanel, openPanel, readDock, resize, type Side,
+  arrange, closePanel, type Dock, foldGroup, group, groupsIn, movePanel, openPanel, readDock, resize, type Side, split, swapPanels,
 } from '../../src/shared/dock';
 import { panelNames } from '../../src/shared/panels';
 import { allWorkspaces, builtInWorkspaces } from '../../src/shared/workspaces';
@@ -39,6 +39,29 @@ test('the outline opens just above the script', () => {
   expect(outline!.x).toBe(script!.x);
   expect(outline!.width).toBe(script!.width);
   expect(outline!.height).toBeLessThan(script!.height / 2);
+});
+
+test('two things to read share one place, next to the script', () => {
+  const reading = openPanel(split('row', [group('main', 'script'), 1], [group('side', 'details'), 0.3]), 'beside', 'a');
+  expect(tabs(reading)).toEqual(['script', 'beside', 'details']);
+  expect(tabs(openPanel(reading, 'compare', 'b'))).toEqual(['script', 'beside+compare', 'details']);
+});
+
+test('swaps what’s beside the script with it, and each keeps its own width', () => {
+  const pair = split('row', [group('main', 'script'), 0.7], [group('a', 'beside', 'notes'), 0.3]);
+  const swapped = swapPanels(pair, 'script', 'beside');
+  expect(tabs(swapped)).toEqual(['beside+notes', 'script']);
+  const width = (dock: Dock, id: string) => arrange(dock, area).groups.find(({ group }) => group.id === id)!.width;
+  expect(width(swapped, 'main')).toBeCloseTo(width(pair, 'main'), 3);
+  expect(swapPanels(swapped, 'beside', 'script')).toEqual(pair);
+
+  // Even when they aren't next to each other.
+  const apart = split('column', [split('row', [group('b', 'scenes'), 0.3], [group('main', 'script'), 0.7]), 0.6], [group('a', 'beside'), 0.4]);
+  expect(tabs(swapPanels(apart, 'script', 'beside'))).toEqual(['scenes', 'beside', 'script']);
+  // There's nothing to swap when they're in the same place, or one isn't open.
+  const together = group('main', 'script', 'beside');
+  expect(swapPanels(together, 'script', 'beside')).toBe(together);
+  expect(swapPanels(pair, 'script', 'compare')).toBe(pair);
 });
 
 test('resizes only the two neighbours, and never past a usable size', () => {

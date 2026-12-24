@@ -93,6 +93,8 @@ export interface Pasted {
   from: number;
   to: number;
   spaced: ReadonlySet<string>;
+  /** The file it was in, when it's been imported instead. */
+  name?: string;
 }
 
 type MarkName = 'bold' | 'italic' | 'underline';
@@ -211,6 +213,13 @@ export class ScriptEditor {
   apply(change: Transaction | null): boolean {
     if (change) dispatchAlone(this.view, change.docChanged ? tagLater(change) : change);
     return change !== null;
+  }
+
+  /** The same, somewhere else in the script. It's brought into view, with the cursor in it. */
+  applyThere(change: Transaction | null): boolean {
+    if (!this.apply(change)) return false;
+    this.#scrollToSelection('center');
+    return true;
   }
 
   run(command: EditorCommand): boolean {

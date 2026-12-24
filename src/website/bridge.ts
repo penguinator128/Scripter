@@ -3,12 +3,12 @@ import type {
   Bridge, CopyInfo, ExportFormat, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
   UpdateAnswer,
 } from '../shared/bridge';
-import { biggestImport, readImportFile } from '../shared/convert';
+import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
 import { extension, filmName, safeFileName, titleFor } from '../shared/film/names';
-import { applyChange, type FilmChange, indexPart, isPicture, type Parts } from '../shared/film/parts';
+import { applyChange, type FilmChange, indexPart, isBig, type Parts } from '../shared/film/parts';
 import { summaryOf } from '../shared/film/summary';
 import { newId } from '../shared/id';
 import type { Preferences } from '../shared/preferences';
@@ -259,11 +259,11 @@ export class BrowserBridge implements Bridge {
   }
 
   async readImport(): Promise<ImportResult> {
-    const file = await pickFile(['.fdx', '.fountain', '.spmd', '.txt']);
+    const file = await pickFile(importEndings.map((ending) => `.${ending}`));
     if (!file) return { kind: 'cancelled' };
-    if (file.size > biggestImport) return { kind: 'problem', message: 'That file is too big to be a script.' };
+    if (file.size > biggestImport) return { kind: 'problem', message: tooBig };
     try {
-      return { kind: 'read', ...readImportFile(file.name, await readFile(file)) };
+      return { kind: 'read', ...importFileFrom(file.name, await readFile(file)) };
     } catch (error) {
       return { kind: 'problem', message: explain(error) };
     }
@@ -479,7 +479,7 @@ export class BrowserBridge implements Bridge {
     const isBackupDue = stored[indexPart] !== undefined && at - open.lastBackup >= backupLimits(this.#preferences).every;
     const index = readIndex(parts);
     const summary = summaryOf(parts, index);
-    const record = { ...open.record, index, summary, savedAt: at, pictures: Object.keys(parts).filter(isPicture) };
+    const record = { ...open.record, index, summary, savedAt: at, pictures: Object.keys(parts).filter(isBig) };
     try {
       await this.#kept.write(record, changed, removed, isBackupDue ? stored : undefined);
     } catch (error) {

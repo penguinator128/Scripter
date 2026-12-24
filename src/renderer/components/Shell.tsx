@@ -8,9 +8,10 @@ import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
 import { CategoriesDialog } from './Categories';
+import { CheckImportDialog } from './CheckImportDialog';
 import { CleanupDialog } from './CleanupDialog';
 import { ColumnDialog } from './ColumnDialog';
-import { MessageDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
+import { ChoiceQuestionDialog, MessageDialog, ProgressDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
 import { ExportElementsDialog } from './ExportElementsDialog';
 import { DockView } from './DockView';
@@ -160,6 +161,12 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return <QuestionDialog question={dialog} />;
     case 'text-question':
       return <TextQuestionDialog question={dialog} />;
+    case 'choice-question':
+      return <ChoiceQuestionDialog question={dialog} />;
+    case 'progress':
+      return <ProgressDialog {...dialog} />;
+    case 'check-import':
+      return <CheckImportDialog hasFilm={session !== null} {...dialog} />;
     case 'side-by-side':
       return session && <SideBySideDialog app={app} session={session} {...dialog} onClose={close} />;
     case 'title-page':

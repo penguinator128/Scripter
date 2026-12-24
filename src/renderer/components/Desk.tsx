@@ -5,6 +5,7 @@ import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
 import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
 import { hereInStory, stepsIn } from '../plan';
+import { useScrollTogether } from '../scroll-together';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { keepFocus } from './controls';
@@ -44,8 +45,10 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   const planned = useStructure(session);
   const structure = showStructure && !isFocused ? planned : null;
   const isFinding = useStore(app.isFinding);
+  const desk = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const paper = papers[settings.paper];
+  useScrollTogether(app, desk, layout.pageCount + (pageView && hasTitlePage(settings.titlePage) ? 1 : 0));
 
   useLayoutEffect(() => {
     sizePages(page.current!.parentElement!, paper, zoom, layout.emptyRowsAtEnd);
@@ -56,7 +59,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
     // Starts where you left off. A script that's never been written in has the title page just above.
     if (!editor.showCursor()) page.current!.scrollIntoView();
     // When there isn't room for the whole page, the start of each line matters more than the end.
-    page.current!.closest('.desk')!.scrollLeft = 0;
+    desk.current!.scrollLeft = 0;
   }, [editor]);
 
   useEffect(() => editor.follow(followed), [editor, followed]);
@@ -66,6 +69,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
       {isFinding && <FindBar app={app} session={session} />}
       {followed && !isFocused && <FollowBar app={app} session={session} />}
       <div
+        ref={desk}
         className="desk"
         data-tags={showTags || undefined}
         onMouseDown={(event) => {

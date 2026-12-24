@@ -39,12 +39,17 @@ export interface Version {
   savedAt: number;
 }
 
-/** A script from another app, kept in the film to read beside your own. */
+/** Something from outside the film, kept in it to read beside your own script. */
 export interface Reference {
   id: string;
+  /** A script made from another app's file, or a PDF with its pages just as they are. */
+  kind: 'script' | 'pdf';
   name: string;
   addedAt: number;
 }
+
+/** What there is to read. */
+export type Reading = { kind: 'script'; doc: Node } | { kind: 'pdf'; bytes: Uint8Array };
 
 /** Something to read beside your script. */
 export type Sight =
@@ -102,7 +107,8 @@ export function readIndex(parts: Parts): FilmIndex {
     Record<'format' | 'version', unknown>;
   const scripts = (saved.scripts ?? []).map((entry) => ({ ...newScriptEntry('', ''), ...entry }));
   const open = scripts.some(({ id }) => id === saved.open) ? saved.open! : scripts[0]!.id;
-  return { ...newFilm(), editedAt: 0, revision: '', ...saved, scripts, open };
+  const references = (saved.references ?? []).map((one) => ({ ...one, kind: one.kind ?? 'script' }));
+  return { ...newFilm(), editedAt: 0, revision: '', ...saved, scripts, references, open };
 }
 
 /** The settings that belong to the whole film. */

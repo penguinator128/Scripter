@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type CrewMember, crewRoles, type FilmDetails, filmStatuses } from '../../shared/film/details';
 import type { Reference, ScriptEntry, Sight } from '../../shared/film/film';
-import { type Draft, draftsOf, firstDraft, scriptsElsewhere, sightKey, sightOf } from '../../shared/film/sights';
+import { type Draft, draftsOf, firstDraft, lastDraft, scriptsElsewhere, sightKey, sightOf } from '../../shared/film/sights';
 import { pinnedFirst } from '../../shared/film/summary';
 import { newId } from '../../shared/id';
 import { paperColours } from '../../shared/script/paper-colours';
@@ -252,6 +252,11 @@ const beside = (app: App, sight: Sight): MenuChoice => ({
   run: () => app.dialog.set({ kind: 'side-by-side', first: sight }),
 });
 
+const compare = (app: App, older: Sight, newer: Sight): MenuChoice => ({
+  name: 'Compare Changes',
+  run: () => app.compare(older, newer),
+});
+
 function Scripts({ app, session }: Props) {
   const { scripts } = useStore(session.index);
   const { layout } = useStore(useStore(session.editing).snapshot);
@@ -285,7 +290,7 @@ function Scripts({ app, session }: Props) {
         <button onClick={() => app.run('new-script', 'button')} {...commandTip(app, 'new-script')}>
           New Script
         </button>
-        <button onClick={() => void app.importScript('script')} {...tip('Import a script', 'Adds one from another app to this film')}>
+        <button onClick={() => void app.importScript('script')} {...tip('Import a script', 'Adds one from another app to this film: a PDF, a Word document, plain text, Final Draft or Fountain')}>
           Import…
         </button>
       </header>
@@ -304,12 +309,16 @@ function Drafts({ app, session }: Props) {
     const sight = sightOf(draft);
     const from = index.scripts.length > 1 && script.name;
     const date = revision?.date ?? (version && formatDate(new Date(version.savedAt)));
+    const now: Sight = { kind: 'script', id: script.id };
+    // A kept draft is compared with what you're writing now. That's compared with the last one that was kept.
+    const last = lastDraft(index, script.id);
+    const comparing = isNow ? last && compare(app, last, now) : sight && compare(app, sight, now);
     return (
       <Row
         key={`${script.id} ${revision?.id}`}
         name={name}
         onOpen={sight ? () => (isNow ? app.showScript(script.id) : app.openSideBySide({ kind: 'script', id: script.id }, sight)) : undefined}
-        choices={sight ? [beside(app, sight)] : []}
+        choices={[sight && beside(app, sight), comparing].filter((choice) => choice !== null)}
       >
         <svg className="paper-colour" aria-hidden="true">
           <rect width="100%" height="100%" fill={revision ? paperColours[revision.colour] : '#fff'} />
@@ -359,11 +368,11 @@ function References({ app, session }: Props) {
         <button onClick={() => void app.importScript('reference')}>Import a Reference…</button>
       </header>
       {references.length === 0 && (
-        <p className="quiet">Import a script you love, to read beside yours. It’s kept with this film.</p>
+        <p className="quiet">Import a script you love, to read beside yours. PDFs, Word documents and plain text work too. It’s kept with this film.</p>
       )}
       <ul className="film-list">
         {references.map((reference) => {
-          const { id, name, addedAt } = reference;
+          const { id, name, addedAt, kind } = reference;
           const sight: Sight = { kind: 'reference', id };
           const remove = () => {
             app.say(`Took out “${name}”.`, { name: 'Undo', run: session.removeReference(id) });
@@ -375,13 +384,15 @@ function References({ app, session }: Props) {
               onOpen={() => open(sight)}
               choices={[
                 beside(app, sight),
+                compare(app, sight, { kind: 'script', id: session.script }),
+                ...(kind === 'pdf' ? [{ name: 'Turn into a Script…', run: () => void app.turnIntoScript(id) }] : []),
                 { name: 'Rename…', separate: true, run: () => void rename(reference) },
                 { name: 'Take Out', run: remove },
               ]}
             >
               <Icon name="lock" />
               <b>{name}</b>
-              <small>Read only</small>
+              <small>{kind === 'pdf' ? 'PDF, read only' : 'Read only'}</small>
               <small>{formatWhen(addedAt)}</small>
             </Row>
           );

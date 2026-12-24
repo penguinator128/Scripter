@@ -193,14 +193,15 @@ describe('saving', () => {
     expect(words((await store.backups.read(backups[0]!.key)).parts)).toBe('Yesterday.');
   });
 
-  test('backups share their pictures, and a picture goes once no backup needs it', async () => {
-    const pictures = { 'pictures/one.png': new Uint8Array(9000).fill(7) };
+  test('backups share their pictures and PDFs, and each goes once no backup needs it', async () => {
+    const pictures = { 'pictures/one.png': new Uint8Array(9000).fill(7), 'references/two.pdf': new Uint8Array(9000).fill(8) };
     const inside = join(folder, 'app', 'Backups', 'Pictures');
     for (const text of ['One.', 'Two.']) await store.backups.add('film1', 'My Film', { ...film(text), ...pictures });
-    expect(await readdir(inside)).toEqual(['one.png']);
+    expect((await readdir(inside)).sort()).toEqual(['one.png', 'two.pdf']);
     const [newest] = await store.backups.list();
     expect(newest!.size).toBeLessThan(9000);
-    expect([...(await store.backups.read(newest!.key)).parts['pictures/one.png']!.slice(0, 2)]).toEqual([7, 7]);
+    const { parts } = await store.backups.read(newest!.key);
+    expect(Object.keys(pictures).map((name) => [...parts[name]!.slice(0, 2)])).toEqual([[7, 7], [8, 8]]);
     await store.backups.remove(await store.backups.list());
     await store.backups.clearPictures();
     expect(await readdir(inside)).toEqual([]);

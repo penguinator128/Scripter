@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import type { Question, TextQuestion } from '../app';
+import type { ChoiceQuestion, Question, TextQuestion } from '../app';
+import { type Store, useStore } from '../store';
+import { formatCount } from './format';
 
 interface DialogProps {
   title: string;
@@ -39,6 +41,55 @@ export function MessageDialog(props: { title: string; text: string; onClose: () 
           OK
         </button>
       </footer>
+    </Dialog>
+  );
+}
+
+/** How far something slow has got. */
+export function ProgressDialog({ title, page, pages, onClose }: { title: string; page: Store<number>; pages: number; onClose: () => void }) {
+  const now = useStore(page);
+  return (
+    <Dialog title={title} className="small" onClose={onClose}>
+      <progress value={now} max={pages} aria-label={title} />
+      <p className="quiet">
+        Page {Math.max(1, now)} of {formatCount(pages, 'page').split(' ')[0]}
+      </p>
+      <footer>
+        <button onClick={onClose}>Stop</button>
+      </footer>
+    </Dialog>
+  );
+}
+
+/** Asks you to choose one thing from a list. */
+export function ChoiceQuestionDialog({ question }: { question: ChoiceQuestion }) {
+  const { title, label, choices, button, answer } = question;
+  const [value, setValue] = useState(choices[0]![0]);
+  return (
+    <Dialog title={title} className="small" onClose={() => answer(null)}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          answer(value);
+        }}
+      >
+        <label className="field">
+          {label}
+          <select value={value} autoFocus onChange={(event) => setValue(event.target.value)}>
+            {choices.map(([one, name]) => (
+              <option key={one} value={one}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <footer>
+          <button type="button" onClick={() => answer(null)}>
+            Cancel
+          </button>
+          <button className="main">{button}</button>
+        </footer>
+      </form>
     </Dialog>
   );
 }

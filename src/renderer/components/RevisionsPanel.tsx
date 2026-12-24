@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { draftsOf, firstDraft, sightOf } from '../../shared/film/sights';
 import { paperColours } from '../../shared/script/paper-colours';
 import { eachLine } from '../../shared/script/scenes';
 import { lineOf, newId, type Revision, type RevisionColour, revisionColours, textOf } from '../../shared/script/schema';
@@ -15,7 +16,10 @@ const nameOf = (colour: string) => colour[0]!.toUpperCase() + colour.slice(1);
 export function RevisionsPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { doc, settings } = useStore(editor.snapshot);
+  const index = useStore(session.index);
   const { revisions, markChanges, colourPages } = settings;
+  // Newest first, with the draft from before any revisions at the end.
+  const drafts = draftsOf(index, { ...index.scripts.find(({ id }) => id === session.script)!, revisions });
   const changed = useMemo(() => {
     const lines = new Map<string, { id: string; text: string }[]>();
     eachLine(doc, (line) => {
@@ -73,6 +77,8 @@ export function RevisionsPanel({ app, session }: { app: App; session: Session })
       )}
       {revisions.toReversed().map(({ id, name, colour, date }) => {
         const lines = changed.get(id) ?? [];
+        const at = drafts.findIndex(({ revision }) => revision?.id === id);
+        const [older, newer] = [drafts[at + 1], drafts[at]].map((draft) => draft && sightOf(draft));
         return (
           <section key={id} className="revision">
             <TextBox label="Name" isShort value={name} session={session} onChange={(name) => change(id, { name })} />
@@ -104,6 +110,11 @@ export function RevisionsPanel({ app, session }: { app: App; session: Session })
                 ))}
               </ol>
             </details>
+            {older && newer && (
+              <button onClick={() => app.compare(older, newer)} data-tip="Shows what’s new, gone or moved, line by line">
+                Compare with {drafts[at + 1]!.revision?.name ?? firstDraft}
+              </button>
+            )}
             <button className="link" onClick={() => editor.apply(removeRevision(editor.state, id))}>
               Remove this revision and its marks
             </button>

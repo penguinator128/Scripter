@@ -1,6 +1,6 @@
-import { type MouseEvent, type PointerEvent, type ReactNode, useRef } from 'react';
+import { type MouseEvent, type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import type { Point } from '../../../shared/film/people';
-import type { Box } from '../../../shared/board/routes';
+import { type Box, overlaps } from '../../../shared/board/routes';
 import type { Shape } from '../../../shared/board/shapes';
 import type { BoardFrame, BoardLink, BoardNode } from '../../../shared/script/board';
 import { type LabelColour, labelColours } from '../../../shared/script/schema';
@@ -108,6 +108,8 @@ export function SelectionTools(props: {
   link: BoardLink | undefined;
   nodes: BoardNode[];
   area: BoardFrame | undefined;
+  /** Where the cards that are picked are, inside the board. Null while something's being dragged. */
+  places: Box[] | null;
   isReshaping: boolean;
   isBeatBoard: boolean;
   /** Beats that aren't in the script yet. */
@@ -123,14 +125,28 @@ export function SelectionTools(props: {
   onReshape: () => void;
   onRemove: () => void;
 }) {
-  const { session, colours, link, nodes, area, isReshaping, isBeatBoard, waiting, onLink, onColour, onNext, onArea, onStorylines, onLock, onScene, onSend, onReshape, onRemove } = props;
+  const { session, colours, link, nodes, area, places, isReshaping, isBeatBoard, waiting, onLink, onColour, onNext, onArea, onStorylines, onLock, onScene, onSend, onReshape, onRemove } = props;
   const { labelNames } = useStore(session.editor.snapshot).settings;
   const only = nodes.length === 1 && !link && !area ? nodes[0]! : undefined;
   const isLocked = nodes.length > 0 && nodes.every((node) => node.isLocked);
   const isBeats = isBeatBoard && nodes.length > 0 && nodes.every(({ kind }) => kind === 'beat');
   const name = (colour: LabelColour) => labelNames[colour] || colour[0]!.toUpperCase() + colour.slice(1);
+  const bar = useRef<HTMLDivElement>(null);
+  const [isBelow, setIsBelow] = useState(false);
+  // On a small board it moves to the bottom instead of covering what you've just picked.
+  useLayoutEffect(() => {
+    if (!places) return;
+    const { offsetWidth: width, offsetHeight: height, parentElement } = bar.current!;
+    const { clientWidth, clientHeight } = parentElement!;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const covers = (isLow: boolean) => {
+      const y = isLow ? clientHeight - height - 4.6 * rem : 0.8 * rem;
+      return places.some((box) => overlaps({ x: (clientWidth - width) / 2, y, width, height }, box));
+    };
+    if (covers(isBelow) && !covers(!isBelow)) setIsBelow(!isBelow);
+  });
   return (
-    <div className="board-tools" role="toolbar" aria-label="What’s picked">
+    <div ref={bar} className={isBelow ? 'board-tools below' : 'board-tools'} role="toolbar" aria-label="What’s picked">
       {link && (
         <>
           <input

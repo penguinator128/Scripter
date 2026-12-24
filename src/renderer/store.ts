@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /** Something the window can watch and redraw from. */
 export class Store<Value> {
@@ -27,4 +27,14 @@ export class Store<Value> {
 
 export function useStore<Value>(store: Store<Value>): Value {
   return useSyncExternalStore(store.watch, () => store.value);
+}
+
+/** Something that changes with every key you press, once you've paused. It's for work that takes a moment. */
+export function useSettled<Value>(value: Value, wait = 250): Value {
+  const [settled, setSettled] = useState(() => value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(() => value), wait);
+    return () => clearTimeout(timer);
+  }, [value, wait]);
+  return settled;
 }

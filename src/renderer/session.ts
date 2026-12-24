@@ -2,17 +2,18 @@ import type { Node } from 'prosemirror-model';
 import type { SaveResult } from '../shared/bridge';
 import type { FilmDetails } from '../shared/film/details';
 import {
-  type FilmIndex, filmSettingsOf, hasAnything, newScriptEntry, readIndex, readPart, scriptIn, type ScriptEntry, type Sight, withFilmSettings,
-  writeIndex, writeScript,
+  type FilmIndex, filmSettingsOf, hasAnything, newScriptEntry, readIndex, type Reading, readPart, scriptIn, type ScriptEntry, type Sight,
+  withFilmSettings, writeIndex, writeScript,
 } from '../shared/film/film';
 import { titleFor } from '../shared/film/names';
 import {
-  type FilmChange, filmPart, indexPart, isPicture, type Parts, picturesIn, referencePart, scriptPart, versionPart,
+  type FilmChange, filmPart, indexPart, isBig, isPicture, type Parts, picturesIn, referencePart, scriptPart, versionPart,
 } from '../shared/film/parts';
 import { newId } from '../shared/id';
 import type { PanelName } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
 import type { Preferences } from '../shared/preferences';
+import type { Comparison } from '../shared/script/compare';
 import type { Move } from '../shared/script/plan';
 import { count } from '../shared/script/scenes';
 import { settingsOf } from '../shared/script/schema';
@@ -69,6 +70,14 @@ export class Session {
   readonly outlineZoom = new Store<OutlineZoom>(null);
   /** Set while there's a small box beside the script for saying how something's said. */
   readonly toneBox = new Store<{ reach: ToneReach; writeIn?: 'above' | 'below' } | null>(null);
+  /** How two things you're reading share the room, as the part the first one has. */
+  readonly besideShare = new Store(0.5);
+  /** Two drafts you've chosen to compare. Null goes by what there is. */
+  readonly comparing = new Store<{ older: Sight; newer: Sight } | null>(null);
+  /** What's different between them, once that's been worked out. */
+  readonly comparison = new Store<Comparison | null>(null);
+  /** The change you've gone to, counted from 0. A new one brings it into view, even if it's the same. */
+  readonly changeShown = new Store<{ at: number } | null>(null);
   /** Called when you've pasted something that could be formatted. */
   onRoughPaste: (pasted: Pasted) => void = () => {};
   /** Panels with something typed but not yet passed on add themselves here. */
@@ -293,9 +302,12 @@ export class Session {
     this.editor.changeSettings({ details: { ...details, ...part } });
   }
 
-  addReference(name: string, doc: Node): string {
-    const reference = { id: newId(), name, addedAt: Date.now() };
-    this.#others = { ...this.#others, [referencePart(reference.id)]: encode(writeScript(doc).text) };
+  /** Keeps something in the film to read, and gives back its ID. */
+  addReference(name: string, what: Reading): string {
+    const { kind } = what;
+    const reference = { id: newId(), kind, name, addedAt: Date.now() };
+    const bytes = kind === 'pdf' ? what.bytes : encode(writeScript(what.doc).text);
+    this.#others = { ...this.#others, [referencePart(reference.id, kind)]: bytes };
     this.#changeIndex({ references: [...this.index.value.references, reference] });
     return reference.id;
   }
@@ -308,14 +320,15 @@ export class Session {
   /** Takes a reference out, and gives back a way to undo it. */
   removeReference(id: string): () => void {
     const { references, beside } = this.index.value;
-    const { [referencePart(id)]: bytes, ...others } = this.#others;
+    const part = referencePart(id, references.find((one) => one.id === id)!.kind);
+    const { [part]: bytes, ...others } = this.#others;
     this.#others = others;
     this.#changeIndex({
       references: references.filter((one) => one.id !== id),
       beside: beside.filter((sight) => sight.id !== id),
     });
     return () => {
-      this.#others = { ...this.#others, [referencePart(id)]: bytes! };
+      this.#others = { ...this.#others, [part]: bytes! };
       this.#changeIndex({ references });
     };
   }
@@ -325,11 +338,22 @@ export class Session {
     this.#changeIndex({ beside }, false);
   }
 
+  /** Goes to the next change or the one before, and round again after the last. */
+  stepChange(step: 1 | -1): void {
+    const changes = this.comparison.value?.changes ?? 0;
+    if (changes === 0) return;
+    const from = this.changeShown.value?.at ?? (step > 0 ? -1 : changes);
+    this.changeShown.set({ at: (from + step + changes) % changes });
+  }
+
   /** Something in this film to read. Null when it isn't here any more. Throws when it's damaged. */
-  read(sight: Exclude<Sight, { kind: 'other' }>): Node | null {
-    if (sight.kind === 'script' && sight.id === this.script) return this.editor.doc;
-    const part = { script: scriptPart, version: versionPart, reference: referencePart }[sight.kind](sight.id);
-    return this.#others[part] ? readPart(this.#others, part) : null;
+  read({ kind, id }: Exclude<Sight, { kind: 'other' }>): Reading | null {
+    if (kind === 'script' && id === this.script) return { kind: 'script', doc: this.editor.doc };
+    const isPdf = this.index.value.references.some((one) => one.id === id && one.kind === 'pdf');
+    const part = kind === 'script' ? scriptPart(id) : kind === 'version' ? versionPart(id) : referencePart(id, isPdf ? 'pdf' : 'script');
+    const bytes = this.#others[part];
+    if (!bytes) return null;
+    return isPdf ? { kind: 'pdf', bytes } : { kind: 'script', doc: readPart(this.#others, part) };
   }
 
   // Saving
@@ -381,7 +405,7 @@ export class Session {
     const pictures = new Set([...picturesIn(settings), ...picturesIn(film)]);
     for (const [name, bytes] of Object.entries(this.#others)) {
       add(name, bytes, () => bytes);
-      for (const picture of picturesInPart(bytes)) pictures.add(picture);
+      if (!isBig(name)) for (const picture of picturesInPart(bytes)) pictures.add(picture);
     }
     for (const name of pictures) {
       const bytes = pictureBytes(name);

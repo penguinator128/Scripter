@@ -198,7 +198,7 @@ export function CleanupDialog(props: { app: App; session: Session; pasted?: Past
   }
 
   return (
-    <Dialog title={pasted ? 'Format what you pasted' : 'Check the changes'} className="wide cleanup" onClose={onClose}>
+    <Dialog title={pasted ? (pasted.name ? `Format “${pasted.name}”` : 'Format what you pasted') : 'Check the changes'} className="wide cleanup" onClose={onClose}>
       {pasted && <p className="quiet">Your words stay exactly as they are. Anything here can be changed with a click.</p>}
       <div className="cleanup-rows">
         <table>
@@ -489,7 +489,7 @@ function ShotQuestion(
   );
 }
 
-const sureness = { sure: 'Sure', likely: 'Likely', unsure: 'Unsure' };
+export const sureness = { sure: 'Sure', likely: 'Likely', unsure: 'Unsure' };
 
 /** A line that's in place already, shown so you can see what's around the others. */
 function FinishedRow({ row }: { row: NoteRow }) {

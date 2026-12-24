@@ -12,7 +12,7 @@ import { newItem } from '../../src/shared/film/items';
 import { titleFor } from '../../src/shared/film/names';
 import type { Parts } from '../../src/shared/film/parts';
 import { blankPerson, blankPlace } from '../../src/shared/film/people';
-import { draftsOf, sightGroups, sightOf } from '../../src/shared/film/sights';
+import { byAge, draftsOf, lastDraft, sightGroups, sightName, sightOf } from '../../src/shared/film/sights';
 import { type FilmSummary, pinnedFirst, sortFilms, summaryOf } from '../../src/shared/film/summary';
 import { emptySceneInfo, newLine, newScript, type Revision, schema, type ScriptSettings, settingsOf } from '../../src/shared/script/schema';
 import { script } from '../helpers/script';
@@ -132,12 +132,41 @@ describe('a film with several scripts', () => {
     ]);
   });
 
+  test('knows which of two drafts came first', () => {
+    const film = index({
+      open: 'Pilot',
+      scripts: [entry('Pilot', { revisions: [revision('r1', 'Blue Revision'), revision('r2', 'Pink Revision')] }), entry('Short')],
+      versions: [{ id: 'v0', script: 'Pilot', revision: null, savedAt: 1 }, { id: 'v1', script: 'Pilot', revision: 'r1', savedAt: 5 }],
+      references: ['Kettle GOLD', 'kettle-blue-2', 'Kettle notes'].map((name) => ({ kind: 'pdf', id: name, name, addedAt: 1 })),
+    });
+    const now = { kind: 'script', id: 'Pilot' } as const;
+    const version = (id: string) => ({ kind: 'version', id }) as const;
+    const reference = (id: string) => ({ kind: 'reference', id }) as const;
+    expect(byAge(film, now, version('v1'))).toEqual([version('v1'), now]);
+    expect(byAge(film, version('v0'), version('v1'))).toEqual([version('v0'), version('v1')]);
+    expect(byAge(film, now, { kind: 'script', id: 'Short' })).toEqual([{ kind: 'script', id: 'Short' }, now]);
+    // The usual order of paper colours is blue first, and gold a good while later.
+    expect(byAge(film, reference('Kettle GOLD'), reference('kettle-blue-2'))).toEqual([reference('kettle-blue-2'), reference('Kettle GOLD')]);
+    expect(byAge(film, now, reference('Kettle GOLD'))).toEqual([reference('Kettle GOLD'), now]);
+    // Nothing to go by, so they stay as you put them.
+    const elsewhere = { kind: 'other', film: 'a', id: 'b' } as const;
+    expect(byAge(film, reference('Kettle notes'), elsewhere)).toEqual([reference('Kettle notes'), elsewhere]);
+    expect(byAge(film, elsewhere, reference('Kettle notes'))).toEqual([elsewhere, reference('Kettle notes')]);
+
+    // It's compared with the last draft that was kept, unless there isn't one.
+    expect(lastDraft(film, 'Pilot')).toEqual(version('v1'));
+    expect(lastDraft({ ...film, versions: film.versions.slice(0, 1) }, 'Pilot')).toEqual(version('v0'));
+    expect(lastDraft(film, 'Short')).toBeNull();
+    expect(sightName(sightGroups(film, []), version('v1'))).toBe('Pilot: Blue Revision');
+    expect(sightName(sightGroups(film, []), version('gone'))).toBe('');
+  });
+
   test('offers everything there is to read beside it, sorted into groups', () => {
     const film = index({
       id: 'mine',
       scripts: [entry('Pilot', { revisions: [revision('r1', 'Blue Revision')] }), entry('Short', { isPinned: true })],
       versions: [{ id: 'v0', script: 'Pilot', revision: null, savedAt: 1 }],
-      references: [{ id: 'ref', name: 'A Classic', addedAt: 1 }],
+      references: [{ kind: 'script', id: 'ref', name: 'A Classic', addedAt: 1 }],
     });
     const others = [
       { id: 'mine', name: 'Mine', scripts: [{ id: 'x', name: 'Not this one' }] },

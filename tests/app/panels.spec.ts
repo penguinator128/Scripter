@@ -123,6 +123,30 @@ test('drags icons along the top bar, in from the list of tools, and out again', 
   expect((await tools()).slice(0, 2)).toEqual(['cleanup', 'undo']);
 });
 
+test('two things to read can be resized by the line between them', async ({ openFile }) => {
+  const opened = await openFile(film());
+  const { page } = opened;
+  await clickMenu(opened, 'View > Panels > Revisions');
+  await page.getByRole('button', { name: 'Start a Blue Revision' }).click();
+  await clickMenu(opened, 'File > Side by Side…');
+  const dialog = page.getByRole('dialog', { name: 'Side by Side' });
+  await dialog.getByLabel('Left').selectOption('First Draft');
+  await dialog.getByLabel('Right').selectOption('First Draft');
+  await dialog.getByRole('button', { name: 'Open Side by Side' }).click();
+  const widths = () => page.locator('.beside > section').evaluateAll((sides) => sides.map((side) => Math.round(side.getBoundingClientRect().width)));
+  const [left, right] = (await widths()) as [number, number];
+  expect(Math.abs(left - right)).toBeLessThan(3);
+  const line = (await page.locator('.side-handle').boundingBox())!;
+  await page.mouse.move(line.x, line.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(line.x - 60, line.y + 200, { steps: 3 });
+  await page.mouse.move(line.x - 120, line.y + 200, { steps: 3 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs((await widths())[0]! - (left - 120))).toBeLessThan(4);
+  await page.locator('.side-handle').dblclick({ position: { x: 0, y: 100 } });
+  await expect.poll(async () => Math.abs((await widths())[0]! - left)).toBeLessThan(3);
+});
+
 test('dragging a scene moves the real script, and Undo puts it back', async ({ openFile }) => {
   const opened = await openFile(
     makeProject('Film', script([

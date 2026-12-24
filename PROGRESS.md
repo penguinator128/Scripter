@@ -17,7 +17,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Added along the way: Auto Tag | 3 of 3 | Nothing |
 | Stage 8: Characters and locations | 24 of 24 | Nothing |
 | Stage 9: Node board, beats and outline | 27 of 27 | Nothing |
-| Stage 10: Side by side, comparing and PDF import | 0 of 16 | 16 not started |
+| Stage 10: Side by side, comparing and PDF import | 16 of 16 | Nothing |
 | Stage 11: Notes and markup around the page | 0 of 13 | 13 not started |
 | Stage 12: Exporting and watermarks | 0 of 20 | 20 not started |
 | Stage 13: Google Drive | 0 of 14 | 14 not started |
@@ -61,6 +61,19 @@ Things I chose while you were asleep. Any of them can be changed.
 - Characters and locations belong to the film, so every script in it shares them. Somebody you've written about or connected stays listed, even if their lines are cut.
 - Anyone in Elements under Cast opens their character page, and what you write in either place is the same.
 - The Planning workspace now has Characters and Elements beside the node board and shot list. If you've changed that workspace, **Reset Workspace** brings them in.
+
+**Side by side, comparing and importing**
+
+- There's one **Import…** for every kind of file. Scripter works out what it is, and only asks when there's a choice.
+- A PDF you open for reference is kept inside your film's file, just as it is. A big one makes the file bigger.
+- Turning a PDF or a Word document into a script goes by where the words are on the page, with no AI. It shows you every line first, with the ones it isn't sure about at the top, and never changes a word.
+- Page numbers, "(CONTINUED)", watermarks and anything else that only belongs to the page are left out.
+- Old Word files (`.doc`), Pages and OpenDocument files can't be read. Scripter says how to save one as a Word document or a PDF instead.
+- A PDF with a password has to be saved without one first.
+- Compare Changes starts with the draft you kept before this revision. Until there is one, it asks what to compare with.
+- After you import something that's mostly the same as a script in your film, Scripter offers to compare the two.
+- A speech comes back whole, with the name above it. A scene comes back where it was.
+- Closing Side by Side or Compare Changes puts your panels back the way they were.
 
 **Website**
 
@@ -528,28 +541,31 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Side by side**
 
-- [ ] Not started · Two scripts next to each other, such as mine and one I'm using for inspiration or formatting
-- [ ] Not started · Use another Scripter script, an older revision or an imported file
-- [ ] Not started · Reference scripts are read-only, so I can't change one by accident
-- [ ] Not started · Scroll separately or together
-- [ ] Not started · Save it as a workspace
-- [ ] Not started · Swap sides and resize
+- [x] **Done** · Two scripts next to each other, such as mine and one I'm using for inspiration or formatting
+- [x] **Done** · Use another Scripter script, an older revision or an imported file
+- [x] **Done** · Reference scripts are read-only, so I can't change one by accident
+- [x] **Done** · Scroll separately or together
+  - _**Scroll Together** starts from wherever each side is, so you can line them up first._
+- [x] **Done** · Save it as a workspace
+- [x] **Done** · Swap sides and resize
 
 **Compare changes**
 
-- [ ] Not started · Like GitHub: added lines in green, deleted lines in red, and changed words highlighted
-- [ ] Not started · Use + and − signs too, not only colour
-- [ ] Not started · Compare revisions, such as Blue and Gold, and recognise them as the same script
-- [ ] Not started · Jump to the next or previous change
-- [ ] Not started · Show moved scenes as moved, not deleted and added again **(extra)**
-- [ ] Not started · Bring back an old line or scene **(extra)**
+- [x] **Done** · Like GitHub: added lines in green, deleted lines in red, and changed words highlighted
+- [x] **Done** · Use + and − signs too, not only colour
+- [x] **Done** · Compare revisions, such as Blue and Gold, and recognise them as the same script
+  - _Imported drafts are matched by what they say, so it doesn't matter which app they came from._
+- [x] **Done** · Jump to the next or previous change
+  - _F7 and Shift+F7 work too._
+- [x] **Done** · Show moved scenes as moved, not deleted and added again **(extra)**
+- [x] **Done** · Bring back an old line or scene **(extra)**
 
 **Import a PDF**
 
-- [ ] Not started · **Open for reference:** shows the real pages, ideal for side by side
-- [ ] Not started · **Turn into a script:** works out the elements, with a Cleanup preview
-- [ ] Not started · If a PDF is only scanned pictures, say so, and offer reference mode
-- [ ] Not started · Also import Word documents and plain text
+- [x] **Done** · **Open for reference:** shows the real pages, ideal for side by side
+- [x] **Done** · **Turn into a script:** works out the elements, with a Cleanup preview
+- [x] **Done** · If a PDF is only scanned pictures, say so, and offer reference mode
+- [x] **Done** · Also import Word documents and plain text
 
 ### Stage 11: Notes and markup around the page
 

@@ -213,10 +213,35 @@ Hover over any icon to see its shortcut.
 - **Title Page** has the title, credits, contact details, date and draft note, with a live preview. Anything blank stays hidden.
 - **Export PDF** has the paper size, watermark, header and footer. The watermark never goes on the title page.
 - **Revisions** marks what you change with a colour, a date and a star in the margin
+  - Starting a new one keeps the draft you had, so you can read it again or compare the two
+
+### Read two scripts side by side
+
+1. Click **Side by Side** on your film's page, or in the File menu
+2. Choose what goes on each side: your script, an older draft, another film, or something you've imported
+3. Write in one while you read the other. Anything that isn't yours to write in says **Read only**.
+
+- **Swap Sides**, or drag the line between them to resize
+- **Scroll Together** keeps them moving in step, from wherever each one is now
+- **Save Workspace** keeps the layout, ready for next time
+
+### See what's changed between drafts
+
+1. Open **File → Compare Changes**. It starts with the draft you had before this revision.
+2. Look for `+` and green for new lines, `−` and red for ones that are gone. Words that changed are picked out.
+   - A scene that's only been moved says so
+3. Press `F7` for the next change, or `Shift+F7` for the one before
+4. Point at an old line and click **Bring Back** if you'd like it again. One Undo takes it out.
+
+You can compare anything you can read: two drafts from another app, or a PDF with your own script.
 
 ### Moving scripts between apps
 
-- Open a Final Draft (`.fdx`) or Fountain file with **File → Import**. It opens as a new script, and the original file isn't touched.
+- **File → Import** opens a PDF, a Word document, plain text, Final Draft (`.fdx`) or Fountain. The original file is never touched.
+  - **Open for Reference** keeps a PDF's real pages with your film, to read beside your script
+  - **Turn into a Script** works out what every line is, and shows you before anything's made
+  - A PDF that's only pictures of pages can be read, but there are no words in it to turn into a script
+  - Rough notes open in Cleanup, ready to sort
 - Save one with **File → Export**
 - These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board, outline and shot list stay in your `.scripter` file.
 

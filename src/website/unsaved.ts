@@ -1,4 +1,4 @@
-import { type FilmChange, isPicture } from '../shared/film/parts';
+import { type FilmChange, isBig } from '../shared/film/parts';
 
 const start = 'unsaved ';
 
@@ -13,7 +13,7 @@ interface Note {
  * a closing tab might not get, but this is done before the page can go.
  */
 export function noteUnsaved(id: string, { parts, keep }: FilmChange): void {
-  const words = Object.entries(parts).filter(([name]) => !isPicture(name));
+  const words = Object.entries(parts).filter(([name]) => !isBig(name));
   const texts = Object.fromEntries(words.map(([name, bytes]) => [name, new TextDecoder().decode(bytes)]));
   try {
     localStorage.setItem(start + id, JSON.stringify({ at: Date.now(), parts: texts, keep } satisfies Note));

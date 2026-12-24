@@ -18,9 +18,11 @@ export const indexPart = 'project.json';
 export const filmPart = 'film.json';
 export const scriptPart = (id: string) => `scripts/${id}.json`;
 export const versionPart = (id: string) => `versions/${id}.json`;
-export const referencePart = (id: string) => `references/${id}.json`;
+export const referencePart = (id: string, kind: 'script' | 'pdf') => `references/${id}.${kind === 'pdf' ? 'pdf' : 'json'}`;
 const pictureFolder = 'pictures/';
 export const isPicture = (name: string) => name.startsWith(pictureFolder);
+/** Pictures and PDFs are big and never change, so backups share them, and they're saved just as they are. */
+export const isBig = (name: string) => isPicture(name) || name.endsWith('.pdf');
 
 const pictureTypes: Record<string, string> = {
   png: 'image/png',

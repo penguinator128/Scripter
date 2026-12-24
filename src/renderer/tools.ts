@@ -5,7 +5,7 @@ import type { IconName } from './components/Icon';
 export type ToolName = Command | 'element-menu' | 'text-size';
 
 const icons: Partial<Record<Command, IconName>> = {
-  new: 'film', 'new-script': 'new', 'side-by-side': 'beside', open: 'folder', import: 'import', home: 'home', save: 'save', 'save-as': 'save-as',
+  new: 'film', 'new-script': 'new', 'side-by-side': 'beside', compare: 'compare', open: 'folder', import: 'import', home: 'home', save: 'save', 'save-as': 'save-as',
   'restore-backup': 'history', 'title-page': 'title', 'export-pdf': 'export', 'export-fdx': 'export', 'export-fountain': 'export',
   settings: 'settings', undo: 'undo', redo: 'redo', bold: 'bold', italic: 'italic', underline: 'underline',
   find: 'find', 'find-next': 'down', 'find-previous': 'up',
@@ -20,10 +20,10 @@ const icons: Partial<Record<Command, IconName>> = {
   'add-shot': 'add-shot', 'link-shot': 'link', 'show-shots': 'markers',
   tone: 'tone', 'scene-characters': 'people', 'tag-element': 'tag', 'auto-tag': 'auto-tag', 'show-tags': 'tag-colours', 'export-elements': 'export',
   'paper-a4': 'page', 'paper-letter': 'page', 'lock-pages': 'lock', 'print-notes': 'print',
-  spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history',
-  'save-workspace': 'layout', 'reset-workspace': 'layout', 'fill-window': 'expand', 'next-panel': 'forward', 'previous-panel': 'back',
+  spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history', 'next-change': 'down', 'previous-change': 'up',
+  'save-workspace': 'layout', 'reset-workspace': 'layout', 'fill-window': 'expand', 'swap-sides': 'swap', 'scroll-together': 'scroll-together', 'next-panel': 'forward', 'previous-panel': 'back',
   'panel-scenes': 'scenes', 'panel-details': 'details', 'panel-notes': 'note', 'panel-tracker': 'tracker',
-  'panel-checks': 'check', 'panel-shots': 'shots', 'panel-storyboard': 'storyboard', 'panel-characters': 'people', 'panel-elements': 'umbrella', 'panel-board': 'nodes', 'panel-outline': 'outline', 'panel-revisions': 'revision', 'panel-beside': 'beside',
+  'panel-checks': 'check', 'panel-shots': 'shots', 'panel-storyboard': 'storyboard', 'panel-characters': 'people', 'panel-elements': 'umbrella', 'panel-board': 'nodes', 'panel-outline': 'outline', 'panel-revisions': 'revision', 'panel-beside': 'beside', 'panel-compare': 'compare',
   focus: 'focus', 'dark-page': 'moon', 'page-view': 'pages', typewriter: 'typewriter', 'show-structure': 'structure', 'light-theme': 'sun',
   'zoom-in': 'bigger', 'zoom-out': 'smaller', 'zoom-reset': 'text-size', 'zoom-fit': 'fit', 'all-tools': 'grid',
 };

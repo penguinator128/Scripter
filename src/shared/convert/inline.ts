@@ -73,6 +73,31 @@ export function trimRuns(runs: Run[], start: number, end: number): Run[] {
     .filter(({ text }) => text);
 }
 
+/** The words on each row, where something has more than one. */
+export function rowsIn(runs: Run[]): Run[][] {
+  const rows: Run[][] = [[]];
+  for (const run of runs) {
+    run.text.split('\n').forEach((text, index) => {
+      if (index > 0) rows.push([]);
+      if (text) rows.at(-1)!.push({ ...run, text });
+    });
+  }
+  return rows;
+}
+
+/** Adds one row's words after another's, with a space, or on a new row if that's how they were written. */
+export function addWords(runs: Run[], more: Run[], isNewRow = false): Run[] {
+  const last = runs.at(-1);
+  const next = more[0];
+  if (!last || !next) return [...runs, ...more];
+  // A word that already had a hyphen can be split after it.
+  const isSplit = /[\p{L}\p{N}]-$/u.test(last.text) && /^[\p{L}\p{N}]/u.test(next.text);
+  const between = isNewRow ? '\n' : isSplit ? '' : ' ';
+  const isSame = last.bold === next.bold && last.italic === next.italic && last.underline === next.underline;
+  if (isSame) return [...runs.slice(0, -1), { ...last, text: last.text + between + next.text }, ...more.slice(1)];
+  return [...runs.slice(0, -1), { ...last, text: last.text + between }, ...more];
+}
+
 /** NARRATOR (V.O.) by itself becomes the V.O. marker, the same as when you type it. */
 export function cueFrom(runs: Run[]): Node {
   const match = /^(.*\S)\s*\(\s*v\.?\s?o\.?\s*\)\s*$/i.exec(textOfRuns(runs));

@@ -15,7 +15,7 @@ import type {
   SaveResult,
 } from '../shared/bridge';
 import type { Preferences } from '../shared/preferences';
-import { biggestImport, readImportFile } from '../shared/convert';
+import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
@@ -389,16 +389,16 @@ export class Projects {
 
   async #readImport(): Promise<ImportResult> {
     const { filePaths } = await dialog.showOpenDialog(this.getWindow()!, {
-      filters: [{ name: 'Final Draft or Fountain', extensions: ['fdx', 'fountain', 'spmd', 'txt'] }],
+      filters: [{ name: 'Scripts', extensions: importEndings }],
       properties: ['openFile'],
     });
     const path = filePaths[0];
     if (!path) return { kind: 'cancelled' };
     try {
       if ((await stat(path)).size > biggestImport) {
-        return { kind: 'problem', message: 'That file is too big to be a script.' };
+        return { kind: 'problem', message: tooBig };
       }
-      return { kind: 'read', ...readImportFile(basename(path), await readFile(path)) };
+      return { kind: 'read', ...importFileFrom(basename(path), await readFile(path)) };
     } catch (error) {
       return { kind: 'problem', message: explainOpening(error) };
     }

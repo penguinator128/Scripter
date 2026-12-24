@@ -7,6 +7,9 @@ export interface Box extends Point {
   width: number;
   height: number;
 }
+export const overlaps = (one: Box, two: Box) =>
+  one.x < two.x + two.width && two.x < one.x + one.width && one.y < two.y + two.height && two.y < one.y + one.height;
+
 export interface Joined {
   id: string;
   from: string;

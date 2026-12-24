@@ -6,6 +6,7 @@ import { settingsOf } from '../../shared/script/schema';
 import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
 import { ScriptReader } from '../editor/script-reader';
+import { useScrollTogether } from '../scroll-together';
 import { useStore } from '../store';
 import { pagesClass, sizePages } from './Desk';
 import { SheetView } from './SheetView';
@@ -19,6 +20,8 @@ export function ReadingPage({ app, doc, label }: { app: App; doc: Node; label: s
   const page = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const reader = useMemo(() => new ScriptReader(doc, label), []);
+  const [pages, setPages] = useState(reader.layout.pageCount);
+  useScrollTogether(app, desk, pages + (pageView && hasTitlePage(titlePage) ? 1 : 0));
 
   useLayoutEffect(() => {
     page.current!.append(reader.view.dom);
@@ -31,7 +34,10 @@ export function ReadingPage({ app, doc, label }: { app: App; doc: Node; label: s
       reader.close();
     };
   }, [reader]);
-  useEffect(() => reader.show(doc), [reader, doc]);
+  useEffect(() => {
+    reader.show(doc);
+    setPages(reader.layout.pageCount);
+  }, [reader, doc]);
 
   useLayoutEffect(() => {
     const widest = (room - 40) / ((paper.width * 4) / 3);

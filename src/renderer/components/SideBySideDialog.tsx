@@ -3,8 +3,8 @@ import type { Sight } from '../../shared/film/film';
 import { sightKey } from '../../shared/film/sights';
 import type { App } from '../app';
 import type { Session } from '../session';
-import { SightMenu, useSights } from './BesidePanel';
 import { Dialog } from './Dialog';
+import { SightMenu, useSights } from './SightMenu';
 
 /** Chooses any two scripts, drafts or references to open next to each other. */
 export function SideBySideDialog(props: { app: App; session: Session; first?: Sight; second?: Sight; onClose: () => void }) {
@@ -27,17 +27,17 @@ export function SideBySideDialog(props: { app: App; session: Session; first?: Si
         <div className="two-sides">
           <label className="field">
             Left
-            <SightMenu label="Left" groups={groups} sight={left} onChoose={setLeft} />
+            <SightMenu app={app} label="Left" groups={groups} sight={left} onChoose={setLeft} />
           </label>
           <label className="field">
             Right
-            <SightMenu label="Right" groups={groups} sight={right} onChoose={setRight} />
+            <SightMenu app={app} label="Right" groups={groups} sight={right} onChoose={setRight} />
           </label>
         </div>
         <p className="quiet">
           {all.length > 1
             ? 'You can write in one of this film’s scripts. Everything else is only to read, so nothing changes by accident.'
-            : 'There’s only one script so far, so both sides show it. Import a script to read beside yours, or start a revision to keep the draft you have now.'}
+            : 'There’s only one script so far, so both sides show it. Import a file to read beside yours, or start a revision to keep the draft you have now.'}
         </p>
         <footer>
           <button type="button" onClick={onClose}>

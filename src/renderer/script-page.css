@@ -48,6 +48,12 @@
   --current-mark: #ffd98a;
   --note: #f3f0e2;
   --mistake: #b8433b;
+  --added: #e4f3e6;
+  --added-words: #b5dfbb;
+  --added-sign: #1d6b30;
+  --removed: #fbe6e3;
+  --removed-words: #f3bfb8;
+  --removed-sign: #a32d22;
 }
 
 .pages.dark {
@@ -59,6 +65,12 @@
   --current-mark: #7a5f24;
   --note: #36352d;
   --mistake: #e58880;
+  --added: #1f3a28;
+  --added-words: #2f6440;
+  --added-sign: #8fd6a1;
+  --removed: #46272a;
+  --removed-words: #7a3a3c;
+  --removed-sign: #f0a8a0;
 }
 
 .pages {

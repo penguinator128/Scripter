@@ -14,7 +14,8 @@ function contentOf(state: EditorState, scene: Scene): Fragment {
   return state.doc.slice(scene.from, scene.to).content;
 }
 
-function selectAt(tr: Transaction, pos: number): Transaction {
+/** Puts the cursor at the start of what's at this position. */
+export function selectAt(tr: Transaction, pos: number): Transaction {
   const isOmitted = tr.doc.nodeAt(pos)?.type.name === 'omitted';
   return tr.setSelection(
     isOmitted ? NodeSelection.create(tr.doc, pos) : TextSelection.near(tr.doc.resolve(pos + 1)),

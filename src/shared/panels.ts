@@ -1,6 +1,6 @@
 export type PanelName =
   | 'script' | 'scenes' | 'details' | 'notes' | 'tracker' | 'checks' | 'revisions' | 'shots' | 'storyboard' | 'characters' | 'elements' | 'board'
-  | 'outline' | 'beside';
+  | 'outline' | 'beside' | 'compare';
 
 interface Panel {
   title: string;
@@ -25,6 +25,7 @@ export const panels: Record<PanelName, Panel> = {
   outline: { title: 'Outline', home: 'top', hint: 'Your whole story by length: acts, scenes, beats and storylines' },
   revisions: { title: 'Revisions', home: 'right', hint: 'Coloured revisions, and what changed in each one' },
   beside: { title: 'Side by Side', home: 'beside', hint: 'Another script, an older draft or a reference, to read next to yours' },
+  compare: { title: 'Compare Changes', home: 'beside', hint: 'What’s new, gone or moved between two drafts, down to the word' },
 };
 
 export const panelNames = Object.keys(panels) as PanelName[];

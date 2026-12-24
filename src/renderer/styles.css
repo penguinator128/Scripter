@@ -662,8 +662,56 @@ div.film-row {
   flex-direction: column;
   min-width: 0;
 }
-.beside > section + section {
-  border-left: 1px solid var(--divider);
+/* The bar between them, which is easier to grab than it looks. */
+.side-handle {
+  position: relative;
+  flex: none;
+  z-index: 3;
+  width: 1px;
+  background: var(--divider);
+  cursor: col-resize;
+  touch-action: none;
+}
+.side-handle::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.4rem;
+}
+.side-handle:hover,
+.side-handle:active {
+  background: var(--accent);
+}
+.side-tools,
+.compare-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--divider);
+}
+.side-tools {
+  container-type: inline-size;
+}
+@container (width < 56rem) {
+  /* Only the icons, but they still have their names. */
+  .side-tools .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.sight-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.sight-menu select {
+  flex: 1;
+  min-width: 0;
 }
 .beside header {
   display: flex;
@@ -674,8 +722,7 @@ div.film-row {
   border-bottom: 1px solid var(--divider);
 }
 .beside header select {
-  min-width: 0;
-  max-width: 30rem;
+  max-width: 28rem;
 }
 .beside header .quiet {
   display: flex;
@@ -695,19 +742,304 @@ div.film-row {
   align-items: flex-start;
   padding: 1.2rem;
 }
-.beside-start select {
+.beside-start .sight-menu {
   max-width: 100%;
 }
 .two-sides {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.6rem;
-}
-.two-sides select {
-  width: 100%;
 }
 .reading .page {
   cursor: default;
+}
+
+/* What's different between two drafts */
+
+.compare-which {
+  display: flex;
+  flex: none;
+  align-items: end;
+  gap: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--divider);
+}
+.compare-which label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 34rem;
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.compare-which > button {
+  margin-bottom: 0.4rem;
+}
+.compare-tools {
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.4rem 0.8rem;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  font-weight: 400;
+}
+.counts :is(.added, .removed) {
+  padding: 0 0.5rem;
+  border-radius: 0.3rem;
+}
+.counts .added {
+  background: color-mix(in srgb, #3f9a55 30%, var(--panel));
+}
+.counts .removed {
+  background: color-mix(in srgb, #c94f43 32%, var(--panel));
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.steps > span {
+  min-width: 6.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.compare-advice {
+  flex: none;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--divider);
+  color: var(--quiet-text);
+}
+.comparing {
+  padding: 1.6rem;
+}
+/* The words look the way they do in the script. They only wrap sooner if there isn't room for a whole line. */
+.pages.compare-sheet {
+  box-sizing: border-box;
+  width: calc(var(--columns) * 7.2 * var(--pt) + 64.8 * var(--pt));
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 1.2rem 0;
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--page-edge);
+  color: var(--ink);
+}
+.compare-sheet > p {
+  padding: 1.2rem 2.4rem;
+  color: var(--quiet-ink);
+}
+.compared {
+  position: relative;
+  padding: calc(var(--row) / 2) 0 calc(var(--row) / 2) 6.5ch;
+  font: calc(12 * var(--pt)) / var(--row) 'Courier Prime', monospace;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.compared:is([data-type='character'], [data-type='parenthetical']) {
+  padding-bottom: 0;
+}
+.compared:is([data-type='dialogue'], [data-type='parenthetical']) {
+  padding-top: 0;
+}
+.compare-sheet .compared .line {
+  margin-top: 0;
+}
+.compare-sheet .compared .line:is([data-type='dialogue'], [data-type='parenthetical']) {
+  max-width: calc((var(--columns) - var(--indent) + 1) * 1ch);
+}
+.compare-sheet .compared .line[data-type='transition'] {
+  --indent: 0;
+
+  margin-left: 0;
+}
+.compared .line > small,
+.compared .extra {
+  display: block;
+  font: calc(9 * var(--pt)) / 1.3 'Courier Prime', monospace;
+  opacity: 0.8;
+  text-transform: none;
+}
+.compared .extra {
+  font-family: inherit;
+}
+.compared.added {
+  background: var(--added);
+}
+.compared.removed {
+  background: var(--removed);
+}
+.compared mark {
+  border-radius: 0.2rem;
+  background: transparent;
+  color: inherit;
+}
+.compared.added mark {
+  background: var(--added-words);
+}
+.compared.removed mark {
+  background: var(--removed-words);
+}
+.compared .sign {
+  position: absolute;
+  left: 4ch;
+  font-weight: 700;
+  user-select: none;
+}
+.compared .scene-number {
+  position: absolute;
+  left: 1ch;
+  color: var(--quiet-ink);
+  user-select: none;
+}
+.added > .sign {
+  color: var(--added-sign);
+}
+.removed > .sign {
+  color: var(--removed-sign);
+}
+.compare-sheet [aria-current] {
+  box-shadow: inset 0.3rem 0 0 var(--accent);
+}
+.scene-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.4rem;
+  margin-top: 0.8rem;
+  padding: 0.3rem 1rem 0.3rem 1.4rem;
+  background: var(--note);
+  font-weight: 600;
+}
+.scene-bar.added {
+  background: var(--added-words);
+}
+.scene-bar.removed {
+  background: var(--removed-words);
+}
+.scene-bar .sign {
+  width: 1.4rem;
+  text-align: center;
+}
+/* On the page, which can be light while the window around it is dark. */
+.scene-bar button {
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+  color: inherit;
+}
+.scene-bar button:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.fold-row {
+  display: block;
+  width: 100%;
+  margin: 0.4rem 0;
+  padding: 0.3rem 1rem;
+  border: 0 dashed color-mix(in srgb, var(--quiet-ink) 45%, transparent);
+  border-width: 1px 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--quiet-ink);
+  font-size: var(--small);
+}
+.fold-row:hover {
+  background: var(--note);
+  color: var(--ink);
+}
+/* Beside the line when you point at it, so it isn't over the words while you're reading. */
+.row-tools {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--row) / 2 - 0.4rem);
+  right: 0.6rem;
+  display: flex;
+  gap: 0.4rem;
+  opacity: 0;
+  font: calc(1.2rem * var(--words, 1)) / 1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  white-space: nowrap;
+}
+.row-tools button {
+  background: var(--panel);
+}
+.row-tools button:hover {
+  background: var(--hover);
+}
+.compared:is([data-type='dialogue'], [data-type='parenthetical']) .row-tools {
+  top: -0.4rem;
+}
+.compared:is(:hover, :focus-within, [aria-current]) .row-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .row-tools {
+    position: static;
+    justify-content: flex-end;
+    padding-right: 0.6rem;
+    opacity: 1;
+  }
+}
+
+/* The real pages of a PDF */
+
+.pdf-pages {
+  width: auto;
+  margin: 0;
+}
+.pdf-page {
+  position: relative;
+  margin: 0 auto 2.4rem;
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--page-edge);
+}
+.pdf-page:last-child {
+  margin-bottom: 0;
+}
+.pdf-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pdf-page > [aria-hidden] {
+  height: 100%;
+}
+/* Turned round to light words on the same dark page as yours. */
+.dark .pdf-page {
+  isolation: isolate;
+}
+.dark .pdf-page canvas {
+  filter: invert(1) hue-rotate(180deg) brightness(0.88);
+  mix-blend-mode: screen;
+}
+/* The names of these are the ones the PDF reader sets. */
+.pdf-words {
+  --font: calc(var(--total-scale-factor) * var(--min-font-size, 1));
+
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+}
+.pdf-words :is(span, br) {
+  position: absolute;
+  color: transparent;
+  cursor: text;
+  white-space: pre;
+  transform-origin: 0 0;
+}
+.pdf-words .markedContent {
+  display: contents;
+}
+.pdf-words span:not(.markedContent) {
+  font-size: calc(var(--font) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1)));
+}
+.pdf-words ::selection {
+  background: var(--selection);
+  color: transparent;
 }
 
 /* The writing window */
@@ -1230,7 +1562,8 @@ input.project-name {
 .characters-body,
 .board-body,
 .outline-body,
-.beside-body {
+.beside-body,
+.compare-body {
   padding: 0;
   overflow: hidden;
 }
@@ -1486,6 +1819,39 @@ input.project-name {
 .cleanup-rows :is(.after.dialogue, .after.parenthetical) {
   margin-top: 0;
   padding-left: 3rem;
+}
+
+.cleanup > .segments {
+  align-self: flex-start;
+}
+.import-rows th:nth-child(2) {
+  width: 4.6rem;
+}
+.import-rows th:nth-child(4) {
+  width: 27rem;
+}
+.import-rows th:last-child {
+  width: 19rem;
+}
+.import-rows .said {
+  white-space: pre-wrap;
+}
+.import-rows .said.character {
+  padding-left: 9rem;
+}
+.import-rows .said:is(.dialogue, .parenthetical) {
+  padding-left: 4.6rem;
+}
+.import-rows .said.scene {
+  font-weight: 600;
+}
+.import-rows .said.transition {
+  text-align: right;
+}
+progress {
+  width: 100%;
+  height: 0.6rem;
+  accent-color: var(--accent);
 }
 
 .shots {
@@ -2696,6 +3062,13 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   max-width: calc(100% - 1.6rem);
   padding: 0.5rem 0.7rem;
   transform: translateX(-50%);
+}
+.board-tools.below {
+  top: auto;
+  bottom: 4.6rem;
+}
+.board-tools.below ~ .board-corner .mini-map {
+  display: none;
 }
 .board-tools input {
   width: 9.6rem;
@@ -4252,6 +4625,10 @@ legend {
 .dialog.small {
   width: 31.2rem;
 }
+/* Room for all of the answers next to each other. */
+.dialog.small:has(footer > button:nth-of-type(3)) {
+  width: 42rem;
+}
 .dialog.wide {
   width: 100rem;
   height: 80rem;
@@ -4261,6 +4638,7 @@ legend {
 }
 .dialog footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.8rem;
@@ -4325,6 +4703,9 @@ legend {
   gap: 0.4rem;
   padding-top: 0.8rem;
   border-top: 1px solid var(--edge);
+}
+.revision > button {
+  white-space: normal;
 }
 .paper-colour {
   width: 1.4rem;

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Plugin } from 'vite';
 
 const rule = '\n\n' + '='.repeat(80) + '\n\n';
@@ -20,6 +20,14 @@ LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE A
 IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+/** Work by other people that comes inside a package, with a licence of its own. */
+const inside: Record<string, string[]> = {
+  'pdfjs-dist': [
+    ...['JBIG2', 'OPENJPEG', 'QCMS'].flatMap((name) => [`wasm/LICENSE_PDFJS_${name}`, `wasm/LICENSE_${name}`]),
+    'standard_fonts/LICENSE_FOXIT',
+  ],
+};
 
 const used = new Set<string>();
 
@@ -60,6 +68,9 @@ function licenceOf(name: string): string {
   if (texts.length === 0) {
     if (license !== 'MIT') throw new Error(`${name} doesn't include the text of its licence`);
     texts.push(`By ${author?.name ?? author}\n${homepage}`, mitText);
+  }
+  for (const file of inside[name] ?? []) {
+    texts.push(`${name} also contains ${basename(file).replace(/^LICENSE_/, '')}:`, readFileSync(join(folder, file), 'utf8').trim());
   }
   return [`${name} ${version}`, `Licence: ${license}`, ...texts].join('\n\n');
 }

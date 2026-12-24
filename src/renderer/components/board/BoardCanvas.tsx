@@ -1,7 +1,7 @@
 import { type ClipboardEvent, type DragEvent, type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Point } from '../../../shared/film/people';
 import { type Face, faceOf } from '../../../shared/board/faces';
-import type { Box } from '../../../shared/board/routes';
+import { type Box, overlaps } from '../../../shared/board/routes';
 import { pointsOf, type Shape, shapeFrom, type ShapePoint, shapePath, shapeThrough } from '../../../shared/board/shapes';
 import { tidy } from '../../../shared/board/tidy';
 import {
@@ -799,6 +799,15 @@ export function BoardCanvas(props: {
             link={onlyLink}
             nodes={picked}
             area={onlyArea}
+            places={
+              drag
+                ? null
+                : picked.map(({ id }) => {
+                    const { x, y, width, height } = boxes.get(id)!;
+                    const { zoom, ...by } = canvas.view;
+                    return { x: x * zoom + by.x, y: y * zoom + by.y, width: width * zoom, height: height * zoom };
+                  })
+            }
             isReshaping={reshaping !== null}
             isBeatBoard={Boolean(saved.hasAllBeats)}
             waiting={picked.flatMap(({ kind, link }) => (kind === 'beat' && link && !known.beats.get(link)?.scene ? [link] : []))}
@@ -863,8 +872,6 @@ function AreaDraft({ shape, from, to }: { shape: Shape; from: Point; to: Point }
 
 const isWithin = ({ x, y }: Point, box: Box, room = 0) =>
   x > box.x - room && x < box.x + box.width + room && y > box.y - room && y < box.y + box.height + room;
-const overlaps = (one: Box, two: Box) =>
-  one.x < two.x + two.width && two.x < one.x + one.width && one.y < two.y + two.height && two.y < one.y + one.height;
 
 /** An area while one of its points is being dragged. */
 function movedPoint({ area, points, index }: Extract<Drag, { kind: 'point' }>, at: Point): BoardFrame {

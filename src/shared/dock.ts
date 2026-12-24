@@ -178,12 +178,34 @@ export function movePanel(dock: Dock, panel: PanelName, targetId: string, side: 
 export function openPanel(dock: Dock, panel: PanelName, newId: string): Dock {
   if (groupWith(dock, panel)) return showTab(dock, panel);
   const { home } = panels[panel];
-  if (home === 'beside' || home === 'top') return movePanel(dock, panel, groupWith(dock, 'script')!.id, home === 'top' ? 'top' : 'right', newId);
+  const script = groupWith(dock, 'script')!;
+  if (home === 'top') return movePanel(dock, panel, script.id, 'top', newId);
   const neighbour = groupsIn(dock).find(({ tabs }) => tabs.some((tab) => panels[tab].home === home));
   if (neighbour) return movePanel(dock, panel, neighbour.id, 'middle', newId);
+  if (home === 'beside') return movePanel(dock, panel, script.id, 'right', newId);
   const added = group(newId, panel);
   if (home === 'bottom') return tidy(split('column', [dock, 1], [added, 0.45]))!;
   return tidy(home === 'left' ? split('row', [added, 0.2], [dock, 1]) : split('row', [dock, 1], [added, 0.25]))!;
+}
+
+/** Puts two panels where each other was. Neighbours keep their own widths. */
+export function swapPanels(dock: Dock, one: PanelName, other: PanelName): Dock {
+  const [first, second] = [groupWith(dock, one), groupWith(dock, other)];
+  if (!first || !second || first === second) return dock;
+  const change = (node: Dock): Dock => {
+    if (node === first) return second;
+    if (node === second) return first;
+    if (node.kind === 'group') return node;
+    const { children, weights } = node;
+    const [a, b] = [children.indexOf(first), children.indexOf(second)];
+    const areNeighbours = a >= 0 && b >= 0;
+    return {
+      ...node,
+      children: children.map(change),
+      weights: areNeighbours ? weights.with(a, weights[b]!).with(b, weights[a]!) : weights,
+    };
+  };
+  return change(dock);
 }
 
 /** Moves the bar between two neighbours. */

@@ -21,6 +21,7 @@ import { BesidePanel } from './BesidePanel';
 import { BoardPanel } from './board/BoardPanel';
 import { CharactersPanel } from './CharactersPanel';
 import { ChecksPanel } from './ChecksPanel';
+import { ComparePanel } from './ComparePanel';
 import { Desk } from './Desk';
 import { ElementsPanel } from './ElementsPanel';
 import { Inspector } from './inspector/Inspector';
@@ -48,6 +49,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   board: BoardPanel,
   outline: OutlinePanel,
   beside: BesidePanel,
+  compare: ComparePanel,
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });
@@ -181,7 +183,7 @@ function GroupView(props: {
               <Icon name={isFull ? 'shrink' : 'expand'} />
             </button>
           )}
-          {!isScript && !isCollapsed && (
+          {active !== 'script' && !isCollapsed && (
             <button
               className="tiny"
               aria-label={`Close ${panels[active].title}`}

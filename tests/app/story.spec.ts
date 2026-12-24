@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { blankBeat, type Plan } from '../../src/shared/script/plan';
 import { listScenes } from '../../src/shared/script/scenes';
-import { clickMenu, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, press, resize, savedScript, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 type Opened = Parameters<typeof clickMenu>[0];
@@ -39,8 +39,12 @@ test('beats can be planned as a list or as cards, then sent to the script with y
   await page.getByRole('group', { name: 'Show beats as' }).getByRole('button', { name: 'Cards' }).click();
   const card = page.getByRole('group', { name: 'Beat: The bell rings', exact: true });
   await expect(card).toContainText('She pulls the rope twice.');
+  // Even on a small screen, what you can do to a card never covers the card itself.
+  await resize(opened, 1024, 700);
   await expect(page.locator('.board-node')).toHaveCount(2);
   await card.click();
+  await expect(page.getByRole('toolbar', { name: 'What’s picked' })).toBeVisible();
+  await card.click({ trial: true });
   await expect(inspector(opened, 'Beat').getByLabel('Page goal')).toHaveValue('1 4/8');
   await inspector(opened, 'Beat').getByLabel('Title').fill('The bell rings twice');
 

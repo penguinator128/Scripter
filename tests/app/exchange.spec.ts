@@ -22,7 +22,7 @@ test('exports to Final Draft and Fountain, and imports them again', async ({ ope
     expect(readFileSync(path, 'utf8')).toContain('INT. HALL - DAY');
 
     const films = await savedFilms(opened);
-    await chooseFile(opened, path, () => clickMenu(opened, 'File > Import Final Draft or Fountain…'));
+    await chooseFile(opened, path, () => clickMenu(opened, 'File > Import…'));
     // An imported script can be a film of its own, saved straight away.
     await opened.page.getByRole('dialog').getByRole('button', { name: 'As a New Film' }).click();
     await expect.poll(async () => (await savedFilms(opened)).length).toBe(films.length + 1);
@@ -39,7 +39,7 @@ test('says so when a file isn’t a script', async ({ openFile }) => {
   const opened = await openFile(makeProject('Swap', script([['action', 'Mine.']])));
   const path = join(newFolder(), 'Odd.fdx');
   writeFileSync(path, 'not a script');
-  await chooseFile(opened, path, () => clickMenu(opened, 'File > Import Final Draft or Fountain…'));
+  await chooseFile(opened, path, () => clickMenu(opened, 'File > Import…'));
   await expect(opened.page.getByText('couldn’t be read as a script')).toBeVisible();
   expect(await linesOnPage(opened)).toEqual(['Mine.']);
 });

@@ -1,5 +1,5 @@
 import type { Command, MenuState } from './commands';
-import type { ScriptFormat } from './convert';
+import type { ImportFile, ScriptFormat } from './convert';
 import type { FilmChange, Parts } from './film/parts';
 import type { FilmSummary } from './film/summary';
 import type { Preferences } from './preferences';
@@ -81,7 +81,7 @@ export type OpenResult =
   | { kind: 'problem'; message: string };
 
 export type ImportResult =
-  | { kind: 'read'; name: string; format: ScriptFormat; text: string }
+  | ({ kind: 'read' } & ImportFile)
   | { kind: 'cancelled' }
   | { kind: 'problem'; message: string };
 
@@ -127,7 +127,7 @@ export interface Bridge {
   /** Keeps a safety copy right now, before a big change. */
   keepBackup(film: number, change: FilmChange): Promise<void>;
   readBackup(key: string): Promise<{ kind: 'read'; parts: Parts } | { kind: 'problem'; message: string }>;
-  /** Asks for a script from another app, and gives back the words in it. */
+  /** Asks for a script from another app, and gives back the file just as it is. */
   readImport(): Promise<ImportResult>;
   /** Asks where to put a copy in another format. Null means you changed your mind. */
   saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat, film: number | null): Promise<SaveResult | null>;

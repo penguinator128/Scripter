@@ -4,7 +4,7 @@ import { unzipSync } from 'fflate';
 import type { CopyInfo } from '../../shared/bridge';
 import { type BackupLimits, copiesToRemove } from '../../shared/film/backups';
 import { packFilm, unpackFilm } from '../../shared/film/file';
-import { isPicture, type Parts, readJson, writeJson } from '../../shared/film/parts';
+import { isBig, type Parts, readJson, writeJson } from '../../shared/film/parts';
 import { safeWrite } from './safe-write';
 
 /** Where the film itself was when this copy was made, and what its file looked like. */
@@ -23,7 +23,7 @@ const detailsPart = 'copy.json';
 
 /**
  * A folder of copies named by time, project and name, such as "1766478000000 k3j9 My Film.scripter".
- * Pictures are kept beside them in `Pictures`, once each, so many copies of a film stay small.
+ * Pictures and PDFs are kept beside them in `Pictures`, once each, so many copies of a film stay small.
  */
 export class CopyFolder {
   readonly #pictures: string;
@@ -54,14 +54,14 @@ export class CopyFolder {
   }
 
   async add(projectId: string, projectName: string, parts: Parts, from: CameFrom | null = null): Promise<CopyInfo> {
-    const pictures = Object.keys(parts).filter(isPicture);
+    const pictures = Object.keys(parts).filter(isBig);
     for (const name of pictures) {
       const file = this.#pictureFile(name);
       if (this.#havePictures.has(name)) continue;
       if (!(await stat(file).catch(() => null))) await safeWrite(file, parts[name]!);
       this.#havePictures.add(name);
     }
-    const words = Object.fromEntries(Object.entries(parts).filter(([name]) => !isPicture(name)));
+    const words = Object.fromEntries(Object.entries(parts).filter(([name]) => !isBig(name)));
     const details: CopyDetails = { pictures, from };
     return this.addFile(projectId, projectName, packFilm({ ...words, [detailsPart]: writeJson(details) }));
   }

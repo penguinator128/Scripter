@@ -4,15 +4,15 @@ import { newId } from '../id';
 import type { Revision } from '../script/schema';
 import { upgradeTitlePage } from '../script/title-page';
 import { fileFormat, fileVersion, newFilm, newScriptEntry, writeIndex } from './film';
-import { indexPart, isPicture, type Parts, pictureName, readDataAddress, readJson, scriptPart, writeJson } from './parts';
+import { indexPart, isBig, type Parts, pictureName, readDataAddress, readJson, scriptPart, writeJson } from './parts';
 
 /** A problem worth showing, in plain English. */
 export class FilmFileError extends Error {}
 
-/** A .scripter file is an ordinary zip. Pictures are already squeezed, so they're put in as they are. */
+/** A .scripter file is an ordinary zip. Pictures and PDFs are already squeezed, so they're put in as they are. */
 export function packFilm(parts: Parts): Uint8Array {
   const files: Zippable = {};
-  for (const [name, bytes] of Object.entries(parts)) files[name] = [bytes, { level: isPicture(name) ? 0 : 4 }];
+  for (const [name, bytes] of Object.entries(parts)) files[name] = [bytes, { level: isBig(name) ? 0 : 4 }];
   return zipSync(files);
 }
 

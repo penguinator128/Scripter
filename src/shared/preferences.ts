@@ -62,6 +62,8 @@ export interface Preferences {
   showShots: boolean;
   /** Draws your acts, beats and storylines down the side of the page. */
   showStructure: boolean;
+  /** Whether two things side by side scroll at the same time. */
+  scrollTogether: boolean;
   /** Whether Focus fades every line but the one you're on. */
   fadeInFocus: boolean;
   /** How big the script is on screen. */
@@ -180,6 +182,7 @@ export const defaultPreferences: Preferences = {
   autoTag: false,
   showShots: true,
   showStructure: true,
+  scrollTogether: false,
   fadeInFocus: false,
   zoom: 1,
   spellcheck: true,

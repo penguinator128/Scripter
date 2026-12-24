@@ -1,11 +1,12 @@
 import type { Node } from 'prosemirror-model';
-import { creditLines, readCredit } from '../script/credits';
+import { creditLines } from '../script/credits';
 import { type ElementType, voiceoverMark } from '../script/elements';
 import { listScenes } from '../script/scenes';
-import { emptySceneInfo, lineOf, newId, schema, settingsOf } from '../script/schema';
-import { emptyTitlePage, type TitlePage } from '../script/title-page';
+import { emptySceneInfo, lineOf, schema, settingsOf } from '../script/schema';
+import type { TitlePage } from '../script/title-page';
 import { pairWithPrevious } from './fountain';
 import { cueFrom, lineFrom, plainRun, printedRunsOf, type Run, textOfRuns } from './inline';
+import { readTitleRows, type TitleRow } from './title-rows';
 import { childNamed, childrenNamed, type Element, escape, readXml, wordsIn } from './xml';
 
 // Final Draft's .fdx files are XML, with one Paragraph for each line of the script.
@@ -196,27 +197,11 @@ function lineOfType(type: string, runs: Run[], paragraph: Element): Node {
   }
 }
 
-/** Title pages there are free-form, so each part is recognised by where it sits. */
-function readTitlePage(content: Element | undefined): TitlePage {
-  const rows = childrenNamed(content, 'Paragraph').map((paragraph) => ({
-    text: wordsIn(paragraph).replace(/\s+/g, ' ').trim(),
-    side: paragraph.attributes.Alignment ?? 'Left',
-  }));
-  const on = (side: string) => rows.filter((row) => row.side === side && row.text).map(({ text }) => text);
-  const page: TitlePage = { ...emptyTitlePage, contact: on('Left').join('\n'), date: on('Right').join('\n') };
-  const middle = on('Center');
-  if (middle.length === 0) return page;
-  page.title = middle.shift()!;
-  const others: string[] = [];
-  while (middle.length > 0) {
-    const row = middle.shift()!;
-    const sameRow = /^((?:written|directed|produced|edited|filmed|screenplay|story|cinematography|music|sound)\b.*?) by (.+)$/i.exec(row);
-    if (sameRow) page.credits = [...page.credits, ...readCredit(sameRow[1]!, sameRow[2]!, newId)];
-    else if (/\bby:?$/i.test(row) && middle.length > 0) {
-      page.credits = [...page.credits, ...readCredit(row, middle.shift()!, newId)];
-    } else if (/©|copyright/i.test(row)) page.copyright = row;
-    else others.push(row);
-  }
-  page.source = others.join('\n');
-  return page;
-}
+/** Title pages there are free-form. */
+const readTitlePage = (content: Element | undefined): TitlePage =>
+  readTitleRows(
+    childrenNamed(content, 'Paragraph').map((paragraph) => ({
+      text: wordsIn(paragraph).replace(/\s+/g, ' ').trim(),
+      side: (paragraph.attributes.Alignment ?? 'Left') as TitleRow['side'],
+    })),
+  );

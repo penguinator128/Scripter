@@ -1,7 +1,7 @@
 import type { CopyInfo } from '../shared/bridge';
 import { type BackupLimits, copiesToRemove } from '../shared/film/backups';
 import type { FilmIndex } from '../shared/film/film';
-import { isPicture, type Parts } from '../shared/film/parts';
+import { isBig, type Parts } from '../shared/film/parts';
 import type { FilmSummary } from '../shared/film/summary';
 
 /** What's known about a film without opening it. */
@@ -91,7 +91,7 @@ export class Library {
       if (backup) addBackup(stores, film, backup);
       stores.films.put(film);
       putParts(stores, film.id, changed);
-      for (const name of removed) if (!isPicture(name)) stores.parts.delete([film.id, name]);
+      for (const name of removed) if (!isBig(name)) stores.parts.delete([film.id, name]);
     });
   }
 
@@ -174,7 +174,7 @@ export class Library {
 
 function putParts({ parts, pictures }: Stores, owner: string, changed: Parts): void {
   for (const [name, bytes] of Object.entries(changed)) {
-    if (isPicture(name)) pictures.put(bytes, name);
+    if (isBig(name)) pictures.put(bytes, name);
     else parts.put({ owner, name, bytes } satisfies PartRecord);
   }
 }
@@ -182,8 +182,8 @@ function putParts({ parts, pictures }: Stores, owner: string, changed: Parts): v
 function addBackup(stores: Stores, { id, name }: FilmRecord, parts: Parts): void {
   const savedAt = Date.now();
   const key = `${savedAt} ${id}`;
-  const pictures = Object.keys(parts).filter(isPicture);
-  const words = Object.fromEntries(Object.entries(parts).filter(([part]) => !isPicture(part)));
+  const pictures = Object.keys(parts).filter(isBig);
+  const words = Object.fromEntries(Object.entries(parts).filter(([part]) => !isBig(part)));
   stores.backups.put({ key, projectId: id, projectName: name, savedAt, size: sizeOf(words), pictures } satisfies BackupRecord);
   putParts(stores, key, parts);
 }

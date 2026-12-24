@@ -41,7 +41,8 @@ await build({
     // Never change this. It's how a computer knows a new version replaces the old one.
     appId: 'io.github.penguinator128.scripter',
     artifactName: `\${productName}-\${version}-${download.fileName}.\${ext}`,
-    files: ['out/**'],
+    // The website is built into the same folder, and isn't part of the app.
+    files: ['out/**', '!out/website/**'],
     // Kept as an ordinary file, so it opens in a text editor.
     asarUnpack: ['out/licences.txt'],
     fileAssociations: [

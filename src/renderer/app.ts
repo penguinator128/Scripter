@@ -4,20 +4,23 @@ import { coloursFor, lookOf } from '../shared/appearance';
 import type { FilmAction, FilmCard, Home, OpenSource, StartInfo } from '../shared/bridge';
 import { type CheckKind, checkKinds } from '../shared/checks';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
-import { exportScript, importScript as readImport, type ScriptFormat } from '../shared/convert';
-import { closePanel, type Dock, group, groupWith, openPanel, readDock, showTab, split } from '../shared/dock';
-import { filmSettingsOf, filmWith, readIndex, scriptIn, type Sight, withFilmSettings } from '../shared/film/film';
+import { exportScript, type ScriptFormat } from '../shared/convert';
+import { type ReadScript, scriptFrom } from '../shared/convert/read-lines';
+import { closePanel, type Dock, group, groupWith, openPanel, readDock, showTab, split, swapPanels } from '../shared/dock';
+import { filmSettingsOf, filmWith, readIndex, type Reading, scriptIn, type Sight, withFilmSettings } from '../shared/film/film';
 import { exportNameFor } from '../shared/film/names';
 import type { Parts } from '../shared/film/parts';
+import { byAge } from '../shared/film/sights';
+import { newId } from '../shared/id';
 import { type PanelName, panelNames } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
 import { defaultPreferences, type Preferences } from '../shared/preferences';
 import type { ItemDocument } from '../shared/print/items';
+import { likeness } from '../shared/script/compare';
 import type { ElementChoice, Extension } from '../shared/script/elements';
-import { newId } from '../shared/id';
+import type { Storyline } from '../shared/script/plan';
 import { newScript } from '../shared/script/schema';
 import { type Column, defaultColumns, emptyShotList } from '../shared/script/shot-list';
-import type { Storyline } from '../shared/script/plan';
 import { type Shortcuts, shortcutsWith } from '../shared/shortcuts';
 import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
@@ -35,6 +38,8 @@ import { wordsToLink } from './editor/shot-commands';
 import { wordsToTag } from './editor/tag-commands';
 import { toneSpot } from './editor/tone-commands';
 import type { Pasted } from './editor/script-editor';
+import { type Brought, chooseImport, type ImportPlace, type ToCheck, turnIntoScript } from './importing';
+import { keepPlaces } from './scroll-together';
 import type { Inspected } from './inspected';
 import { commandFor } from './keys';
 import { forgetPictures } from './pictures';
@@ -55,8 +60,11 @@ export type Dialog =
   | { kind: 'cleanup'; pasted?: Pasted }
   | { kind: 'settings'; section?: string }
   | { kind: 'side-by-side'; first?: Sight; second?: Sight }
+  | ({ kind: 'check-import' } & ToCheck)
+  | { kind: 'progress'; title: string; page: Store<number>; pages: number; onClose: () => void }
   | { kind: 'message'; title: string; text: string }
   | ({ kind: 'question' } & Question)
+  | ({ kind: 'choice-question' } & ChoiceQuestion)
   | ({ kind: 'text-question' } & TextQuestion);
 
 export interface Question {
@@ -80,6 +88,16 @@ export interface TextQuestion {
   answer: (value: string | null) => void;
 }
 
+/** Asks you to choose one thing from a list. */
+export interface ChoiceQuestion {
+  title: string;
+  label: string;
+  choices: [value: string, name: string][];
+  button: string;
+  /** Null means you changed your mind. */
+  answer: (value: string | null) => void;
+}
+
 /** A small message, sometimes with something you can do about it. */
 export interface Notice {
   text: string;
@@ -95,11 +113,8 @@ export interface QuickMenu {
   isAbove?: boolean;
 }
 
-/** Where an imported script goes. */
-type ImportPlace = 'film' | 'script' | 'reference';
-
 /** What still works on a film's own page. Everything else needs the script in front of you. */
-const onFilmPage = new Set<Command>(['home', 'save', 'save-as', 'new-script', 'side-by-side', 'undo', 'redo', 'light-theme']);
+const onFilmPage = new Set<Command>(['home', 'save', 'save-as', 'new-script', 'side-by-side', 'compare', 'undo', 'redo', 'light-theme']);
 
 /** Holding these down does them again and again. */
 const repeatable = new Set<Command>(['undo', 'redo', 'find-next', 'find-previous', 'zoom-in', 'zoom-out']);
@@ -139,6 +154,8 @@ export class App {
   #noticeTimer: ReturnType<typeof setTimeout> | undefined;
   #stopWatchingFilm = () => {};
   #isOpening = false;
+  /** PDFs that have been read as scripts, because a long one takes a few seconds. */
+  readonly #readPdfs = new WeakMap<Uint8Array, Promise<ReadScript>>();
   /** Set while you're being asked something about the open project. */
   #isAsking = false;
   #isLeaving = false;
@@ -234,53 +251,76 @@ export class App {
   }
 
   /**
-   * Brings in a script from another app: as a new film, as another script in this one, or as a
-   * reference to read. The file it came from is never changed.
+   * Brings in a script from another app: as a new film, as another script in this one, or as
+   * something to read, which can be shown somewhere straight away. The file it came from is never
+   * changed.
    */
-  async importScript(place?: ImportPlace): Promise<void> {
+  importScript(place?: ImportPlace, onRead?: (sight: Sight) => void): Promise<void> {
+    return this.#bringIn(() => chooseImport(this, place), onRead);
+  }
+
+  /** Makes a script you can change out of a PDF that's kept in the film to read. */
+  async turnIntoScript(reference: string): Promise<void> {
+    const session = this.session.value;
+    const name = session?.index.value.references.find(({ id }) => id === reference)?.name;
+    const found = await this.read({ kind: 'reference', id: reference });
+    if (name && found.kind === 'pdf') await this.#bringIn(() => turnIntoScript(this, name, found.bytes));
+  }
+
+  async #bringIn(choose: () => Promise<Brought | null>, onRead?: (sight: Sight) => void): Promise<void> {
     if (this.#isOpening) return;
     this.#isOpening = true;
+    let brought: Brought | null;
     try {
-      const result = await window.bridge.readImport();
-      if (result.kind === 'cancelled') return;
-      let doc: Node | null = null;
-      if (result.kind === 'read') {
-        try {
-          doc = readImport(result.text, result.format);
-        } catch {
-          // Said below, the same as any other file that can't be read.
-        }
-      }
-      if (result.kind === 'problem' || !doc) {
-        const text = result.kind === 'problem' ? result.message : `“${result.name}” couldn’t be read as a script.`;
-        return this.dialog.set({ kind: 'message', title: "That script wasn't imported", text });
-      }
-      const { name } = result;
-      const session = this.session.value;
-      const where = session ? (place ?? (await this.#askWhereItGoes(name))) : 'film';
-      if (where === 'script') {
-        session!.addScript(name, doc);
-        this.showScript();
-      } else if (where === 'reference') {
-        session!.addReference(name, doc);
-        this.say(`“${name}” is in this film’s reference scripts.`);
-      } else if (where === 'film' && (await this.#canLeave())) {
-        const settings = { ...filmSettingsOf(doc), itemCategories: this.preferences.value.newCategories };
-        await this.#create(filmWith(withFilmSettings(doc, settings)), name, false);
-      }
+      brought = await choose();
     } finally {
       this.#isOpening = false;
     }
+    if (brought) await this.#place(brought, onRead);
   }
 
-  async #askWhereItGoes(name: string): Promise<ImportPlace | 'cancel'> {
-    const answer = await this.ask({
-      title: `Where should “${name}” go?`,
-      text: 'It can be a film of its own, a script to read beside yours, or another script in this film.',
-      choices: [['cancel', 'Cancel'], ['reference', 'As a Reference'], ['script', 'In This Film'], ['film', 'As a New Film']],
-      onCancel: 'cancel',
+  async #place({ name, what, where, film, isToRead, spaced }: Brought, onRead?: (sight: Sight) => void): Promise<void> {
+    if (where === 'reference') {
+      if (!this.session.value) await (film ? this.open({ from: 'home', key: film }) : this.newFilm());
+      const session = this.session.value;
+      if (!session) return;
+      const sight: Sight = { kind: 'reference', id: session.addReference(name, what) };
+      const read = () => this.openSideBySide({ kind: 'script', id: session.script }, sight);
+      if (onRead) onRead(sight);
+      else if (isToRead) read();
+      this.say(`“${name}” is in this film’s reference scripts.`, onRead || isToRead ? undefined : { name: 'Read It', run: read });
+      return void this.#noticeDraft(session, name, sight);
+    }
+    if (what.kind !== 'script') return;
+    const { doc } = what;
+    if (where === 'script') this.session.value!.addScript(name, doc);
+    else {
+      if (!(await this.#canLeave())) return;
+      const settings = { ...filmSettingsOf(doc), itemCategories: this.preferences.value.newCategories };
+      await this.#create(filmWith(withFilmSettings(doc, settings)), name, false);
+    }
+    if (where === 'script' || spaced) this.showScript();
+    // Nothing says what each line of some rough notes is, so Cleanup's ready to sort them.
+    if (spaced) this.dialog.set({ kind: 'cleanup', pasted: { from: 0, to: doc.content.size, spaced, name } });
+    else if (where === 'script') void this.#noticeDraft(this.session.value!, name, { kind: 'script', id: this.session.value!.script });
+  }
+
+  /** Something you've brought in can be another draft of a script that's already here. If so, it offers to compare them. */
+  async #noticeDraft(session: Session, name: string, sight: Sight): Promise<void> {
+    const notice = this.notice.value;
+    const found = await this.readAsScript(sight);
+    if (found.kind === 'problem' || this.session.value !== session) return;
+    const drafts = session.index.value.scripts.flatMap(({ id, name }) => {
+      const script = id === sight.id ? null : session.read({ kind: 'script', id });
+      return script?.kind === 'script' ? [{ id, name, like: likeness(script.doc, found.doc) }] : [];
     });
-    return answer as ImportPlace | 'cancel';
+    const [closest] = drafts.sort((one, other) => other.like - one.like);
+    // Whatever's been said since is newer than this.
+    if (!closest || closest.like < 0.4 || (this.notice.value !== notice && this.notice.value !== null)) return;
+    this.say(`“${name}” looks like another draft of “${closest.name}”.`, {
+      name: 'Compare Changes',
+      run: () => this.compare(...byAge(session.index.value, sight, { kind: 'script', id: closest.id })),
+    });
   }
 
   async exportScript(format: ScriptFormat): Promise<void> {
@@ -365,7 +405,7 @@ export class App {
     this.dialog.set(null);
     this.interrupted.set(null);
     this.view.set(view);
-    if (session.index.value.beside.length === 0) this.#putPanelsBack();
+    if (session.index.value.beside.length === 0 || !groupWith(this.preferences.value.dock, 'beside')) this.#putPanelsBack();
     this.session.set(session);
     session.onRoughPaste = (pasted) => this.dialog.set({ kind: 'cleanup', pasted });
     const updateTitle = () => window.bridge.setTitle(session.name.value);
@@ -479,39 +519,93 @@ export class App {
     const session = this.session.value;
     if (!session || !this.showScript(writing?.id)) return;
     session.showBeside([left, right].filter((sight) => sight !== writing));
+    this.#openBeside('beside', writing ? (writing === right ? 'right' : 'left') : null);
+  }
+
+  /**
+   * Shows what's changed between two drafts, beside the script when it's one of them, so anything
+   * from the other can be brought back. Closing it puts your panels back.
+   */
+  compare(older?: Sight, newer?: Sight): void {
+    const session = this.session.value;
+    const writing = [newer, older].find((sight) => sight?.kind === 'script');
+    if (!session || !this.showScript(writing?.id)) return;
+    if (older && newer) session.comparing.set({ older, newer });
+    this.#openBeside('compare', older && newer && !writing ? null : 'left');
+  }
+
+  /** Opens something to read next to the script, or with the script behind it when there's nothing to write in. */
+  #openBeside(panel: 'beside' | 'compare', script: 'left' | 'right' | null): void {
+    this.isFocused.set(false);
     const { dock, workspace, zoom, dockBefore } = this.preferences.value;
-    const place = groupWith(dock, 'beside');
-    // A workspace of yours that already has room for it stays just as it is.
-    if (writing && place && !place.tabs.includes('script') && !dockBefore) {
-      return this.changeDock((now) => showTab(now, 'beside'));
+    const others: PanelName[] = (['beside', 'compare'] as const).filter((one) => one !== panel && groupWith(dock, one));
+    const place = groupWith(dock, panel) ?? groupWith(dock, others[0] ?? panel);
+    // Panels that already have room for it stay just as they are.
+    if (script && place && !place.tabs.includes('script') && (!dockBefore || panel === 'compare')) {
+      this.changeDock((now) => openPanel(now, panel, newId()));
+      return this.#uncover(panel);
     }
-    const script: [Dock, number] = [group('main', 'script'), 1];
-    const beside: [Dock, number] = [group('beside', 'beside'), 1];
-    const both = writing === right ? split('row', beside, script) : split('row', script, beside);
+    const tabs = dockBefore ? [...others, panel] : [panel];
+    const main: [Dock, number] = [group('main', 'script'), 1];
+    const beside: [Dock, number] = [showTab(group('beside', ...tabs), panel), 1];
+    const both = script === 'right' ? split('row', beside, main) : split('row', main, beside);
     this.changePreferences({
       // With nothing to write in, they fill the window, and the script waits behind them.
-      dock: writing ? both : showTab(group('main', 'script', 'beside'), 'beside'),
+      dock: script ? both : showTab(group('main', 'script', ...tabs), panel),
       workspace: 'Side by Side',
       dockBefore: dockBefore ?? { dock, workspace, zoom },
     });
+    this.filling.set(null);
     requestAnimationFrame(() => this.#fitPage(true));
   }
 
+  /** Puts the script on the other side of what's next to it, or swaps two things you're only reading. */
+  swapSides(): void {
+    const session = this.session.value;
+    if (!session) return;
+    const { dock } = this.preferences.value;
+    const panel = (['beside', 'compare'] as const).find((one) => groupWith(dock, one));
+    if (!panel) return this.run('side-by-side', 'button');
+    const isTogether = groupWith(dock, panel)!.tabs.includes('script');
+    keepPlaces(() => {
+      if (isTogether) session.showBeside(session.index.value.beside.toReversed());
+      else this.changeDock((now) => swapPanels(now, 'script', panel));
+    });
+    if (!isTogether) session.editor.focus();
+  }
+
   /** Reads a script, an older draft or a reference, in this film or another one. */
-  async read(sight: Sight): Promise<{ kind: 'read'; doc: Node } | { kind: 'problem'; message: string }> {
+  async read(sight: Sight): Promise<Reading | { kind: 'problem'; message: string }> {
     try {
       if (sight.kind !== 'other') {
-        const doc = this.session.value?.read(sight);
-        return doc ? { kind: 'read', doc } : { kind: 'problem', message: 'That isn’t in this film any more.' };
+        return this.session.value?.read(sight) ?? { kind: 'problem', message: 'That isn’t in this film any more.' };
       }
       const film = await window.bridge.lookAtFilm(sight.film);
       if (film.kind === 'problem') return film;
       if (!readIndex(film.parts).scripts.some(({ id }) => id === sight.id)) {
         return { kind: 'problem', message: `That script isn’t in “${film.name}” any more.` };
       }
-      return { kind: 'read', doc: scriptIn(film.parts, sight.id) };
+      return { kind: 'script', doc: scriptIn(film.parts, sight.id) };
     } catch {
       return { kind: 'problem', message: 'Part of that script is damaged, so it can’t be shown.' };
+    }
+  }
+
+  /** Reads anything as a script. Even a PDF, so it can be compared with yours. */
+  async readAsScript(sight: Sight): Promise<{ kind: 'script'; doc: Node; isFromPdf: boolean } | { kind: 'problem'; message: string }> {
+    const found = await this.read(sight);
+    if (found.kind === 'problem') return found;
+    if (found.kind === 'script') return { ...found, isFromPdf: false };
+    const { bytes } = found;
+    try {
+      const reading = this.#readPdfs.get(bytes) ?? import('./pdf/open-pdf').then(({ readPdfFile }) => readPdfFile(bytes));
+      this.#readPdfs.set(bytes, reading);
+      const read = await reading;
+      if (read.lines.length > 0) return { kind: 'script', doc: scriptFrom(read), isFromPdf: true };
+      return { kind: 'problem', message: 'That PDF is only pictures of pages, so there are no words to compare.' };
+    } catch {
+      this.#readPdfs.delete(bytes);
+      return { kind: 'problem', message: 'That PDF couldn’t be read.' };
     }
   }
 
@@ -609,6 +703,13 @@ export class App {
   /** Asks you something, and waits for your answer. */
   async ask(question: Omit<Question, 'answer'>): Promise<string> {
     const answer = await new Promise<string>((answer) => this.dialog.set({ kind: 'question', ...question, answer }));
+    this.dialog.set(null);
+    return answer;
+  }
+
+  /** Asks you to choose from a list. Null means you changed your mind. */
+  async choose(question: Omit<ChoiceQuestion, 'answer'>): Promise<string | null> {
+    const answer = await new Promise<string | null>((answer) => this.dialog.set({ kind: 'choice-question', ...question, answer }));
     this.dialog.set(null);
     return answer;
   }
@@ -827,8 +928,10 @@ export class App {
   }
 
   closePanel(name: PanelName): void {
-    if (name === 'beside' && this.preferences.value.dockBefore) this.#putPanelsBack();
-    else this.changeDock((dock) => closePanel(dock, name));
+    const { dock, dockBefore } = this.preferences.value;
+    const other = name === 'beside' ? 'compare' : name === 'compare' ? 'beside' : null;
+    if (dockBefore && other && !groupWith(dock, other)) this.#putPanelsBack();
+    else this.changeDock((now) => closePanel(now, name));
   }
 
   /** Goes back to the panels you had before opening two things side by side. */
@@ -852,7 +955,8 @@ export class App {
   saveWorkspace(name: string): void {
     const { workspaces, dock } = this.preferences.value;
     const others = workspaces.filter((one) => one.name !== name);
-    this.changePreferences({ workspace: name, workspaces: [...others, { name, dock }] });
+    // It's a layout of yours now, so closing something in it doesn't put the last one back.
+    this.changePreferences({ workspace: name, workspaces: [...others, { name, dock }], dockBefore: null });
     this.say(`Saved the “${name}” workspace.`);
   }
 
@@ -1036,6 +1140,17 @@ export class App {
       case 'side-by-side':
         session.finishTyping();
         return this.dialog.set({ kind: command });
+      case 'compare':
+        session.finishTyping();
+        return this.compare();
+      case 'next-change':
+      case 'previous-change':
+        if (groupWith(this.preferences.value.dock, 'compare')?.active !== 'compare') return this.compare();
+        return session.stepChange(command === 'next-change' ? 1 : -1);
+      case 'swap-sides':
+        return this.swapSides();
+      case 'scroll-together':
+        return this.changePreferences({ scrollTogether: !this.preferences.value.scrollTogether });
       case 'save':
         return void this.saveNow();
       case 'save-as':
@@ -1224,6 +1339,7 @@ export class App {
       ['show-shots', preferences.showShots],
       ['show-structure', preferences.showStructure],
       ['show-tags', preferences.showTags],
+      ['scroll-together', preferences.scrollTogether],
       ['fill-window', this.filling.value !== null],
     ];
     const snapshot = session?.editor.snapshot.value;
