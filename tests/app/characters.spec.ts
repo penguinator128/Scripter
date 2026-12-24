@@ -171,7 +171,7 @@ test('a page for every location, with what it’s really like', async ({ openFil
   await page.keyboard.press('Escape');
   const places = async () => (await savedScript(opened)).attrs.places as Place[];
   await expect.poll(async () => (await places())[0]).toMatchObject({ name: 'LANE', address: '12 Mill Lane', sound: 'Birds', light: 'Best before ten', permission: 'Ask next door' });
-  expect((await places())[0]!.pictures).toHaveLength(1);
+  await expect.poll(async () => (await places())[0]!.pictures).toHaveLength(1);
 
   // A file that isn't really a picture says so, and changes nothing.
   await location.locator('input[type=file]').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('nope') });

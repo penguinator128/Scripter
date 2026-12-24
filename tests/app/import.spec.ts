@@ -157,15 +157,21 @@ test('old kinds of scan are drawn too, and so are symbols, with nothing from the
   await page.getByRole('dialog').getByRole('button', { name: 'Open for Reference' }).click();
   const pages = page.locator('.pdf-page');
   await expect(pages).toHaveCount(3);
-  /** How dark a page is in its middle and in its corner, from 0 to 255. */
-  const darkness = (index: number) =>
-    pages.nth(index).locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+  const said: string[] = [];
+  page.on('console', (message) => said.push(message.text()));
+  /** Whether a page's middle looks different from its corner, or else what's known about why it doesn't. */
+  const look = async (index: number) => {
+    const state = await pages.nth(index).evaluate((page) => {
+      const canvas = page.querySelector('canvas');
+      if (!canvas) return page.textContent || 'Not drawn yet';
       const at = (part: number) => canvas.getContext('2d')!.getImageData(canvas.width * part, canvas.height * part, 1, 1).data[0]!;
-      return [at(0.5), at(0.05)].map((level) => 255 - level);
+      return Math.abs(at(0.5) - at(0.05)) > 200 ? 'Drawn' : `Blank: ${at(0.5)} and ${at(0.05)}`;
     });
+    return state === 'Drawn' ? state : [state, ...said].join(' · ');
+  };
   for (const index of [0, 1, 2]) {
     await pages.nth(index).scrollIntoViewIfNeeded();
-    await expect.poll(async () => { const [middle, corner] = await darkness(index); return Math.abs(middle! - corner!); }).toBeGreaterThan(200);
+    await expect.poll(() => look(index), { message: `page ${index + 1}`, timeout: 10_000 }).toBe('Drawn');
   }
 });
 

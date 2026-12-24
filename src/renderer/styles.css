@@ -1006,6 +1006,13 @@ div.film-row {
 .pdf-page > [aria-hidden] {
   height: 100%;
 }
+.pdf-page > p {
+  position: absolute;
+  inset: 40% 2rem auto;
+  margin: 0;
+  color: var(--quiet-ink);
+  text-align: center;
+}
 /* Turned round to light words on the same dark page as yours. */
 .dark .pdf-page {
   isolation: isolate;
@@ -2613,11 +2620,12 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
     display: none;
   }
 }
+/* Clipped rather than hidden, so typing in a card near the edge can't scroll everything out of place. */
 .board-canvas {
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
   outline: none;
   background: var(--window) radial-gradient(var(--edge) 1px, transparent 1px);
   touch-action: none;
@@ -3067,7 +3075,18 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   top: auto;
   bottom: 4.6rem;
 }
-.board-tools.below ~ .board-corner .mini-map {
+.board-tools:is(.left, .right) {
+  max-width: calc(var(--room) - 1.6rem);
+  transform: none;
+}
+.board-tools.left {
+  left: 0.8rem;
+}
+.board-tools.right {
+  right: 0.8rem;
+  left: auto;
+}
+.board-tools:is(.below, .right) ~ .board-corner .mini-map {
   display: none;
 }
 .board-tools input {

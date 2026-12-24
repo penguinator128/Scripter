@@ -88,6 +88,7 @@ test('two to read fill the window, and the script waits behind them', async ({ o
   await expect(sides).toHaveCount(2);
   await expect(sides.first()).toHaveAccessibleName('Ladder');
   await expect(page.locator('.script-body')).toBeHidden();
+  await expect(sides.last().locator('.pdf-page')).toHaveCount(5);
   await sides.last().locator('.desk').evaluate((desk) => (desk.scrollTop = desk.scrollHeight / 2));
   await page.getByRole('button', { name: 'Swap Sides' }).click();
   await expect(sides.first()).toHaveAccessibleName('Ropes');

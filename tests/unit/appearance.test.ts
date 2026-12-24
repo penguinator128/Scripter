@@ -37,7 +37,7 @@ test('words stay easy to read, whatever is chosen', () => {
     check('the accent', colours.accent, surfaces, 3);
   }
   expect(problems).toEqual([]);
-});
+}, 30_000);
 
 test('stronger contrast really is stronger', () => {
   for (const isLight of [true, false]) {

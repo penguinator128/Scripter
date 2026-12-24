@@ -40,11 +40,13 @@ test('beats can be planned as a list or as cards, then sent to the script with y
   const card = page.getByRole('group', { name: 'Beat: The bell rings', exact: true });
   await expect(card).toContainText('She pulls the rope twice.');
   // Even on a small screen, what you can do to a card never covers the card itself.
-  await resize(opened, 1024, 700);
-  await expect(page.locator('.board-node')).toHaveCount(2);
-  await card.click();
-  await expect(page.getByRole('toolbar', { name: 'What’s picked' })).toBeVisible();
-  await card.click({ trial: true });
+  for (const height of [700, 590]) {
+    await resize(opened, 1024, height);
+    await expect(page.locator('.board-node')).toHaveCount(2);
+    await card.click();
+    await expect(page.getByRole('toolbar', { name: 'What’s picked' })).toBeVisible();
+    await card.click({ trial: true });
+  }
   await expect(inspector(opened, 'Beat').getByLabel('Page goal')).toHaveValue('1 4/8');
   await inspector(opened, 'Beat').getByLabel('Title').fill('The bell rings twice');
 
@@ -162,10 +164,8 @@ test('acts, beats and storylines run down the side of the script, and never move
   for (let index = 0; index < 4; index++) await page.keyboard.press('Enter');
   await expect.poll(async () => Math.abs((await box('Away')).y - (await line('EXT. YARD')).y)).toBeLessThan(4);
 
-  const places = async () => {
-    const { y: top } = (await page.locator('.ProseMirror').boundingBox())!;
-    return page.locator('.ProseMirror > .line').evaluateAll((all, top) => all.map((one) => Math.round(one.getBoundingClientRect().top - top)), top);
-  };
+  const places = () =>
+    page.locator('.ProseMirror > .line').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top - all[0]!.getBoundingClientRect().top)));
   const before = await places();
   await clickMenu(opened, 'View > Structure Lines');
   await expect(structure).toHaveCount(0);

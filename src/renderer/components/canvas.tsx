@@ -62,7 +62,16 @@ export function useCanvas(showing: string, everything: () => Area): Canvas {
 
   useEffect(() => {
     const canvas = element.current!;
-    const observer = new ResizeObserver(() => setSize({ width: canvas.clientWidth, height: canvas.clientHeight }));
+    let before = { width: 0, height: 0 };
+    const observer = new ResizeObserver(() => {
+      const now = { width: canvas.clientWidth, height: canvas.clientHeight };
+      setSize(now);
+      if (now.width === 0 || now.height === 0) return;
+      // What's in the middle stays there, so filling the window or putting it back doesn't lose your place.
+      const by = { x: (now.width - before.width) / 2, y: (now.height - before.height) / 2 };
+      if (before.width > 0) setView((view) => ({ ...view, x: view.x + by.x, y: view.y + by.y }));
+      before = now;
+    });
     observer.observe(canvas);
     // React's own wheel events can't stop the window from zooming.
     const wheel = (event: WheelEvent) => {

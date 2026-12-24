@@ -1,4 +1,4 @@
-import { type MouseEvent, type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent, type PointerEvent, type ReactNode, useLayoutEffect, useRef } from 'react';
 import type { Point } from '../../../shared/film/people';
 import { type Box, overlaps } from '../../../shared/board/routes';
 import type { Shape } from '../../../shared/board/shapes';
@@ -132,21 +132,36 @@ export function SelectionTools(props: {
   const isBeats = isBeatBoard && nodes.length > 0 && nodes.every(({ kind }) => kind === 'beat');
   const name = (colour: LabelColour) => labelNames[colour] || colour[0]!.toUpperCase() + colour.slice(1);
   const bar = useRef<HTMLDivElement>(null);
-  const [isBelow, setIsBelow] = useState(false);
-  // On a small board it moves to the bottom instead of covering what you've just picked.
+  const isLow = useRef(false);
+  // On a small board it moves out of the way of what you've just picked: to the bottom, or else beside it.
   useLayoutEffect(() => {
     if (!places) return;
-    const { offsetWidth: width, offsetHeight: height, parentElement } = bar.current!;
-    const { clientWidth, clientHeight } = parentElement!;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const covers = (isLow: boolean) => {
-      const y = isLow ? clientHeight - height - 4.6 * rem : 0.8 * rem;
-      return places.some((box) => overlaps({ x: (clientWidth - width) / 2, y, width, height }, box));
+    const tools = bar.current!;
+    const board = tools.parentElement!.getBoundingClientRect();
+    const rooms = {
+      left: Math.min(board.width, ...places.map(({ x }) => x)),
+      right: board.width - Math.max(0, ...places.map(({ x, width }) => x + width)),
     };
-    if (covers(isBelow) && !covers(!isBelow)) setIsBelow(!isBelow);
+    /** Puts it somewhere, and says how much of it would be cut off, or null if it's in the way. */
+    const put = (spot: string) => {
+      tools.className = `board-tools ${spot}`.trimEnd();
+      tools.style.setProperty('--room', spot === 'left' || spot === 'right' ? `${rooms[spot]}px` : null);
+      const { left, top, width, height } = tools.getBoundingClientRect();
+      const y = top - board.top;
+      const isInTheWay = places.some((box) => overlaps({ x: left - board.left, y, width, height }, box));
+      return isInTheWay ? null : Math.max(0, -y, y + height - board.height);
+    };
+    let best = { spot: '', missing: Infinity };
+    for (const spot of [...(isLow.current ? ['below', ''] : ['', 'below']), ...(rooms.left > rooms.right ? ['left', 'right'] : ['right', 'left'])]) {
+      const missing = put(spot);
+      if (missing !== null && missing < best.missing) best = { spot, missing };
+      if (missing === 0) break;
+    }
+    put(best.spot);
+    isLow.current = best.spot === 'below';
   });
   return (
-    <div ref={bar} className={isBelow ? 'board-tools below' : 'board-tools'} role="toolbar" aria-label="What’s picked">
+    <div ref={bar} className="board-tools" role="toolbar" aria-label="What’s picked">
       {link && (
         <>
           <input

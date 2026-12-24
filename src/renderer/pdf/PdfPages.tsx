@@ -68,9 +68,11 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
   const picture = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [isNear, setIsNear] = useState(false);
+  const [isBroken, setIsBroken] = useState(false);
 
   useEffect(() => {
-    const near = new IntersectionObserver(([entry]) => setIsNear(entry!.isIntersecting), {
+    // On a busy computer it can hear about several changes at once. The last one is how things are now.
+    const near = new IntersectionObserver((changes) => setIsNear(changes.at(-1)!.isIntersecting), {
       root: element.current!.closest('.desk'),
       rootMargin: '100% 0px',
     });
@@ -80,9 +82,11 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
 
   useEffect(() => {
     if (!isNear) return;
+    let isWanted = true;
     let stop = () => {};
     const draw = async () => {
       const page = await pdf.getPage(number);
+      if (!isWanted) return;
       // Drawn as sharp as the screen can show it, without using too much memory for a very big page.
       const most = Math.sqrt(16e6 / (size.width * size.height * scale * scale));
       const viewport = page.getViewport({ scale: scale * Math.min(devicePixelRatio, most) });
@@ -93,10 +97,17 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
       stop = () => drawing.cancel();
       await drawing.promise;
       picture.current?.replaceChildren(canvas);
+      setIsBroken(false);
+    };
+    const giveUp = (error: unknown) => {
+      if (!isWanted) return;
+      console.warn(`Page ${number} couldn't be drawn.`, error);
+      setIsBroken(true);
     };
     // While you're resizing, the last picture stretches until you stop.
-    const timer = setTimeout(() => void draw().catch(() => {}), picture.current!.hasChildNodes() ? 120 : 0);
+    const timer = setTimeout(() => void draw().catch(giveUp), picture.current!.hasChildNodes() ? 120 : 0);
     return () => {
+      isWanted = false;
       clearTimeout(timer);
       stop();
     };
@@ -126,6 +137,7 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
     <section ref={element} className="pdf-page" aria-label={`Page ${number}`} style={{ width: size.width * scale, height: size.height * scale }}>
       <div ref={picture} aria-hidden="true" />
       <div ref={words} className="pdf-words" />
+      {isBroken && <p className="quiet">This page couldn’t be drawn, but the rest of the file’s fine.</p>}
     </section>
   );
 }
