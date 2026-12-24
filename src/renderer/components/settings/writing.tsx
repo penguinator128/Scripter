@@ -22,7 +22,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
     icon: 'pages',
     usual: startingWith(
       'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark', 'newShotLayout', 'newFrame', 'newCategories',
-      'pageView', 'darkPage', 'showShots', 'showStructure', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
+      'pageView', 'darkPage', 'showShots', 'showStructure', 'showTags', 'showNotes', 'typewriter', 'highlightLine', 'fadeInFocus',
       'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'offerTones', 'autoTag', 'smartQuotes', 'checksOff',
     ),
     keeps: 'The script that’s open and your dictionary stay as they are.',
@@ -132,6 +132,12 @@ export function writingSection({ app, session, preferences, change }: Details): 
             hint: 'Props, costumes and other elements. Only on screen.',
             words: 'tag tags elements highlight category',
             control: switchFor(preferences.showTags, (showTags) => change({ showTags })),
+          },
+          {
+            name: 'Sticky notes and highlights',
+            hint: 'Hiding them keeps them all, for when you’d like to read the script on its own.',
+            words: 'note notes arrow highlight marker markup annotate',
+            control: switchFor(preferences.showNotes, (showNotes) => change({ showNotes })),
           },
           {
             name: 'Typewriter mode',

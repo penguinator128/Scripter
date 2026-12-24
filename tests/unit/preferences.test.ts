@@ -63,14 +63,14 @@ describe('shortcuts', () => {
     expect(reasonNot('CmdOrCtrl+C', false)).toMatch(/computer/);
     expect(reasonNot('Shift+A', false)).toMatch(/Ctrl/);
     expect(reasonNot('A', true)).toMatch(/Command/);
-    for (const keys of ['F6', 'CmdOrCtrl+Shift+9', 'CmdOrCtrl+Alt+M']) expect(reasonNot(keys, false)).toBeNull();
+    for (const keys of ['F6', 'CmdOrCtrl+Shift+9', 'CmdOrCtrl+Alt+J']) expect(reasonNot(keys, false)).toBeNull();
   });
   test('only the ones you changed are different', () => {
-    const all = shortcutsWith({ bold: 'CmdOrCtrl+Alt+M', italic: '' });
-    expect(all).toMatchObject({ bold: 'CmdOrCtrl+Alt+M', underline: usualShortcut('underline') });
+    const all = shortcutsWith({ bold: 'CmdOrCtrl+Alt+J', italic: '' });
+    expect(all).toMatchObject({ bold: 'CmdOrCtrl+Alt+J', underline: usualShortcut('underline') });
     expect(all).not.toHaveProperty('italic');
-    expect(clashWith('CmdOrCtrl+Alt+M', 'underline', all)).toBe('bold');
-    expect(clashWith('CmdOrCtrl+Alt+M', 'bold', all)).toBeNull();
+    expect(clashWith('CmdOrCtrl+Alt+J', 'underline', all)).toBe('bold');
+    expect(clashWith('CmdOrCtrl+Alt+J', 'bold', all)).toBeNull();
   });
   test('no two start out the same, and every one is allowed', () => {
     const all = shortcutsWith({});

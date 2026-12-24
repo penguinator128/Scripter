@@ -1,6 +1,7 @@
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dualColumns, type PaperSize, papers } from '../../shared/script/layout';
 import { titleSheet } from '../../shared/script/sheets';
+import { stickyVariables } from '../../shared/script/sticky-colours';
 import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
 import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
@@ -13,6 +14,8 @@ import { formatCount } from './format';
 import { SheetView } from './SheetView';
 import { ShotMarks } from './ShotMarks';
 import { FollowStoryline, useFollowed } from './storyline-parts';
+import { bringInPage } from './page-parts';
+import { isBesidePage, roomForNotes, StickyNotes, useStickies } from './StickyNotes';
 import { StructureLines, useStructure } from './StructureLines';
 import { ToneBox } from './ToneBox';
 
@@ -39,14 +42,18 @@ const holding = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots, showStructure, offerTones } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots, showStructure, showNotes, offerTones } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
   const followed = useFollowed(session)?.id ?? null;
   const planned = useStructure(session);
   const structure = showStructure && !isFocused ? planned : null;
+  const stickies = useStickies(app, session);
+  const notes = showNotes && !isFocused ? stickies : null;
+  const room = roomForNotes(notes?.map(({ sticky }) => sticky) ?? []);
   const isFinding = useStore(app.isFinding);
   const desk = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
+  const isPressBeside = useRef(false);
   const paper = papers[settings.paper];
   useScrollTogether(app, desk, layout.pageCount + (pageView && hasTitlePage(settings.titlePage) ? 1 : 0));
 
@@ -58,9 +65,21 @@ export function Desk({ app, session }: { app: App; session: Session }) {
     page.current!.append(editor.view.dom);
     // Starts where you left off. A script that's never been written in has the title page just above.
     if (!editor.showCursor()) page.current!.scrollIntoView();
-    // When there isn't room for the whole page, the start of each line matters more than the end.
-    desk.current!.scrollLeft = 0;
   }, [editor]);
+  useLayoutEffect(() => bringInPage(desk.current!, page.current!), [editor, zoom]);
+
+  // A note on the left makes room for itself, and the page stays where it is while that happens.
+  const leftRoom = useRef(room.left);
+  useLayoutEffect(() => {
+    const pages = page.current!.parentElement!;
+    const startWith = (left: number) => {
+      pages.style.setProperty('--left-notes', String(left));
+      return parseFloat(getComputedStyle(pages).marginLeft);
+    };
+    const before = startWith(leftRoom.current);
+    desk.current!.scrollLeft += startWith(room.left) - before;
+    leftRoom.current = room.left;
+  }, [room.left]);
 
   useEffect(() => editor.follow(followed), [editor, followed]);
 
@@ -72,19 +91,25 @@ export function Desk({ app, session }: { app: App; session: Session }) {
         ref={desk}
         className="desk"
         data-tags={showTags || undefined}
+        data-notes={notes !== null || undefined}
+        data-highlights={showNotes || undefined}
         onMouseDown={(event) => {
-          // A click beside the page is about the whole script. The scroll bar is part of the desk too.
-          const { target, currentTarget, button, nativeEvent } = event;
-          const isBeside = target === currentTarget || target === page.current!.parentElement;
-          if (!isBeside || button !== 0 || nativeEvent.offsetX > currentTarget.clientWidth) return;
+          isPressBeside.current = event.button === 0 && isBesidePage(event.currentTarget, event.nativeEvent);
+          if (!isPressBeside.current) return;
+          // The cursor stays in the script, unless you were writing in a note.
           event.preventDefault();
-          session.inspect({ kind: 'script' });
+          if (session.stickyWriting.value) (document.activeElement as HTMLElement | null)?.blur();
         }}
+        // A click beside the page is about the whole script. Dragging there makes a sticky note.
+        onClick={() => isPressBeside.current && session.inspect({ kind: 'script' })}
         data-typewriter={typewriter || undefined}
         data-highlight={highlightLine || undefined}
         data-fade={(fadeInFocus && isFocused) || undefined}
       >
-        <div className={pagesClass({ pageView, darkPage }, settings.boldHeadings)} style={{ '--strip': structure?.width } as CSSProperties}>
+        <div
+          className={pagesClass({ pageView, darkPage }, settings.boldHeadings)}
+          style={{ '--strip': structure?.width, '--left-notes': room.left, '--right-notes': room.right, ...stickyVariables(darkPage) } as CSSProperties}
+        >
           {pageView && hasTitlePage(settings.titlePage) && (
             <button
               className="title-sheet"
@@ -97,7 +122,8 @@ export function Desk({ app, session }: { app: App; session: Session }) {
           <div
             ref={page}
             className="page"
-            onKeyDown={({ key }) => {
+            onKeyDown={({ key, target }) => {
+              if (isBesideWords(target)) return;
               session.inspect({ kind: 'cursor' });
               if (!holding.has(key)) session.toneBox.set(null);
             }}
@@ -123,6 +149,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
           >
             {structure && <StructureLines app={app} session={session} structure={structure} />}
             {showShots && <ShotMarks app={app} session={session} />}
+            {notes && <StickyNotes app={app} session={session} notes={notes} hasGaps={pageView} strip={structure?.width} />}
           </div>
         </div>
       </div>
@@ -133,8 +160,8 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   );
 }
 
-/** Whether a click was on a marker or a line beside the script, which look after their own. */
-const isBesideWords = (target: EventTarget) => (target as Element).closest('.shot-marks, .structure') !== null;
+/** Whether this was in a note, a marker or a line beside the script, which look after their own. */
+const isBesideWords = (target: EventTarget) => (target as Element).closest('.shot-marks, .structure, .stickies') !== null;
 
 /** Goes through a storyline from here, while everything that isn't part of it is faded. */
 function FollowBar({ app, session }: { app: App; session: Session }) {

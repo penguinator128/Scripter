@@ -84,6 +84,8 @@ You need Windows 10 or 11.
 | Add a shot beside this line | ⌥⌘S | Ctrl+Alt+S |
 | Link dialogue to a shot | ⌥⌘K | Ctrl+Alt+K |
 | Say how a line is said | ⌥⌘T | Ctrl+Alt+T |
+| Add a sticky note beside this line | ⌥⌘M | Ctrl+Alt+M |
+| Highlight | ⇧⌘H | Ctrl+Shift+H |
 | Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
 | Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
 | New row in the same line | Shift+Enter | Shift+Enter |
@@ -190,6 +192,22 @@ Hover over any icon to see its shortcut.
    - **Tone Through the Script**, on a character's page, shows how they change from start to finish
    - **Export PDF** can print them tiny, print them as ordinary parentheticals, or leave them out
    - If you'd rather the box didn't open by itself, turn it off in **Settings → Writing**
+
+### Mark up your script
+
+1. Drag out a box in the space beside the page, then write in it
+   - Or press ⌥⌘M (Ctrl+Alt+M on Windows) for one beside your line. If you select some words first, it already points at them.
+2. Drag from the round handle on its edge to show what it's about
+   - **Close to a word**, a blue box shows the exact word
+   - **A little further out**, it takes the whole line, with a bracket beside it. Drag the ends of the bracket to cover more lines.
+   - One note can have as many arrows as you like
+3. Carry on writing. Notes move with the script, and arrows stay on the same words.
+   - If those words are deleted, the note stays and says what it was about
+
+- Click a note for its colours, and to fold it, tick it off or delete it
+- **Highlight** colours in the words you've selected, in any of six colours
+- The **Notes** panel lists every note. Click one to go to it.
+- **View → Notes and Highlights** hides them all while you write
 
 ### Everything your film needs
 

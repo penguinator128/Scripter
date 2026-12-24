@@ -14,12 +14,16 @@ const key = new PluginKey<PagesState>('pages');
 
 interface PagesState {
   layout: Layout;
+  tones: PlacedTone[];
   decorations: DecorationSet;
 }
 
 export function layoutOf(state: EditorState): Layout {
   return key.getState(state)!.layout;
 }
+
+/** Where every tone note is printed. */
+export const tonesOf = (state: EditorState): PlacedTone[] => key.getState(state)!.tones;
 
 /** Draws the page breaks the layout engine chose. The editor never works out its own. */
 export function pages(): Plugin[] {
@@ -101,7 +105,8 @@ function drawPages(doc: Node): PagesState {
       if (colour) decorations.push(drawMark(pos + 1, colour));
     });
   }
-  for (const tone of placeTones(doc, layout)) decorations.push(drawTone(tone, layout));
+  const tones = placeTones(doc, layout);
+  for (const tone of tones) decorations.push(drawTone(tone, layout));
   const unnamed = new Set(unnamedSpeakers(doc).map(({ id }) => id));
   if (unnamed.size > 0) {
     eachLine(doc, (line, pos) => {
@@ -113,7 +118,7 @@ function drawPages(doc: Node): PagesState {
     const size = doc.nodeAt(pos)!.nodeSize;
     decorations.push(Decoration.node(pos, pos + size, { class: 'dual-stacked' }));
   }
-  return { layout, decorations: DecorationSet.create(doc, decorations) };
+  return { layout, tones, decorations: DecorationSet.create(doc, decorations) };
 }
 
 /** The star in the margin beside a line that's changed. */

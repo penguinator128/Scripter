@@ -39,6 +39,7 @@ const simple = {
   bold: { group: 'Text', name: 'Bold', hint: 'Make the words you’ve selected bold', shortcut: 'CmdOrCtrl+B' },
   italic: { group: 'Text', name: 'Italic', hint: 'Make the words you’ve selected italic', shortcut: 'CmdOrCtrl+I' },
   underline: { group: 'Text', name: 'Underline', hint: 'Underline the words you’ve selected', shortcut: 'CmdOrCtrl+U' },
+  highlight: { group: 'Text', name: 'Highlight', hint: 'Colour in the words you’ve selected, or the word you’re in', shortcut: 'CmdOrCtrl+Shift+H' },
   find: { group: 'Text', name: 'Find and Replace', hint: 'Look for words in the script, and swap them', shortcut: 'CmdOrCtrl+F' },
   'find-next': { group: 'Text', name: 'Find Next', hint: 'Go to the next match', shortcut: 'CmdOrCtrl+G' },
   'find-previous': { group: 'Text', name: 'Find Previous', hint: 'Go to the match before', shortcut: 'CmdOrCtrl+Shift+G' },
@@ -74,6 +75,8 @@ const simple = {
   spellcheck: { group: 'Review', name: 'Check Spelling', hint: 'Underline words that might be misspelt. It works offline.' },
   cleanup: { group: 'Review', name: 'Cleanup', hint: 'Sort rough notes into dialogue, shots and so on', shortcut: 'CmdOrCtrl+Shift+L' },
   'restore-original': { group: 'Review', name: 'Restore Original Text', hint: 'Put a line back to how it was before Cleanup' },
+  'add-note': { group: 'Review', name: 'Add Sticky Note', hint: 'Put a note beside the line you’re on. Or drag one out yourself, in the space beside the page.', shortcut: 'CmdOrCtrl+Alt+M' },
+  'show-notes': { group: 'Review', name: 'Notes and Highlights', hint: 'Show your sticky notes and highlights, or hide them all. Only on screen.' },
   'next-change': { group: 'Review', name: 'Next Change', hint: 'Go to the next thing that’s different in Compare Changes', shortcut: 'F7' },
   'previous-change': { group: 'Review', name: 'Previous Change', hint: 'Go to the change before in Compare Changes', shortcut: 'Shift+F7' },
 

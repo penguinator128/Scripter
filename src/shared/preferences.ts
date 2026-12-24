@@ -4,6 +4,7 @@ import { type ItemCategory, startingCategories } from './film/items';
 import { type FilmOrder, filmOrders } from './film/summary';
 import type { Paper } from './script/schema';
 import { readFrame, type ShotField, type ShotLayout, usualFrame } from './script/shot-list';
+import { type StickyColour, stickyColours } from './script/stickies';
 import { builtInWorkspaces, type Workspace } from './workspaces';
 
 /** What the bar at the bottom of the window can show. */
@@ -62,6 +63,12 @@ export interface Preferences {
   showShots: boolean;
   /** Draws your acts, beats and storylines down the side of the page. */
   showStructure: boolean;
+  /** Whether sticky notes and highlights are there at all, and the notes you've marked as done. */
+  showNotes: boolean;
+  showDoneNotes: boolean;
+  /** The colours you used last, which the next ones start with. */
+  noteColour: StickyColour;
+  highlightColour: StickyColour;
   /** Whether two things side by side scroll at the same time. */
   scrollTogether: boolean;
   /** Whether Focus fades every line but the one you're on. */
@@ -145,11 +152,11 @@ export const startingTopBar: string[] = [
   'undo', 'redo',
   'element-menu', 'element-scene', 'element-action', 'element-character', 'element-parenthetical', 'element-dialogue',
   'element-voiceover', 'element-transition', 'element-shot', 'element-quote', 'element-note',
-  'bold', 'italic', 'underline', 'find',
-  'cleanup', 'spellcheck',
-  'scene-numbers', 'lock-pages',
+  'bold', 'italic', 'underline', 'highlight', 'find',
+  'cleanup', 'spellcheck', 'add-note',
+  'scene-numbers',
   'panel-shots', 'panel-elements', 'panel-board', 'panel-outline',
-  'text-size', 'page-view', 'dark-page', 'focus',
+  'text-size', 'dark-page', 'focus',
   'title-page', 'export-pdf',
 ];
 
@@ -182,6 +189,10 @@ export const defaultPreferences: Preferences = {
   autoTag: false,
   showShots: true,
   showStructure: true,
+  showNotes: true,
+  showDoneNotes: true,
+  noteColour: 'yellow',
+  highlightColour: 'yellow',
   scrollTogether: false,
   fadeInFocus: false,
   zoom: 1,
@@ -253,6 +264,8 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
   dictionary: oneOf('au', 'gb', 'us'),
   words: allText,
   detection: oneOf('automatic', 'ask', 'off'),
+  noteColour: oneOf(...stickyColours),
+  highlightColour: oneOf(...stickyColours),
   checksOff: allText,
   newPaper: oneOf('a4', 'letter'),
   newCategories: ((value: ItemCategory[]) =>

@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model';
+import { flushSync } from 'react-dom';
 import { description, productName } from '../../package.json';
 import { coloursFor, lookOf } from '../shared/appearance';
 import type { FilmAction, FilmCard, Home, OpenSource, StartInfo } from '../shared/bridge';
@@ -32,19 +33,24 @@ import {
   restoreScene,
 } from './editor/scene-commands';
 import { formatDay } from './components/format';
+import { roomBeside } from './components/page-parts';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
 import { wordsToLink } from './editor/shot-commands';
+import { canHighlight } from './editor/sticky-commands';
 import { wordsToTag } from './editor/tag-commands';
 import { toneSpot } from './editor/tone-commands';
 import type { Pasted } from './editor/script-editor';
 import { type Brought, chooseImport, type ImportPlace, type ToCheck, turnIntoScript } from './importing';
 import { keepPlaces } from './scroll-together';
 import type { Inspected } from './inspected';
+import { isInFilm } from './components/passed-on';
+import { isTextField, stepField, watchFields } from './field-history';
 import { commandFor } from './keys';
 import { forgetPictures } from './pictures';
 import { Session } from './session';
 import { addShotFromScript } from './shots';
+import { addNoteHere } from './stickies';
 import { Store } from './store';
 
 export type Dialog =
@@ -104,9 +110,9 @@ export interface Notice {
   action?: { name: string; run: () => void };
 }
 
-/** A list open at the cursor: kinds of line, categories to tag some words with, or who's in the scene. */
+/** A list open at the cursor: kinds of line, categories to tag some words with, who's in the scene, or colours. */
 export interface QuickMenu {
-  kind: 'line-type' | 'tag' | 'link' | 'people';
+  kind: 'line-type' | 'tag' | 'link' | 'people' | 'highlight';
   x: number;
   y: number;
   /** Whether it's above that place instead of under it. */
@@ -190,6 +196,14 @@ export class App {
       // Straight after this change has been noted down.
       queueMicrotask(() => void session.save());
       return { film: session.film, change };
+    });
+    watchFields();
+    // The browser's own menu has an Undo too, and it doesn't know what belongs to what.
+    document.addEventListener('beforeinput', (event) => {
+      const { inputType, target } = event;
+      if ((inputType !== 'historyUndo' && inputType !== 'historyRedo') || !isTextField(target)) return;
+      event.preventDefault();
+      this.run(inputType === 'historyUndo' ? 'undo' : 'redo', 'menu');
     });
     document.addEventListener('keydown', (event) => {
       const command = event.isComposing ? null : commandFor(event, info.isMac, this.shortcuts.value);
@@ -1003,6 +1017,19 @@ export class App {
     this.backToScript();
   }
 
+  /** Shows a sticky note beside the script. The list you chose it from stays where it is. */
+  goToNote(id: string): void {
+    const session = this.session.value;
+    const sticky = session?.editor.snapshot.value.settings.stickies.find((one) => one.id === id);
+    if (!session || !sticky) return;
+    this.#showScriptPanel();
+    this.isFocused.set(false);
+    const { showNotes, showDoneNotes } = this.preferences.value;
+    if (!showNotes || (sticky.isDone && !showDoneNotes)) this.changePreferences({ showNotes: true, showDoneNotes: showDoneNotes || sticky.isDone });
+    session.inspect({ kind: 'sticky', id });
+    session.stickyToShow.set(id);
+  }
+
   /** Shows some words in the script. The Inspector stays as it is, so you can go on through a list. */
   goToWords(words: { from: number; to: number }): void {
     this.#showScriptPanel();
@@ -1045,10 +1072,10 @@ export class App {
     const desk = document.querySelector('.desk:not(.reading)');
     const page = desk?.querySelector('.page');
     if (!desk || !page) return;
-    // The lines beside it need their room too.
-    const strip = desk.querySelector<HTMLElement>('.structure')?.offsetWidth ?? 0;
-    const room = desk.clientWidth - Math.max(40, strip + 20);
-    const wanted = (this.preferences.value.zoom * room) / page.getBoundingClientRect().width;
+    const { wide, strip, left, right } = roomBeside(page);
+    // Notes grow with the page, but the lines beside it don't, and nor does the space round everything.
+    const edges = (strip + left > 20 ? strip : 20) + (right > 20 ? 0 : 20);
+    const wanted = (this.preferences.value.zoom * (desk.clientWidth - edges)) / (wide + left + right);
     const zoom = Math.floor(Math.min(zoomSteps.at(-1)!, Math.max(zoomSteps[0]!, wanted)) * 100) / 100;
     if (!onlySmaller || zoom < this.preferences.value.zoom) this.changePreferences({ zoom });
   }
@@ -1093,12 +1120,11 @@ export class App {
     }
 
     if ((command === 'undo' || command === 'redo') && this.sketchPad) return this.sketchPad[command]();
-    // While you're in a text box, Undo belongs to that box.
+    // Most boxes hold part of the film, so Undo in them takes back a step like it does anywhere else. The
+    // others, such as a search, have steps of their own first.
     const field = document.activeElement;
-    const isInField = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
-    if ((command === 'undo' || command === 'redo') && isInField) {
-      document.execCommand(command);
-      return;
+    if ((command === 'undo' || command === 'redo') && isTextField(field) && (this.dialog.value || !isInFilm(field))) {
+      if (stepField(field, command)) return;
     }
 
     const session = this.session.value;
@@ -1192,7 +1218,14 @@ export class App {
         );
       case 'undo':
       case 'redo':
-        if (this.view.value === 'script') return void editor[command]();
+        // Each box has to hear about these one at a time, or it'd miss that anything had changed.
+        flushSync(() => session.finishTyping());
+        if (this.view.value === 'script') {
+          flushSync(() => editor[command]());
+          // The box you were in might have gone, such as a note you'd only just added.
+          if (field && !field.isConnected) editor.focus();
+          return;
+        }
         if (!editor.undoForFilm(command)) this.say('The next change was in the script. Open it to see what you’re changing.');
         return;
       case 'bold':
@@ -1231,6 +1264,13 @@ export class App {
       case 'add-shot':
         this.#showScriptPanel();
         return addShotFromScript(this, session);
+      case 'add-note':
+        this.#showScriptPanel();
+        return addNoteHere(this, session);
+      case 'highlight':
+        if (canHighlight(editor.state)) return this.#openQuickMenu('highlight');
+        this.say('Select some of the script first, or click in a word.');
+        return editor.focus();
       case 'link-shot':
         if (wordsToLink(editor.state).length > 0) return this.#openQuickMenu('link');
         this.say('Click in what somebody says first, or select a few words.');
@@ -1241,6 +1281,8 @@ export class App {
         return this.changePreferences({ showStructure: !preferences.showStructure });
       case 'show-tags':
         return this.changePreferences({ showTags: !preferences.showTags });
+      case 'show-notes':
+        return this.changePreferences({ showNotes: !preferences.showNotes });
       case 'fill-window': {
         const id = this.filling.value ?? document.activeElement?.closest<HTMLElement>('.dock-group')?.dataset.group;
         const script = groupWith(preferences.dock, 'script')!;
@@ -1339,6 +1381,7 @@ export class App {
       ['show-shots', preferences.showShots],
       ['show-structure', preferences.showStructure],
       ['show-tags', preferences.showTags],
+      ['show-notes', preferences.showNotes],
       ['scroll-together', preferences.scrollTogether],
       ['fill-window', this.filling.value !== null],
     ];

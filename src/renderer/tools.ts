@@ -20,7 +20,7 @@ const icons: Partial<Record<Command, IconName>> = {
   'add-shot': 'add-shot', 'link-shot': 'link', 'show-shots': 'markers',
   tone: 'tone', 'scene-characters': 'people', 'tag-element': 'tag', 'auto-tag': 'auto-tag', 'show-tags': 'tag-colours', 'export-elements': 'export',
   'paper-a4': 'page', 'paper-letter': 'page', 'lock-pages': 'lock', 'print-notes': 'print',
-  spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history', 'next-change': 'down', 'previous-change': 'up',
+  spellcheck: 'spelling', cleanup: 'cleanup', 'restore-original': 'history', highlight: 'highlight', 'add-note': 'add-note', 'show-notes': 'sticky-note', 'next-change': 'down', 'previous-change': 'up',
   'save-workspace': 'layout', 'reset-workspace': 'layout', 'fill-window': 'expand', 'swap-sides': 'swap', 'scroll-together': 'scroll-together', 'next-panel': 'forward', 'previous-panel': 'back',
   'panel-scenes': 'scenes', 'panel-details': 'details', 'panel-notes': 'note', 'panel-tracker': 'tracker',
   'panel-checks': 'check', 'panel-shots': 'shots', 'panel-storyboard': 'storyboard', 'panel-characters': 'people', 'panel-elements': 'umbrella', 'panel-board': 'nodes', 'panel-outline': 'outline', 'panel-revisions': 'revision', 'panel-beside': 'beside', 'panel-compare': 'compare',

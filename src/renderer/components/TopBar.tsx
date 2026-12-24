@@ -180,6 +180,7 @@ function ToolRow({ app, session }: Props) {
   const [isLong, setIsLong] = useState(false);
   const [isUnfolded, setIsUnfolded] = useState(false);
   const row = useRef<HTMLDivElement>(null);
+  const arrow = useRef<HTMLButtonElement>(null);
   const latest = useRef<Drag | null>(null);
   const names = topBar.filter(isTool);
 
@@ -193,8 +194,15 @@ function ToolRow({ app, session }: Props) {
   useLayoutEffect(() => {
     const element = row.current!;
     const measure = () => {
-      const last = element.lastElementChild as HTMLElement | null;
-      setIsLong(Boolean(last && last.offsetTop > 6));
+      const dividers = element.querySelectorAll('.divider');
+      const round = dividers[0] ? parseFloat(getComputedStyle(dividers[0]).marginLeft) * 2 : 0;
+      const needed = [...element.children]
+        .filter((child) => !child.matches('.drop-line'))
+        .reduce((sum, child) => sum + child.getBoundingClientRect().width + 1, dividers.length * round);
+      // The arrow takes up room itself, so what matters is whether they'd all fit if it weren't there.
+      const { right, width } = element.getBoundingClientRect();
+      const room = arrow.current ? arrow.current.getBoundingClientRect().right - right : 0;
+      setIsLong(needed > width + room);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -293,6 +301,7 @@ function ToolRow({ app, session }: Props) {
       </div>
       {isLong && (
         <button
+          ref={arrow}
           className="tool"
           aria-expanded={isUnfolded}
           aria-label={isUnfolded ? 'Show one row' : 'Show the rest of your icons'}

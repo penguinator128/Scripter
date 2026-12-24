@@ -314,7 +314,6 @@ export async function press({ isWebsite, page }: OpenApp, keys: string): Promise
   await page.keyboard.press(keys.replace('Mod', usesCommand ? 'Meta' : 'Control'));
 }
 
-/** Moves the cursor to the start or end of the row. A Mac uses Command and an arrow for this. */
 /** Pastes straight into the page, so tests running side by side don't share one clipboard. */
 export const paste = ({ page }: OpenApp, text: string, html = '') =>
   page.locator('.ProseMirror').evaluate(
@@ -326,6 +325,7 @@ export const paste = ({ page }: OpenApp, text: string, html = '') =>
     },
     [text, html],
   );
+/** Moves the cursor to the start or end of the row. A Mac uses Command and an arrow for this. */
 export const goToRowStart = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowLeft' : 'Home');
 export const goToRowEnd = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowRight' : 'End');
 
@@ -342,13 +342,23 @@ export const linesOnPage = ({ page }: OpenApp) =>
 /** Where some words in the script are on the screen. */
 export const placeOf = ({ page }: OpenApp, text: string) =>
   page.locator('.ProseMirror').evaluate((script, text) => {
-    const lines = document.createTreeWalker(script, NodeFilter.SHOW_TEXT);
-    while (lines.nextNode()) {
-      const from = lines.currentNode.textContent!.indexOf(text);
+    for (const line of script.querySelectorAll('.line')) {
+      // Part of a line can be bold or highlighted, so its words can be in several pieces.
+      const pieces: { node: globalThis.Node; from: number; to: number }[] = [];
+      const inLine = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      let words = '';
+      while (inLine.nextNode()) {
+        const node = inLine.currentNode;
+        pieces.push({ node, from: words.length, to: words.length + node.textContent!.length });
+        words += node.textContent;
+      }
+      const from = words.indexOf(text);
       if (from < 0) continue;
+      const to = from + text.length;
       const range = document.createRange();
-      range.setStart(lines.currentNode, from);
-      range.setEnd(lines.currentNode, from + text.length);
+      const [first, last] = [pieces.find((piece) => from < piece.to)!, pieces.find((piece) => to <= piece.to)!];
+      range.setStart(first.node, from - first.from);
+      range.setEnd(last.node, to - last.from);
       const { left, right, top, bottom } = range.getBoundingClientRect();
       return { left, right, x: (left + right) / 2, y: (top + bottom) / 2 };
     }
@@ -375,6 +385,8 @@ export async function selectWords(opened: OpenApp, text: string): Promise<{ x: n
   await mouse.down();
   await mouse.move(right - 1, y, { steps: 4 });
   await mouse.up();
+  // The browser says what's selected a moment later.
+  await opened.page.evaluate(() => new Promise(requestAnimationFrame));
   return { x, y };
 }
 

@@ -78,9 +78,14 @@
   --row: calc(12 * var(--pt));
   --indent: 0;
 
-  width: calc(var(--paper-width) * var(--pt));
+  --wide: calc(var(--paper-width) * var(--pt));
+  /* What's beside it can use the empty space round the desk too. */
+  --left-room: max(0px, var(--strip, 0px) + var(--left-notes, 0) * var(--pt) - 2rem);
+  --right-room: max(0px, var(--right-notes, 0) * var(--pt) - 2rem);
+
+  width: var(--wide);
   /* In the middle, unless whatever's beside it needs more room than that leaves. */
-  margin: 0 auto 0 max(0px, var(--strip, 0px) - 2rem, (100% - var(--paper-width) * var(--pt)) / 2);
+  margin: 0 auto 0 max(var(--left-room), min((100% - var(--wide)) / 2, 100% - var(--wide) - var(--right-room)));
 }
 
 .page {
@@ -586,6 +591,379 @@
 .structure > .faded {
   opacity: 0.25;
 }
+/* Sticky notes and highlights. sticky-colours.ts has the colours. */
+
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='yellow'] {
+  --paper: var(--yellow-paper);
+  --line: var(--yellow-line);
+  --highlight: var(--yellow-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='orange'] {
+  --paper: var(--orange-paper);
+  --line: var(--orange-line);
+  --highlight: var(--orange-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='pink'] {
+  --paper: var(--pink-paper);
+  --line: var(--pink-line);
+  --highlight: var(--pink-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='purple'] {
+  --paper: var(--purple-paper);
+  --line: var(--purple-line);
+  --highlight: var(--purple-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='blue'] {
+  --paper: var(--blue-paper);
+  --line: var(--blue-line);
+  --highlight: var(--blue-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='green'] {
+  --paper: var(--green-paper);
+  --line: var(--green-line);
+  --highlight: var(--green-highlight);
+}
+
+.ProseMirror mark {
+  background: none;
+  color: inherit;
+}
+[data-highlights] .ProseMirror mark {
+  /* As tall as its row, so two rows together don't have a gap between them. */
+  padding: calc(0.6 * var(--pt)) 0;
+  background: var(--highlight);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The empty space beside the page is for drawing notes in. */
+.desk[data-notes],
+.desk[data-notes] .pages {
+  cursor: crosshair;
+}
+
+.stickies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* So does the very edge of the page, which is where notes start. It helps when there's hardly any space beside it. */
+.note-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: calc(18 * var(--pt));
+  cursor: crosshair;
+  pointer-events: auto;
+}
+/* Keeps a little of the desk past the notes when there's more than fits. */
+.stickies::after {
+  position: absolute;
+  top: 0;
+  left: calc((var(--paper-width) + var(--right-notes, 0)) * var(--pt));
+  width: 0.4rem;
+  height: 1px;
+  content: '';
+}
+
+.sticky,
+.sticky-draft {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--y, 0) * var(--pt));
+  left: calc(var(--x, 0) * var(--pt));
+  box-sizing: border-box;
+  width: calc(var(--width) * var(--pt));
+  border-radius: calc(2.5 * var(--pt));
+}
+.sticky {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--height) * var(--pt));
+  /* When one's brought into view, there's room for its buttons. */
+  scroll-margin: 4.4rem 0.8rem 1rem;
+  padding: calc(7 * var(--pt)) calc(8 * var(--pt));
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 28%, transparent), 0 calc(2 * var(--pt)) calc(6 * var(--pt)) rgb(0 0 0 / 22%);
+  color: var(--sticky-ink);
+  cursor: default;
+  font: calc(9.5 * var(--pt)) / 1.45 'Inter', sans-serif;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sticky.picked {
+  z-index: 3;
+  box-shadow: 0 0 0 calc(1.25 * var(--pt)) var(--line), 0 calc(3 * var(--pt)) calc(10 * var(--pt)) rgb(0 0 0 / 28%);
+}
+.sticky:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 calc(2 * var(--pt)) var(--line), 0 calc(3 * var(--pt)) calc(10 * var(--pt)) rgb(0 0 0 / 28%);
+}
+.sticky.done {
+  background: color-mix(in srgb, var(--paper) 45%, var(--page));
+  color: color-mix(in srgb, var(--sticky-ink) 72%, var(--page));
+}
+.sticky-text {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sticky-text.empty {
+  opacity: 0.55;
+}
+.sticky.done .sticky-text {
+  padding-right: calc(11 * var(--pt));
+}
+.sticky-text.writing {
+  display: grid;
+  cursor: text;
+}
+.sticky-text.writing > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.sticky-text.writing > span {
+  visibility: hidden;
+}
+.sticky textarea {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sticky textarea::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+.sticky.folded .sticky-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sticky.folded {
+  padding-block: calc(3.5 * var(--pt));
+}
+.sticky-tick {
+  position: absolute;
+  top: calc(4.5 * var(--pt));
+  right: calc(5 * var(--pt));
+  color: var(--line);
+}
+.sticky.folded .sticky-tick {
+  top: calc(2.5 * var(--pt));
+}
+.sticky-tick .icon {
+  display: block;
+  width: calc(11 * var(--pt));
+  height: calc(11 * var(--pt));
+  stroke-width: 2.4;
+}
+.sticky-lost {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--pt));
+  margin-top: calc(4 * var(--pt));
+  font-size: calc(8 * var(--pt));
+  opacity: 0.75;
+}
+.sticky-lost .icon {
+  flex: none;
+  width: calc(10 * var(--pt));
+  height: calc(10 * var(--pt));
+}
+.sticky-lost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticky-grip {
+  position: absolute;
+}
+.sticky-grip:is([data-grip='e'], [data-grip='w']) {
+  top: 0;
+  bottom: 0;
+  width: 0.7rem;
+  cursor: ew-resize;
+}
+.sticky-grip[data-grip='s'] {
+  right: 0;
+  bottom: -0.3rem;
+  left: 0;
+  height: 0.7rem;
+  cursor: ns-resize;
+}
+.sticky-grip:is([data-grip='se'], [data-grip='sw']) {
+  bottom: -0.3rem;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.sticky-grip:is([data-grip='e'], [data-grip='se']) {
+  right: -0.3rem;
+}
+.sticky-grip:is([data-grip='w'], [data-grip='sw']) {
+  left: -0.3rem;
+}
+.sticky-grip[data-grip='se'] {
+  cursor: nwse-resize;
+}
+.sticky-grip[data-grip='sw'] {
+  cursor: nesw-resize;
+}
+
+/* Where arrows are drawn from, on the side that faces the page. */
+.sticky-handle {
+  position: absolute;
+  top: min(50%, 15 * var(--pt));
+  left: 0;
+  box-sizing: border-box;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--page);
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.sticky[data-side='left'] .sticky-handle {
+  right: 0;
+  left: auto;
+  transform: translate(50%, -50%);
+}
+.sticky:is(:hover, .picked) .sticky-handle {
+  opacity: 1;
+}
+.sticky-handle:hover {
+  background: var(--line);
+}
+
+.sticky-bar {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.7rem);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  padding: 0.4rem 0.5rem 0.4rem 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--panel);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--text);
+  font: 1.2rem / 1.4 'Inter', sans-serif;
+}
+.sticky[data-side='left'] .sticky-bar {
+  right: auto;
+  left: 0;
+}
+.sticky-bar.below {
+  top: calc(100% + 0.7rem);
+  bottom: auto;
+}
+.sticky-bar .divider {
+  width: 1px;
+  height: 1.6rem;
+  background: var(--divider);
+}
+.sticky-draft {
+  height: calc(var(--height) * var(--pt));
+  border: 1.5px dashed var(--line);
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+
+/* One unit in here is a point, like everything else on the page. */
+.arrows {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  width: calc(1 * var(--pt));
+  height: calc(1 * var(--pt));
+}
+.arrow path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.arrow .arrow-round {
+  fill: color-mix(in srgb, var(--line) 10%, transparent);
+  stroke-width: 0.8;
+}
+.arrow .arrow-head {
+  fill: var(--line);
+  stroke: none;
+}
+.arrow:is(.picked, .pointed-at) path {
+  stroke-width: 1.5;
+}
+.arrow:is(.picked, .pointed-at) .arrow-round {
+  fill: color-mix(in srgb, var(--line) 22%, transparent);
+  stroke-width: 1.1;
+}
+.arrow.done:not(.picked, .pointed-at) {
+  opacity: 0.4;
+}
+/* While you're pointing, blue shows exactly what you'll get. */
+.arrow.aim :is(.arrow-round, .arrow-bracket) {
+  fill: rgb(47 128 237 / 16%);
+  stroke: #2f80ed;
+  stroke-width: 1.5;
+}
+.arrow.aim .arrow-bracket {
+  fill: none;
+}
+.arrow-tip {
+  fill: transparent;
+  cursor: grab;
+  pointer-events: all;
+}
+.arrow-tip:hover {
+  fill: color-mix(in srgb, var(--line) 30%, transparent);
+}
+.arrow-end {
+  fill: var(--page);
+  stroke: var(--line);
+  stroke-width: 1.25;
+  cursor: ns-resize;
+  pointer-events: all;
+}
+.arrow-end:hover {
+  fill: var(--line);
+}
+
+/* Nothing's in the way of what you're holding. */
+.stickies[data-holding] :is(.sticky, .arrow-tip, .arrow-end) {
+  pointer-events: none;
+}
+.stickies[data-holding='note'] .sticky.picked {
+  opacity: 0.92;
+}
+.desk:has(> .pages > .page > .stickies:is([data-holding='arrow'], [data-holding='new'])) * {
+  cursor: crosshair;
+}
+.desk:has(> .pages > .page > .stickies[data-holding='note']) * {
+  cursor: grabbing;
+}
+
 .ProseMirror > .other-storyline {
   opacity: 0.35;
 }

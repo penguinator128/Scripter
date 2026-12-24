@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef } from 'react';
-import { afterPress } from '../press';
+import { useId } from 'react';
 import type { Session } from '../session';
+import { usePassedOn } from './passed-on';
 
 /** A text box that passes on what you typed when you pause or leave it, as one step to undo. */
 export function TextBox(props: {
@@ -19,7 +19,7 @@ export function TextBox(props: {
   /** Fills a box in a table. The label is only read out, not shown. */
   isCell?: boolean;
   isNumber?: boolean;
-  /** The film it's part of, so everything you've typed is passed on before that's saved. */
+  /** The film it's part of, so nothing you've typed is left out when that's saved. */
   session?: Session;
   onChange: (value: string) => void;
 }) {
@@ -27,49 +27,8 @@ export function TextBox(props: {
   const placeholder = props.placeholder ?? (isBare ? label : undefined);
   const ownId = useId();
   const id = props.id ?? ownId;
-  const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  const change = useRef(onChange);
-  const passedOn = useRef(value);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  change.current = onChange;
+  const box = usePassedOn<HTMLInputElement & HTMLTextAreaElement>(value, onChange, session);
 
-  // Follows changes made elsewhere, such as Undo, without touching anything you're typing. It can't
-  // wait, or on a busy computer it might put back words you've already typed more after.
-  useLayoutEffect(() => {
-    if (value === passedOn.current) return;
-    passedOn.current = value;
-    box.current!.value = value;
-  }, [value]);
-
-  useEffect(() => {
-    const element = box.current!;
-    let startedAt = 0;
-    const finish = () => {
-      clearTimeout(timer.current);
-      startedAt = 0;
-      if (element.value === passedOn.current) return;
-      passedOn.current = element.value;
-      change.current(element.value);
-    };
-    const wait = () => {
-      clearTimeout(timer.current);
-      startedAt ||= Date.now();
-      // Long bits of typing are passed on every few seconds too, so they're saved as you go.
-      timer.current = setTimeout(finish, Math.max(0, Math.min(700, startedAt + 3000 - Date.now())));
-    };
-    const leave = () => afterPress(finish);
-    element.addEventListener('input', wait);
-    element.addEventListener('blur', leave);
-    session?.unfinished.add(finish);
-    return () => {
-      element.removeEventListener('input', wait);
-      element.removeEventListener('blur', leave);
-      session?.unfinished.delete(finish);
-      finish();
-    };
-  }, [session]);
-
-  // The box keeps its own text, so its own Undo works the way it does everywhere else.
   const shared = { ref: box, id, placeholder, defaultValue: value };
   const type = isNumber ? 'number' : 'text';
   if (isCell && isNumber) return <input type={type} step="any" className="cell" aria-label={label} {...shared} />;

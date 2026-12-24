@@ -281,9 +281,9 @@ test('the icon for the line you are on is lit, and clicking one changes the line
   await page.keyboard.type('Heavy ');
   expect((await linesOnPage(opened))[1]).toContain('Heavy');
   await expect(isLit('Scene Numbers')).toHaveCount(1);
-  await expect(isLit('Lock Pages')).toHaveCount(0);
-  await icons.getByRole('button', { name: 'Lock Pages' }).click();
-  await expect(isLit('Lock Pages')).toHaveCount(1);
+  await expect(isLit('Dark Page')).toHaveCount(0);
+  await icons.getByRole('button', { name: 'Dark Page' }).click();
+  await expect(isLit('Dark Page')).toHaveCount(1);
 
   // The shortcut opens the same list at the cursor, and typing a letter jumps to a choice.
   await press(opened, 'Mod+K');

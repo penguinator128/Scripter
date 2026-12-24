@@ -70,6 +70,10 @@ export class Session {
   readonly outlineZoom = new Store<OutlineZoom>(null);
   /** Set while there's a small box beside the script for saying how something's said. */
   readonly toneBox = new Store<{ reach: ToneReach; writeIn?: 'above' | 'below' } | null>(null);
+  /** The sticky note you're writing in, and which letter to start at. Null is after the last one. */
+  readonly stickyWriting = new Store<{ id: string; at: number | null } | null>(null);
+  /** A sticky note to bring into view. */
+  readonly stickyToShow = new Store<string | null>(null);
   /** How two things you're reading share the room, as the part the first one has. */
   readonly besideShare = new Store(0.5);
   /** Two drafts you've chosen to compare. Null goes by what there is. */

@@ -5,6 +5,7 @@ import type { ComparedRow, ComparedScene, Comparison } from '../../shared/script
 import { findNode, listScenes } from '../../shared/script/scenes';
 import { newId, settingsOf } from '../../shared/script/schema';
 import { shotsIn } from '../../shared/script/shots';
+import { unattached } from '../../shared/script/stickies';
 import { listTones } from '../../shared/script/tones';
 import { moveScene, selectAt } from './scene-commands';
 
@@ -21,7 +22,9 @@ function comeBack(nodes: readonly Node[], { doc }: EditorState): Node[] {
   const shots = new Set(shotsIn(doc).map(({ id }) => id));
   const revisions = new Set(settings.revisions.map(({ id }) => id));
   const tones = new Set(listTones(doc).map(({ id }) => id));
-  const isLost = (type: string, id: string) => (type === 'item' && !findItem(id)) || (type === 'shot' && !shots.has(id));
+  const arrows = unattached(doc);
+  const isLost = (type: string, id: string) =>
+    (type === 'item' && !findItem(id)) || (type === 'shot' && !shots.has(id)) || (type === 'arrow' && !arrows.has(id));
   const renewed = new Map<string, string>();
   const again = (node: Node): Node => {
     const marks = node.marks

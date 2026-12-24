@@ -5,7 +5,7 @@ export type Inspected =
   | { kind: 'script' }
   /** Everything Scripter's found that you could tag. */
   | { kind: 'auto-tag' }
-  | { kind: 'scene' | 'shot' | 'item'; id: string }
+  | { kind: 'scene' | 'shot' | 'item' | 'sticky'; id: string }
   /** Something in your plan. */
   | { kind: 'beat' | 'act' | 'storyline'; id: string }
   | { kind: 'character' | 'location'; name: string }

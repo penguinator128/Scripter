@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { accents, coloursFor, contrast, desks, type Look, lookOf, palettes } from '../../src/shared/appearance';
 import { defaultPreferences } from '../../src/shared/preferences';
+import { stickyInk, stickyPalette } from '../../src/shared/script/sticky-colours';
 
 const usual = lookOf(defaultPreferences, true);
 const levels = [0, 20, 40, 60, 80, 90, 100];
@@ -46,6 +47,19 @@ test('stronger contrast really is stronger', () => {
       expect(contrast(strong![name], strong!.panel)).toBeGreaterThan(contrast(normal![name], normal!.panel));
     }
     expect(contrast(strong!.text, strong!.bar)).toBeGreaterThanOrEqual(12);
+  }
+});
+
+test('notes and highlights are easy to read, in every colour', () => {
+  const [light, dark] = [0, 1] as const;
+  // The page and its words, as they are in script-page.css. A dark page can be any shade down to black.
+  const pages = [{ pages: ['#fdfdfb'], ink: '#1b1c1e', shade: light }, { pages: ['#2a2b2e', '#000000'], ink: '#dfe0e2', shade: dark }];
+  for (const [colour, { paper, line, highlight }] of Object.entries(stickyPalette)) {
+    for (const { pages: backs, ink, shade } of pages) {
+      expect(contrast(stickyInk[shade], paper[shade]), `writing on a ${colour} note`).toBeGreaterThanOrEqual(7);
+      expect(contrast(ink, highlight[shade]), `words highlighted ${colour}`).toBeGreaterThanOrEqual(5);
+      for (const page of backs) expect(contrast(line[shade], page), `a ${colour} arrow`).toBeGreaterThanOrEqual(3);
+    }
   }
 });
 

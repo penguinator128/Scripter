@@ -4,6 +4,7 @@ import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import type { Session } from '../session';
 import { linkMenu } from '../shots';
+import { highlightMenu } from '../stickies';
 import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
@@ -111,7 +112,7 @@ function CopyReminder({ app }: { app: App }) {
   );
 }
 
-/** A short list opened at the cursor by its shortcut: kinds of line, or categories to tag words with. */
+/** A short list opened at the cursor by its shortcut, such as kinds of line, or categories to tag words with. */
 function QuickMenu({ app, session }: { app: App; session: Session }) {
   const menu = useStore(app.quickMenu);
   const { element } = useStore(session.editor.snapshot);
@@ -129,6 +130,7 @@ function QuickMenu({ app, session }: { app: App; session: Session }) {
     const linking = linkMenu(app, session);
     return linking && <PopupMenu label="Link to Shot" x={x} y={y} onClose={close} {...linking} />;
   }
+  if (kind === 'highlight') return <PopupMenu label="Highlight" x={x} y={y} onClose={close} choices={highlightMenu(app, session)} />;
   if (kind === 'people') return <PopupMenu label="Characters in This Scene" x={x} y={y} isAbove={isAbove} onClose={close} {...sceneMenu(app, session)} />;
   return (
     <PopupMenu

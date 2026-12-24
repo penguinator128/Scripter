@@ -7,6 +7,7 @@ import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
 import type { Plan, Storyline } from './plan';
 import { emptyShotList, type ShotList, usualFrame } from './shot-list';
+import type { Sticky } from './stickies';
 import { emptyTitlePage, type TitlePage } from './title-page';
 
 export { newId };
@@ -77,6 +78,8 @@ export interface ScriptSettings {
   /** Your beats and acts, in the order of the story. */
   plan: Plan;
   storylines: Storyline[];
+  /** Your notes in the space beside the script. */
+  stickies: Sticky[];
   /** Where each page started when the pages were locked, or null while they're free to move. */
   lockedPages: LockedPage[] | null;
   /** Your own names for the label colours. */
@@ -140,6 +143,7 @@ export const schema = new Schema({
         boards: { default: firstBoards },
         plan: { default: [] },
         storylines: { default: [] },
+        stickies: { default: [] },
         lockedPages: { default: null },
         labelNames: { default: {} },
         details: { default: emptyDetails },
@@ -290,6 +294,21 @@ export const schema = new Schema({
         },
       ],
       toDOM: ({ attrs: { id, above, below } }) => ['span', { 'data-tone': id, 'data-above': above, 'data-below': below }, 0],
+    },
+    /** Words you've coloured in. They're one colour at a time, and what you type after them isn't coloured. */
+    highlight: {
+      attrs: { colour: { validate: 'string' } },
+      inclusive: false,
+      parseDOM: [{ tag: 'mark[data-colour]', getAttrs: (element) => ({ colour: element.dataset.colour }) }],
+      toDOM: (mark) => ['mark', { 'data-colour': mark.attrs.colour }, 0],
+    },
+    /** What an arrow from a sticky note points at, so it stays on the same words. */
+    arrow: {
+      attrs: { id: { validate: 'string' } },
+      excludes: '',
+      inclusive: false,
+      parseDOM: [{ tag: 'span[data-arrow]', getAttrs: (element) => ({ id: element.dataset.arrow }) }],
+      toDOM: (mark) => ['span', { 'data-arrow': mark.attrs.id }, 0],
     },
   },
 });

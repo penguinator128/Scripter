@@ -1,10 +1,11 @@
-import { Fragment, type Node, Slice } from 'prosemirror-model';
+import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { itemFinder } from '../../../shared/film/items';
-import { schema, settingsOf } from '../../../shared/script/schema';
+import { settingsOf } from '../../../shared/script/schema';
 import { tagsInLine } from '../../../shared/script/tags';
 import { type FindHighlights, highlightAll, updateHighlights } from './line-decorations';
+import { keepMarks } from './pasted';
 
 const key = new PluginKey<DecorationSet>('tags');
 
@@ -26,7 +27,7 @@ export function tagColours(): Plugin<DecorationSet> {
       // Words from another film can be tagged with something this one hasn't got.
       transformPasted(slice, { state }) {
         const find = itemFinder(settingsOf(state.doc).items);
-        return new Slice(withoutStrangers(slice.content, (id) => find(id) !== undefined), slice.openStart, slice.openEnd);
+        return keepMarks(slice, ({ type, attrs }) => type.name !== 'item' || find(attrs.id) !== undefined);
       },
     },
   });
@@ -41,13 +42,4 @@ function coloursIn(doc: Node): FindHighlights {
       const found = find(item);
       return found ? [{ from, to, class: 'tagged', style: `--tag: ${colours.get(found.category) ?? 'gray'}` }] : [];
     });
-}
-
-function withoutStrangers(content: Fragment, isKnown: (id: string) => boolean): Fragment {
-  const nodes: Node[] = [];
-  content.forEach((node) => {
-    const marks = node.marks.filter(({ type, attrs }) => type !== schema.marks.item || isKnown(attrs.id));
-    nodes.push(node.isText ? node.mark(marks) : node.copy(withoutStrangers(node.content, isKnown)).mark(marks));
-  });
-  return Fragment.from(nodes);
 }

@@ -75,7 +75,7 @@ export function linesIn(doc: Node): { id: string; from: number; to: number; node
 
 /** Whether something's said in a line, and it isn't linked to this shot. */
 export const couldLink = (line: Node, shot: string): boolean =>
-  lineOf(line).type === 'dialogue' && textOf(line).trim() !== '' && !linksInLine(line).some((link) => link.shot === shot);
+  lineOf(line).type === 'dialogue' && textOf(line).trim() !== '' && !linksInLine(line).some(({ id }) => id === shot);
 
 /**
  * When a line's added in the middle of what a shot covers, the shot covers that too. So does the

@@ -18,7 +18,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 8: Characters and locations | 24 of 24 | Nothing |
 | Stage 9: Node board, beats and outline | 27 of 27 | Nothing |
 | Stage 10: Side by side, comparing and PDF import | 16 of 16 | Nothing |
-| Stage 11: Notes and markup around the page | 0 of 13 | 13 not started |
+| Stage 11: Notes and markup around the page | 13 of 13 | Nothing |
 | Stage 12: Exporting and watermarks | 0 of 20 | 20 not started |
 | Stage 13: Google Drive | 0 of 14 | 14 not started |
 | Stage 14: Finish the website | 0 of 12 | 12 not started |
@@ -177,6 +177,20 @@ Things I chose while you were asleep. Any of them can be changed.
 - The structure lines sit beside the page, to the left. They never print or move a word, and only turn up once you've planned something.
 - Following a storyline fades the other scenes in the script, but never the one you're writing in.
 - Titled boxes from 0.2 are areas now, with everything still in them.
+
+**Notes and highlights**
+
+- Dragging beside the page makes a note. A single click there still shows the whole script in the Inspector.
+- There are six colours, shared by notes and highlights. The one you used last is ready for the next.
+- Shortcuts are Option+Cmd+M for a note and Shift+Cmd+H for a highlight (Ctrl+Alt+M and Ctrl+Shift+H on Windows). Both have an icon in the top bar. To make room, Lock Pages and Page View moved out of it, and are in **All Tools**.
+- A note goes with the first thing it points at. With no arrow, it goes with the line beside it.
+- Two notes never cover each other. The lower one moves down on screen until there's room.
+- Cutting and pasting words takes their arrow along. A copy doesn't get one, because an arrow points at one place.
+- If words come back, with Undo or by pasting, their arrow does too.
+- A note you haven't written in yet is kept, in case you're about to.
+- **Notes and Highlights** in the View menu hides both. Focus hides the notes, and leaves the highlights.
+- Notes and highlights never change your words, so **Mark What I Change** ignores them.
+- In a text box, Undo now takes back what you typed there first, and then whatever you did before that. Searches have steps of their own.
 
 ## Checklist for 0.3
 
@@ -571,30 +585,36 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Sticky notes**
 
-- [ ] Not started · Drag an area in the space around the page to make a sticky note
-- [ ] Not started · They should look really nice: clean, readable and a few good colours
-- [ ] Not started · Move, resize, recolour, fold and delete them
-- [ ] Not started · They stay beside the right part of the script as the text moves
+- [x] **Done** · Drag an area in the space around the page to make a sticky note
+  - _Or add one from the keyboard, the Scene menu or a right-click._
+- [x] **Done** · They should look really nice: clean, readable and a few good colours
+  - _Six colours, checked for easy reading on light and dark pages._
+- [x] **Done** · Move, resize, recolour, fold and delete them
+- [x] **Done** · They stay beside the right part of the script as the text moves
 
 **Highlights**
 
-- [ ] Not started · Highlight parts of the script in different colours
+- [x] **Done** · Highlight parts of the script in different colours
 
 **Arrows**
 
-- [ ] Not started · Draw arrows from a note to the script. One note can have several.
-- [ ] Not started · While dragging the tip:
+- [x] **Done** · Draw arrows from a note to the script. One note can have several.
+- [x] **Done** · While dragging the tip:
   - close to a word: a small blue box shows the exact word
   - a little further out: it selects the whole line instead
-- [ ] Not started · Let go, and it snaps neatly into place
-- [ ] Not started · Choose how many lines to include, shown with a tidy square bracket
-- [ ] Not started · The arrow stays on the same words when the script changes
-- [ ] Not started · If those words are deleted, keep the note and mark it as unattached
+- [x] **Done** · Let go, and it snaps neatly into place
+  - _Arrows find their own way round words and other notes._
+- [x] **Done** · Choose how many lines to include, shown with a tidy square bracket
+  - _Drag either end of the bracket, or use + and − in the Inspector._
+- [x] **Done** · The arrow stays on the same words when the script changes
+- [x] **Done** · If those words are deleted, keep the note and mark it as unattached
+  - _It says what it was about, and Undo joins it up again._
 
 **Managing notes**
 
-- [ ] Not started · A list of all notes. Click one to jump to it.
-- [ ] Not started · Mark a note as done, and hide or show them all **(extra)**
+- [x] **Done** · A list of all notes. Click one to jump to it.
+  - _In the Notes panel._
+- [x] **Done** · Mark a note as done, and hide or show them all **(extra)**
 
 ### Stage 12: Exporting and watermarks
 

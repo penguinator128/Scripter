@@ -103,7 +103,7 @@ export function CommandButton(props: {
 
 const switches = new Set<Command>([
   'bold', 'italic', 'underline', 'paper-a4', 'paper-letter', 'scene-numbers', 'print-notes', 'lock-pages',
-  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'show-shots', 'show-structure', 'page-view', 'typewriter', 'dark-page', 'scroll-together',
+  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'show-shots', 'show-structure', 'show-notes', 'page-view', 'typewriter', 'dark-page', 'scroll-together',
 ]);
 
 /** Whether a command turns something on and off, so its button can stay lit. */

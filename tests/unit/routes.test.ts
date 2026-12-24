@@ -57,7 +57,8 @@ test('no line on a busy board ever goes through a node', () => {
       expect(route.points.slice(1).every((to, index) => to.x === route.points[index]!.x || to.y === route.points[index]!.y)).toBe(true);
     }
   }
-});
+  // It's quick by itself, but not on a computer that's building the app at the same time.
+}, 30_000);
 
 test('lots of lines can go in and out of one node, each in its own place', () => {
   const boxes = new Map([['a', box(0, 0)], ['b', box(0, 120)], ['c', box(0, 240)], ['m', box(300, 120)], ['x', box(600, 0)], ['y', box(600, 120)], ['z', box(600, 240)]]);

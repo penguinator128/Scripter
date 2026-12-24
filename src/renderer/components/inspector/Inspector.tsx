@@ -4,6 +4,7 @@ import { choiceFor, elementChoices } from '../../../shared/script/elements';
 import { characterName, findNode } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
 import { actName, storylineName } from '../../../shared/script/plan';
+import { listStickies } from '../../../shared/script/stickies';
 import type { App } from '../../app';
 import { tagAt } from '../../editor/tag-commands';
 import { currentLine } from '../../editor/typing';
@@ -25,6 +26,7 @@ import { CharacterSection } from './PeopleSections';
 import { ActSection, BeatSection, StorylineSection, useActs } from './PlanSections';
 import { SceneSection } from './SceneSection';
 import { ShotSection } from './ShotSection';
+import { StickySection } from './StickySection';
 
 export interface PartProps {
   app: App;
@@ -107,6 +109,15 @@ export function Inspector({ app, session }: PartProps) {
       return (
         <Parts {...shared} path={[[location.name]]}>
           <LocationPage key={location.name} {...shared} location={location} />
+        </Parts>
+      );
+    }
+    case 'sticky': {
+      const note = listStickies(snapshot.doc, scenes, snapshot.settings.stickies.filter(({ id }) => id === inspected.id))[0];
+      if (!note) break;
+      return (
+        <Parts {...shared} path={[...(note.scene ? [sceneStep(note.scene)] : []), ['Sticky Note']]}>
+          <StickySection key={`sticky ${note.sticky.id}`} {...shared} note={note} />
         </Parts>
       );
     }

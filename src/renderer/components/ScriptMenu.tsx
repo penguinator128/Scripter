@@ -9,8 +9,10 @@ import type { App } from '../app';
 import { runEdit } from '../clipboard';
 import { canBeShot, directionMove, markShot, setLine, switchDirection } from '../editor/line-commands';
 import { toneSpot } from '../editor/tone-commands';
+import { canHighlight } from '../editor/sticky-commands';
 import type { Session } from '../session';
 import { addShotFromScript, linkMenu, rememberChoice } from '../shots';
+import { highlightMenu } from '../stickies';
 import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
@@ -108,6 +110,10 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
         tagging
           ? { name: 'Tag Element', ...tagging }
           : { name: 'Tag Element', isOff: true },
+        canHighlight(editor.state)
+          ? { name: 'Highlight', choices: highlightMenu(app, session) }
+          : { name: 'Highlight', isOff: true },
+        { name: 'Add Sticky Note', run: () => app.run('add-note', 'menu') },
         ...(toneSpot(editor.state) ? [{ name: 'Tone…', run: () => app.run('tone', 'menu') }] : []),
         ...(speaker ? [{ name: `Open ${speaker}’s Page`, run: () => app.inspect({ kind: 'character', name: speaker }) }] : []),
         {

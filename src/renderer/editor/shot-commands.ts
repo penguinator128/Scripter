@@ -152,7 +152,7 @@ export const areLinked = (doc: Node, words: Words[], id: string): boolean =>
   words.every(({ from, to }) => {
     const $from = doc.resolve(from);
     const start = $from.start();
-    return linksInLine($from.parent).some((link) => link.shot === id && start + link.from <= from && start + link.to >= to);
+    return linksInLine($from.parent).some((link) => link.id === id && start + link.from <= from && start + link.to >= to);
   });
 
 /** What a shot covers that's said out loud, but isn't linked to it yet. */

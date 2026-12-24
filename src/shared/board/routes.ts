@@ -485,10 +485,10 @@ const roundness = 8;
 const opening = 5;
 
 /** Draws a line with rounded corners, and a small break wherever it goes under another. */
-export function drawRoute(points: Point[], breaks: Pick<Crossing, 'stretch' | 'along'>[] = []): string {
+export function drawRoute(points: Point[], breaks: Pick<Crossing, 'stretch' | 'along'>[] = [], most = roundness): string {
   const lengths = points.slice(1).map((to, index) => Math.hypot(to.x - points[index]!.x, to.y - points[index]!.y));
   const round = (corner: number) =>
-    corner === 0 || corner === points.length - 1 ? 0 : Math.min(roundness, lengths[corner - 1]! / 2, lengths[corner]! / 2);
+    corner === 0 || corner === points.length - 1 ? 0 : Math.min(most, lengths[corner - 1]! / 2, lengths[corner]! / 2);
   let path = '';
   lengths.forEach((length, stretch) => {
     const [from, to] = [points[stretch]!, points[stretch + 1]!];
@@ -509,11 +509,11 @@ export function drawRoute(points: Point[], breaks: Pick<Crossing, 'stretch' | 'a
 }
 
 /** An arrowhead at the end of a line, pointing the way it was going. */
-export function headAt(points: Point[], isStart = false): string {
+export function headAt(points: Point[], isStart = false, size = 8): string {
   const [from, to] = isStart ? [points[1]!, points[0]!] : [points.at(-2)!, points.at(-1)!];
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  const [along, across] = [{ x: (to.x - from.x) / length, y: (to.y - from.y) / length }, 4.5];
-  const back = { x: to.x - along.x * 8, y: to.y - along.y * 8 };
+  const [along, across] = [{ x: (to.x - from.x) / length, y: (to.y - from.y) / length }, size * 0.5625];
+  const back = { x: to.x - along.x * size, y: to.y - along.y * size };
   const corner = (side: number) => `${tidyNumber(back.x - along.y * across * side)} ${tidyNumber(back.y + along.x * across * side)}`;
   return `M${tidyNumber(to.x + along.x)} ${tidyNumber(to.y + along.y)}L${corner(1)}L${corner(-1)}Z`;
 }

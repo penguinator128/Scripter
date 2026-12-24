@@ -1,11 +1,12 @@
-import { Fragment, type Node, Slice } from 'prosemirror-model';
+import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { listScenes } from '../../../shared/script/scenes';
-import { schema, settingsOf } from '../../../shared/script/schema';
+import { settingsOf } from '../../../shared/script/schema';
 import { linkedWords, linksInLine } from '../../../shared/script/shot-links';
 import { coverNewLines, gatherShots, keepColours, shotsIn } from '../../../shared/script/shots';
 import { type FindHighlights, type Highlight, highlightAll, updateHighlights } from './line-decorations';
+import { keepMarks } from './pasted';
 
 interface Drawn {
   decorations: DecorationSet;
@@ -45,7 +46,7 @@ export function shotLinks(): Plugin<Drawn> {
         const shots = new Set(shotsIn(state.doc).map(({ id }) => id));
         const words = linkedWords(state.doc);
         const isMoving = (id: string, text: string) => shots.has(id) && !words.get(id)?.some((one) => one.text.includes(text));
-        return new Slice(withoutCopies(slice.content, isMoving), slice.openStart, slice.openEnd);
+        return keepMarks(slice, ({ type, attrs }, text) => type.name !== 'shot' || isMoving(attrs.id, text));
       },
     },
   });
@@ -67,23 +68,14 @@ function coloursIn(doc: Node): Map<string, string> {
 const underlines = (colours: Map<string, string>): FindHighlights => (line) => {
   const order = [...colours.keys()];
   const links = linksInLine(line)
-    .filter(({ shot }) => colours.has(shot))
-    .sort((a, b) => order.indexOf(a.shot) - order.indexOf(b.shot));
+    .filter(({ id }) => colours.has(id))
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const ends = [...new Set(links.flatMap(({ from, to }) => [from, to]))].sort((a, b) => a - b);
   return ends.slice(1).flatMap((to, index): Highlight[] => {
     const from = ends[index]!;
     const here = links.filter((link) => link.from <= from && link.to >= to);
     if (here.length === 0) return [];
-    const stripes = here.map(({ shot }, row) => `${colours.get(shot)} ${row * 2}px ${row * 2 + 2}px`);
+    const stripes = here.map(({ id }, row) => `${colours.get(id)} ${row * 2}px ${row * 2 + 2}px`);
     return [{ from, to, class: 'linked', style: `--linked: linear-gradient(to top, ${stripes.join(', ')}); --links: ${here.length}` }];
   });
 };
-
-function withoutCopies(content: Fragment, isMoving: (id: string, text: string) => boolean): Fragment {
-  const nodes: Node[] = [];
-  content.forEach((node) => {
-    if (!node.isText) return void nodes.push(node.copy(withoutCopies(node.content, isMoving)).mark(node.marks));
-    nodes.push(node.mark(node.marks.filter(({ type, attrs }) => type !== schema.marks.shot || isMoving(attrs.id, node.text!))));
-  });
-  return Fragment.from(nodes);
-}

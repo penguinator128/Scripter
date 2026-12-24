@@ -16,3 +16,25 @@ export function scrollNear(desk: Element, clientY: number): void {
   const past = clientY < top + edge ? clientY - top - edge : clientY > bottom - edge ? clientY - bottom + edge : 0;
   if (past) desk.scrollBy({ top: past / 2 });
 }
+
+/** How wide a page is on screen, with the lines and the notes that stick out beside it. */
+export function roomBeside(page: Element): { wide: number; strip: number; left: number; right: number } {
+  const { width: wide } = page.getBoundingClientRect();
+  const style = getComputedStyle(page);
+  const read = (name: string) => Number(style.getPropertyValue(name)) || 0;
+  const pt = wide / read('--paper-width');
+  return {
+    wide,
+    strip: page.querySelector<HTMLElement>('.structure')?.offsetWidth ?? 0,
+    left: read('--left-notes') * pt,
+    right: read('--right-notes') * pt,
+  };
+}
+
+/** Decides what you see when there isn't room for everything: the page first, then the notes on its right, and then the ones on its left. */
+export function bringInPage(desk: HTMLElement, page: Element): void {
+  const { wide, strip, right } = roomBeside(page);
+  const space = parseFloat(getComputedStyle(desk).paddingLeft);
+  const start = desk.scrollLeft + page.getBoundingClientRect().left - desk.getBoundingClientRect().left;
+  desk.scrollLeft = Math.min(start - Math.max(space, strip), start + wide + Math.max(space, right) - desk.clientWidth);
+}

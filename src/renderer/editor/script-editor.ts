@@ -36,6 +36,7 @@ import { markRevisions, unmarked } from './plugins/revisions';
 import { shotLinks } from './plugins/shot-links';
 import { setSpotlight, spotlight } from './plugins/spotlight';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
+import { keepStickies } from './plugins/stickies';
 import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
 import { tagColours } from './plugins/tags';
 import { goToScene, sceneAt } from './scene-commands';
@@ -138,6 +139,7 @@ export class ScriptEditor {
         autoTag(() => preferences().autoTag),
         shotLinks(),
         keepPlan(),
+        keepStickies(),
         followed(),
       ],
     });

@@ -1261,7 +1261,7 @@ input.project-name {
   padding: 0 0.6rem;
 }
 .tools select {
-  width: 11.8rem;
+  width: 12.6rem;
   height: 2.4rem;
 }
 .tools .divider {
@@ -4415,6 +4415,109 @@ legend {
   border-color: transparent;
   text-align: left;
   white-space: normal;
+}
+
+/* Sticky notes, in the Notes panel and the Inspector. script-page.css has the notes themselves. */
+
+.sticky-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.sticky-list > div {
+  display: flex;
+  align-items: flex-end;
+  margin-top: 0.4rem;
+}
+.sticky-list h4 {
+  flex: 1;
+  margin: 0;
+}
+.sticky-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sticky-list li {
+  display: flex;
+  align-items: center;
+  border-radius: 0.3rem;
+}
+.sticky-list li:hover {
+  background: var(--hover);
+}
+.sticky-list li > .plain {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.sticky-list li:has([aria-current]) {
+  background: var(--selection);
+}
+.sticky-list li > .plain > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sticky-list small {
+  display: block;
+  font-size: var(--small);
+}
+.sticky-list li > .tiny:not([aria-pressed='true'], :hover, :focus-visible) {
+  opacity: 0.6;
+}
+.sticky-list li.done > .plain > span > span {
+  color: var(--quiet-text);
+  text-decoration: line-through;
+}
+.sticky-swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--swatch-edge);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.sticky-swatch:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--swatch) 80%, white);
+}
+.sticky-swatch[aria-pressed='true'] {
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--swatch-edge);
+}
+.sticky-swatches {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.3rem 0.2rem;
+}
+.arrow-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arrow-list li > div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.arrow-list li > div > :first-child:not(.tiny) {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.arrow-lines .tiny {
+  border-color: var(--edge);
 }
 
 .desk-area {

@@ -100,6 +100,19 @@ export interface RowPlace {
   isBeforeBreak: boolean;
 }
 
+/** Some words on one printed row. */
+export interface WordsOnRow {
+  page: number;
+  /** Which row of the page it is. */
+  y: number;
+  /** Where they start and end in the script. */
+  from: number;
+  to: number;
+  /** Their edges, in characters from the left margin. */
+  left: number;
+  right: number;
+}
+
 export interface SceneLength {
   page: number;
   /** In eighths of a page. */
@@ -125,6 +138,8 @@ export interface Layout {
   rowsOn(page: number): Row[];
   /** Finds the row a letter is on, for letters in a speech. */
   rowAt(pos: number): RowPlace | null;
+  /** Finds every row that part of the script is printed on. Blank ones aren't there. */
+  wordsAt(from: number, to: number): WordsOnRow[];
 }
 
 interface Block {
@@ -420,7 +435,8 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     rowAt: (pos) => {
       const page = pageAt(pos);
       const { pieces, speaker } = pages[page - 1]!;
-      const place = findRow(pieces, pos, paper);
+      const piece = pieces.find(({ block }) => block.pos < pos && pos < block.pos + block.node.nodeSize);
+      const place = piece && rowsOf(piece, paper).findLast((row) => row.pos < pos && pos < row.pos + row.line.nodeSize && row.from <= pos - row.pos - 1);
       if (!place) return null;
       const last = pieces.at(-1)!;
       const end = last.y + last.to - last.from - 1;
@@ -431,41 +447,59 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
         isBeforeBreak: Boolean(pages[page]?.speaker) && place.y === end,
       };
     },
+    wordsAt: (from, to) => {
+      const found: WordsOnRow[] = [];
+      for (let page = pageAt(from); page <= pageAt(to); page++) {
+        for (const piece of pages[page - 1]!.pieces) {
+          const { pos, node } = piece.block;
+          if (pos >= to || pos + node.nodeSize <= from) continue;
+          for (const row of rowsOf(piece, paper)) {
+            const [text, start] = [printedText(row.line), row.pos + 1];
+            const [first, last] = [Math.max(row.from, from - start), Math.min(row.to, to - start)];
+            const words = text.slice(first, last).trimEnd();
+            const blank = words.length - words.trimStart().length;
+            if (last <= first || !words) continue;
+            const left = row.column + columns(text.slice(row.from, first + blank));
+            found.push({
+              page, y: row.y, from: start + first + blank, to: start + first + words.length, left, right: left + columns(words.trimStart()),
+            });
+          }
+        }
+      }
+      return found;
+    },
   };
 }
 
-function findRow(pieces: Piece[], pos: number, paper: PaperSize): Omit<RowPlace, 'page' | 'isAfterBreak' | 'isBeforeBreak'> | null {
-  const piece = pieces.find(({ block }) => block.pos < pos && pos < block.pos + block.node.nodeSize);
-  if (!piece) return null;
-  const { block, from, y } = piece;
-  const rowIn = (line: Node, linePos: number, starts: number[]) => {
-    const row = Math.max(0, starts.findLastIndex((start) => start <= pos - linePos - 1));
-    return { pos: linePos, line, row, from: starts[row]!, to: starts[row + 1] ?? line.content.size };
-  };
+/** Every row of the script in part of a page. */
+function rowsOf({ block, from, to, y }: Piece, paper: PaperSize): Omit<RowPlace, 'page' | 'isAfterBreak' | 'isBeforeBreak'>[] {
+  const rowsIn = (line: Node, pos: number, starts: number[]) =>
+    starts.map((start, row) => ({ pos, line, row, from: start, to: starts[row + 1] ?? line.content.size }));
   if (block.kind === 'line') {
-    const { indent } = elementLayouts[block.type!];
-    const found = rowIn(block.node, block.pos, block.starts);
+    const { indent, right: isRight } = elementLayouts[block.type!];
     const speech = elementLayouts.dialogue;
-    return { ...found, y: y + found.row + block.pad - from, column: indent, left: speech.indent, right: speech.indent + speech.width! };
+    const text = isRight ? printedText(block.node) : '';
+    return rowsIn(block.node, block.pos, block.starts).flatMap((found) => {
+      const row = found.row + block.pad;
+      if (row < from || row >= to) return [];
+      const column = isRight ? Math.max(0, paper.columns - columns(text.slice(found.from, found.to).trimEnd())) : indent;
+      return [{ ...found, y: y + row - from, column, left: speech.indent, right: speech.indent + speech.width! }];
+    });
   }
-  if (block.kind !== 'dual') return null;
-  let place: ReturnType<typeof findRow> = null;
+  const rows: ReturnType<typeof rowsOf> = [];
+  if (block.kind === 'omitted') return rows;
   block.node.forEach((side, sideOffset, index) => {
     const left = index * (paper.columns - dualColumns(paper));
     let sideY = y;
     side.forEach((line, offset) => {
-      const linePos = block.pos + sideOffset + offset + 2;
       const { type } = lineOf(line);
-      const starts = wrapLine(line, dualWidth(type, paper));
-      if (linePos < pos && pos < linePos + line.nodeSize) {
-        const found = rowIn(line, linePos, starts);
-        const column = left + (dualLayouts[type]?.indent ?? 0);
-        place = { ...found, y: sideY + found.row, column, left, right: left + dualColumns(paper) };
+      const column = left + (dualLayouts[type]?.indent ?? 0);
+      for (const found of rowsIn(line, block.pos + sideOffset + offset + 2, wrapLine(line, dualWidth(type, paper)))) {
+        rows.push({ ...found, y: sideY++, column, left, right: left + dualColumns(paper) });
       }
-      sideY += starts.length;
     });
   });
-  return place;
+  return rows;
 }
 
 function positionOf(block: Block, row: number): number {
