@@ -10,6 +10,7 @@ import {
   type FilmChange, filmPart, indexPart, isPicture, type Parts, picturesIn, referencePart, scriptPart, versionPart,
 } from '../shared/film/parts';
 import { newId } from '../shared/id';
+import type { PanelName } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
 import type { Preferences } from '../shared/preferences';
 import { count } from '../shared/script/scenes';
@@ -40,6 +41,8 @@ export class Session {
   readonly scriptMenu = new Store<ScriptMenu | null>(null);
   /** What the Inspector is showing. */
   readonly inspected = new Store<Inspected>({ kind: 'cursor' });
+  /** A shot to bring into view in the shot list and storyboard. A new one is ready to be written in, in one of them. */
+  readonly shotToShow = new Store<{ id: string; writeIn?: PanelName } | null>(null);
   /** How the Elements panel is showing things. It's kept here while another tab's in front. */
   readonly itemView = new Store<ItemView>(startingItemView);
   /** Called when you've pasted something that could be formatted. */
@@ -59,6 +62,8 @@ export class Session {
   #savedChanges = 0;
   /** False when all that's changed is what you're looking at, which isn't an edit. */
   #isEdited = false;
+  /** Where the cursor was when that was last noted down. */
+  #place: ScriptEntry['place'] = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #changedAt = 0;
   #saving: Promise<SaveResult> | null = null;
@@ -121,6 +126,7 @@ export class Session {
       onRoughPaste: (pasted) => this.onRoughPaste(pasted),
     });
     if (place && this.preferences.value.openAtPlace) editor.goToPlace(place);
+    this.#place = editor.place;
     return editor;
   }
 
@@ -163,6 +169,7 @@ export class Session {
     this.finishTyping();
     const film = filmSettingsOf(this.editor.doc);
     const doc = withFilmSettings(readPart(this.#others, scriptPart(id)), film);
+    this.#notePlace();
     this.#describeScript();
     // The one that was open goes back with the others.
     const { [scriptPart(id)]: _opened, ...others } = this.#others;
@@ -359,12 +366,19 @@ export class Session {
     return { change, made };
   }
 
+  /** Moving about isn't a change to your film, so where you've got to is only noted when you stop. */
+  #notePlace(): void {
+    const { place } = this.editor;
+    if (place?.line !== this.#place?.line || place?.offset !== this.#place?.offset) this.#touch(false);
+  }
+
   /** Notes down what the script is like now, for places that list it without opening it. */
   #describeScript(): ReturnType<typeof writeScript> {
     const written = writeScript(this.editor.doc);
     if (this.#changes === this.#savedChanges) return written;
     const now = Date.now();
-    let entry: ScriptEntry = { ...this.#entry, place: this.editor.place };
+    this.#place = this.editor.place;
+    let entry: ScriptEntry = { ...this.#entry, place: this.#place };
     if (written.text !== this.#text) {
       const { layout, scenes, doc, settings } = this.editor.snapshot.value;
       entry = {
@@ -390,6 +404,7 @@ export class Session {
 
   /** Saves anything new to the film's file, and waits for it to be on the disk. */
   save(): Promise<SaveResult | null> {
+    this.#notePlace();
     return this.#save(true);
   }
 

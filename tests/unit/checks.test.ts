@@ -8,6 +8,7 @@ import { looksAlike } from '../../src/shared/checks/names';
 import { type Board, emptyBoard } from '../../src/shared/script/board';
 import { listScenes } from '../../src/shared/script/scenes';
 import { schema, settingsOf } from '../../src/shared/script/schema';
+import type { ShotRow } from '../../src/shared/script/shot-list';
 import { newShot } from '../../src/shared/script/shots';
 import { script, type TestLine } from '../helpers/script';
 
@@ -130,13 +131,27 @@ describe('time of day between connected scenes', () => {
   });
 });
 
-test('shots that aren’t linked to the script', () => {
-  const doc = script([['shot', 'Close on the bell']]);
-  expect(problemsIn(doc, 'links')).toEqual([]);
-  const shotList = { ...settingsOf(doc).shotList, rows: [newShot('own')] };
-  expect(problemsIn(schema.nodes.doc.create({ shotList }, doc.content), 'links').map(({ message }) => message)).toEqual([
-    'Shot 2 isn’t linked to the script',
+describe('shots and dialogue that aren’t linked to anything', () => {
+  const doc = script([
+    ['scene', 'INT. BAKERY - DAY'], ['shot', 'Close on the bell'], ['character', 'ROSE'], ['dialogue', 'Good morning.'],
+    ['character', 'TOM'], ['parenthetical', '(yawning)'], ['dialogue', 'Is it?'],
+    ['scene', 'EXT. LANE - DAY'], ['character', 'ROSE'], ['dialogue', 'Come on, then.'],
   ]);
+  const lineAt = (index: number): string => doc.child(index).attrs.id;
+  const withShots = (...rows: Partial<ShotRow>[]) => {
+    const shotList = { ...settingsOf(doc).shotList, rows: rows.map((row, index) => ({ ...newShot(`own${index}`), ...row })) };
+    return problemsIn(schema.nodes.doc.create({ shotList }, doc.content), 'links').map(({ message, line, shot }) => [message, line ?? shot]);
+  };
+  test('a shot that isn’t placed yet', () => {
+    expect(problemsIn(doc, 'links')).toEqual([]);
+    expect(withShots({})).toEqual([['Shot 2 isn’t placed in the script yet', 'own0']]);
+    expect(withShots({ covers: [lineAt(0)] })).toEqual([]);
+  });
+  test('a speech without a shot, once you’ve started on its scene', () => {
+    expect(withShots({ covers: [lineAt(3)] })).toEqual([['What TOM says here isn’t in a shot yet', lineAt(6)]]);
+    expect(withShots({ covers: [lineAt(1), lineAt(5)] })).toEqual([['What TOM says here isn’t in a shot yet', lineAt(6)]]);
+    expect(withShots({ covers: [lineAt(1), lineAt(6)] })).toEqual([]);
+  });
 });
 
 test('long speeches and action get a gentle heads-up', () => {

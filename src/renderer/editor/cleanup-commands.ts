@@ -4,10 +4,10 @@ import { type Notes, type Result, titleKey, toNode } from '../../shared/cleanup/
 import { lineFrom, plainRun } from '../../shared/convert/inline';
 import { findNode, listScenes } from '../../shared/script/scenes';
 import { lineOf, newLine, settingsOf, textOf } from '../../shared/script/schema';
-import type { ShotColumn } from '../../shared/script/shot-list';
-import { changeCell, gatherShots } from '../../shared/script/shots';
+import type { ShotCells } from '../../shared/script/shot-list';
+import { changeCells, gatherShots } from '../../shared/script/shots';
 
-export type ShotAnswers = Record<string, Partial<Record<ShotColumn, string>>>;
+export type ShotAnswers = Record<string, Partial<ShotCells>>;
 
 /**
  * Puts the tidied lines into the script as one change, so one Undo brings everything back. Each
@@ -74,10 +74,8 @@ export function applyCleanup(
   for (const [key, cells] of Object.entries(details)) {
     const id = shotIds.get(key);
     if (!id) continue;
-    for (const [column, value] of Object.entries(cells)) {
-      const text = value?.trim();
-      if (text) list = changeCell(list, gatherShots(tr.doc, scenes, list), id, column as ShotColumn, text);
-    }
+    const filled = Object.entries(cells).flatMap(([column, value]) => (value?.trim() ? [[column, value.trim()]] : []));
+    list = changeCells(list, gatherShots(tr.doc, scenes, list), id, Object.fromEntries(filled));
   }
   if (list !== settingsOf(tr.doc).shotList) tr.setDocAttribute('shotList', list);
   // The cursor stays in the same words, even with new lines above them.

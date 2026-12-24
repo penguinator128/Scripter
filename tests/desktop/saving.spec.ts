@@ -5,6 +5,7 @@ import { expect } from '@playwright/test';
 import {
   answerSaveDialog,
   clickMenu,
+  closeApp,
   closeWindow,
   filmCard,
   goHome,
@@ -50,8 +51,7 @@ test('a new script has its own file at once, and force-quitting mid-sentence los
   await expect.poll(() => wordsIn(path)[0]).toContain('Then a creak.');
 
   // After closing in the usual way, it starts at the first screen, and nothing needs recovering.
-  await closeWindow(second);
-  await second.app.waitForEvent('close').catch(() => {});
+  await closeApp(second);
   const third = await openApp({ folder: first.folder });
   await expect(filmCard(third, 'Untitled')).toBeVisible();
   await expect(third.page.getByText('kept safe')).toHaveCount(0);
@@ -210,8 +210,7 @@ test('opens your last film by itself if you like, and backups of any film from t
   await first.page.locator('.line').last().click();
   await first.page.keyboard.type('More.');
   await expect.poll(() => wordsIn(path)[1]).toContain('More.');
-  await closeWindow(first);
-  await first.app.waitForEvent('close').catch(() => {});
+  await closeApp(first);
 
   const second = await openApp({ folder });
   const { page } = second;

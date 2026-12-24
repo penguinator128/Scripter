@@ -1221,6 +1221,7 @@ input.project-name {
 .script-body,
 .scenes-body,
 .shots-body,
+.storyboard-body,
 .elements-body,
 .board-body,
 .beside-body {
@@ -1393,7 +1394,7 @@ input.project-name {
   grid-template-columns: 1fr 1fr;
   gap: 0.8rem;
 }
-.shot-fields label {
+.shot-fields > * {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
@@ -1488,15 +1489,22 @@ input.project-name {
   min-width: 0;
   min-height: 0;
 }
-.shots header {
+.storyboard {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+:is(.shots, .storyboard) > header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   padding: 0.4rem 0.6rem;
 }
-.shots header .quiet {
+:is(.shots, .storyboard) > header > .quiet {
   margin-left: auto;
+  padding-right: 0.4rem;
 }
 .shot-table {
   flex: 1;
@@ -1509,30 +1517,453 @@ input.project-name {
 .shot-table td:first-child {
   padding: 0.5rem;
 }
+.shot-table tr {
+  scroll-margin: 3rem 0;
+}
 .shot-table .cell {
+  position: relative;
+  box-sizing: border-box;
   display: block;
   width: 100%;
+  min-height: 2.6rem;
   padding: 0.4rem 0.5rem;
-  border-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
   background: none;
   field-sizing: content;
   resize: none;
 }
-.shot-table .cell:focus {
+:is(.shot-table, .story-card) .cell:is(:hover, :focus, :has(select:focus)) {
   background: var(--field);
 }
-.shot-table small {
-  padding: 0 0.6rem;
+.shot-table td > small {
+  display: block;
+  padding: 0 0.6rem 0.4rem;
 }
 .shot-table .done .cell {
   color: var(--quiet-text);
 }
-.shot-table .dragged {
+.shot-table .dragged,
+.story-card.dragged {
   opacity: 0.5;
 }
-.shot-table .drop-row {
-  outline: 2px solid var(--accent);
+.shot-table .chosen > td {
+  background: color-mix(in srgb, var(--shot) 9%, transparent);
+}
+.shot-table [data-drop='before'] > td {
+  box-shadow: inset 0 2px var(--accent);
+}
+.shot-table [data-drop='after'] > td {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.shot-table [data-drop='link'] {
+  outline: 2px solid var(--shot);
   outline-offset: -2px;
+}
+.shot-table .tick {
+  justify-content: center;
+  padding: 0.6rem;
+}
+.shot-table td > .link {
+  margin: 0.4rem 0.5rem;
+}
+/* What a drop-down says in a table is only the short name. The real one lies over it, unseen. */
+.choice select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice:has(select:focus-visible) {
+  outline: 1px solid var(--accent);
+}
+.shot-number {
+  display: block;
+  min-width: 2.6rem;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  border-left: 0.4rem solid var(--shot);
+  background: color-mix(in srgb, var(--shot) 18%, transparent);
+  text-align: center;
+  cursor: grab;
+}
+.shot-number:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--shot) 34%, transparent);
+}
+.shot-table .number-cell {
+  position: relative;
+  padding: 0.4rem 0.3rem;
+}
+.number-cell .shot-number {
+  width: calc(100% - 1.6rem);
+}
+.number-cell .tiny {
+  position: absolute;
+  opacity: 0;
+}
+.number-cell .shot-more {
+  top: 0.5rem;
+  right: 0.1rem;
+}
+.add-between {
+  z-index: 1;
+  bottom: -0.9rem;
+  left: 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--accent-text);
+}
+tr:is(:hover, :focus-within) .number-cell .tiny {
+  opacity: 1;
+}
+.shot-table th {
+  z-index: 2;
+}
+.shot-table thead th {
+  padding: 0;
+  white-space: nowrap;
+}
+.shot-table thead th:nth-child(2) {
+  padding: calc(0.5rem + 1px) calc(0.6rem + 1px);
+}
+.shot-table .heading {
+  width: 100%;
+  overflow: hidden;
+  padding: 0.5rem 0.6rem;
+  border-color: transparent;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.shot-table thead .tiny {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.8rem;
+  background: var(--bar);
+  opacity: 0;
+}
+.shot-table thead th:is(:hover, :focus-within) .tiny {
+  opacity: 1;
+}
+.column-edge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0.8rem;
+  cursor: col-resize;
+}
+.column-edge:hover {
+  background: linear-gradient(var(--accent), var(--accent)) right / 2px 100% no-repeat;
+}
+.shot-table .more-columns {
+  border-width: 1px 0 0;
+}
+.shot-table thead .more-columns {
+  position: sticky;
+  z-index: 3;
+  right: 0;
+  border-left-width: 1px;
+}
+.more-columns .tool {
+  width: 100%;
+  justify-content: center;
+}
+.shot-table tfoot :is(th, td) {
+  position: sticky;
+  z-index: 2;
+  top: auto;
+  bottom: 0;
+  padding: 0.5rem 0.6rem;
+  background: var(--bar);
+  color: var(--text);
+}
+.not-placed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.8rem 0.6rem;
+}
+.not-placed .chip {
+  max-width: 24rem;
+  overflow: hidden;
+  border-left: 0.4rem solid var(--shot);
+  text-overflow: ellipsis;
+  cursor: grab;
+}
+/* What's said during a shot, in the shot's colour. */
+.shot-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.3rem 0.4rem;
+}
+.shot-words p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--shot);
+}
+.shot-words .link {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shot-words b {
+  color: var(--quiet-text);
+  font-size: var(--small);
+  font-weight: 600;
+}
+.shot-words p .tiny {
+  opacity: 0;
+}
+.shot-words p:is(:hover, :focus-within) .tiny {
+  opacity: 1;
+}
+.shot-words .tool {
+  height: 2rem;
+  color: var(--quiet-text);
+}
+.shot-place,
+.stepper,
+.frame-shape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1.2rem;
+}
+.shot-place > .link {
+  flex-basis: 100%;
+  text-align: left;
+}
+.worked-out {
+  padding: 0.3rem 0;
+}
+.stepper {
+  gap: 0;
+  color: var(--quiet-text);
+}
+.stepper .tool {
+  height: 2.2rem;
+}
+.frame-shape {
+  gap: 0.5rem;
+}
+.frame-shape label {
+  color: var(--quiet-text);
+}
+.frame-shape :is(select, input) {
+  width: 16.4rem;
+}
+
+/* The storyboard */
+
+.story-parts {
+  flex: 1;
+  min-height: 0;
+  padding: 0 1rem 1.6rem;
+  overflow-y: auto;
+}
+.story-parts h4 {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 -1rem;
+  padding: 0.6rem 1rem;
+  background: var(--panel);
+}
+.story-parts ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card), 100%), 1fr));
+  gap: 1.4rem 1rem;
+  padding-bottom: 1.4rem;
+}
+.story-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--divider);
+  border-radius: 0.4rem;
+  background: var(--panel);
+  scroll-margin: 4rem 0 1rem;
+}
+.story-card:hover {
+  border-color: var(--edge);
+}
+.story-card.chosen {
+  border-color: var(--shot);
+  box-shadow: 0 0 0 1px var(--shot);
+}
+.story-card[data-drop='link'] {
+  outline: 2px solid var(--shot);
+}
+.story-card:is([data-drop='before'], [data-drop='after'])::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -0.7rem;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.story-card[data-drop='after']::before {
+  right: -0.7rem;
+  left: auto;
+}
+.story-card.done > :not(header, .story-frame) {
+  opacity: 0.7;
+}
+.story-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.story-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: var(--shape);
+  border: 1px solid var(--edge);
+  border-radius: 0.2rem;
+  background: var(--field);
+}
+.story-picture {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.story-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.story-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem;
+}
+.story-frame .story-tools > * {
+  padding: 0.1rem 0.8rem;
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  background: var(--panel);
+  font-size: var(--small);
+}
+.story-tools > :hover {
+  background: var(--hover) !important;
+}
+.story-picture + .story-tools {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  opacity: 0;
+}
+.story-frame:is(:hover, :focus-within) .story-tools,
+.story-card.chosen .story-tools {
+  opacity: 1;
+}
+.story-card .cell {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  background: none;
+  field-sizing: content;
+  resize: none;
+}
+/* Side by side where there's room for them. On a narrow card they go on to another row. */
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.story-card .story-row > * {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 100%;
+}
+.story-card .story-row > :first-child {
+  flex-grow: 0;
+}
+.story-card > small {
+  padding: 0 0.5rem;
+}
+.story-card .shot-words {
+  padding: 0 0.5rem;
+}
+
+/* The sketch pad */
+
+.dialog.sketch {
+  width: min(120rem, 100vw - 4rem);
+  user-select: none;
+}
+.sketch-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.4rem;
+}
+.sketch-tools .swatches {
+  gap: 0.4rem;
+}
+.sketch-tools .swatch {
+  border-color: var(--edge);
+}
+.pen-size {
+  width: 2.6rem;
+  justify-content: center;
+  padding: 0;
+}
+.pen-size span {
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--text);
+}
+.sketch-tools .frame-shape {
+  margin-left: auto;
+}
+.sketch-paper {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}
+.sketch-paper canvas {
+  display: block;
+  width: min(100%, (100vh - 22rem) * var(--shape));
+  aspect-ratio: var(--shape);
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  cursor: crosshair;
+  touch-action: none;
 }
 /* The list of elements. Its rows are like the shot list's, with a heading for each group. */
 .elements table {
@@ -1580,6 +2011,10 @@ input.project-name {
 .elements .picture-box img {
   max-height: 4.8rem;
   margin: 0 auto;
+}
+.shot-table .picture-box {
+  gap: 0.2rem 0.8rem;
+  font-size: var(--small);
 }
 .elements .picture-box .link {
   display: none;
@@ -1684,19 +2119,6 @@ input.project-name {
   border: 0;
   border-radius: 0.2rem;
 }
-.shot-number {
-  width: 100%;
-  border-color: transparent;
-  cursor: grab;
-}
-.column-edge {
-  position: absolute;
-  top: 0;
-  right: -0.4rem;
-  bottom: 0;
-  width: 0.8rem;
-  cursor: col-resize;
-}
 .shot-update {
   margin: 0.4rem;
   padding: 0.6rem;
@@ -1704,18 +2126,31 @@ input.project-name {
   border-radius: 0.3rem;
 }
 .picture-box {
-  display: block;
-  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
   padding: 0.4rem;
-  color: var(--quiet-text);
-  text-align: center;
 }
-.picture-box img {
+.picture-picker {
+  display: block;
+  color: var(--quiet-text);
+}
+.picture-picker img {
   display: block;
   max-width: 100%;
 }
-.picture-box input {
-  display: none;
+.picture-box .picture-picker:has(img) {
+  flex: 1 1 100%;
+}
+.picture-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.picture-picker:has(:focus-visible) {
+  outline: 1px solid var(--accent);
 }
 .board {
   display: flex;
@@ -2208,19 +2643,29 @@ input.project-name {
 .pairs label {
   color: var(--quiet-text);
 }
-.pairs input {
+.pairs :is(input:not([type='checkbox']), select) {
   width: 100%;
 }
+.pairs [data-kind='tick'] {
+  justify-content: flex-end;
+}
+.inspector .shot-words {
+  padding: 0;
+}
 .inspector .picture-box {
-  border: 1px dashed var(--edge);
+  padding: 0;
+}
+.inspector .picture-picker {
+  overflow: hidden;
+  border: 1px solid var(--edge);
   border-radius: 0.3rem;
 }
-.inspector .picture-box:hover {
-  background: var(--hover);
+.inspector .picture-picker:not(:has(img)) {
+  padding: 0.3rem 1rem;
+  border-style: dashed;
 }
-.inspector .picture-box:has(img) {
-  padding: 0;
-  border-style: solid;
+.inspector .picture-picker:hover {
+  background: var(--hover);
 }
 .thought {
   padding: 0.6rem 0.8rem;

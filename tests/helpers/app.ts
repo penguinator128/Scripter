@@ -336,6 +336,33 @@ export const linesOnPage = ({ page }: OpenApp) =>
     }),
   );
 
+/** Where some words in the script are on the screen. */
+export const placeOf = ({ page }: OpenApp, text: string) =>
+  page.locator('.ProseMirror').evaluate((script, text) => {
+    const lines = document.createTreeWalker(script, NodeFilter.SHOW_TEXT);
+    while (lines.nextNode()) {
+      const from = lines.currentNode.textContent!.indexOf(text);
+      if (from < 0) continue;
+      const range = document.createRange();
+      range.setStart(lines.currentNode, from);
+      range.setEnd(lines.currentNode, from + text.length);
+      const { left, right, top, bottom } = range.getBoundingClientRect();
+      return { left, right, x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+    throw new Error(`“${text}” isn't on the page`);
+  }, text);
+
+/** Selects some words the way you would, by dragging across them. Gives back where they are. */
+export async function selectWords(opened: OpenApp, text: string): Promise<{ x: number; y: number }> {
+  const { mouse } = opened.page;
+  const { left, right, x, y } = await placeOf(opened, text);
+  await mouse.move(left + 1, y);
+  await mouse.down();
+  await mouse.move(right - 1, y, { steps: 4 });
+  await mouse.up();
+  return { x, y };
+}
+
 /** Asks the window to close, the way its close button does. */
 export const closeWindow = ({ app }: OpenApp) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());

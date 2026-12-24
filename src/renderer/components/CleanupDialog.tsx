@@ -3,16 +3,20 @@ import {
   type Answer, type Answers, isSpoken, type NoteRow, type Notes, readNotes, type Result, shape,
 } from '../../shared/cleanup/cleanup';
 import { type CleanType, cleanTypes, nameKey } from '../../shared/cleanup/rules';
-import { angleChoices, movementChoices, readShot, sizeChoices } from '../../shared/cleanup/shot-words';
+import { readShot } from '../../shared/cleanup/shot-words';
 import { textOfRuns } from '../../shared/convert/inline';
 import { type ElementChoice, elementChoices } from '../../shared/script/elements';
+import { shotFields } from '../../shared/script/shot-list';
 import type { App } from '../app';
 import { applyCleanup, type ShotAnswers } from '../editor/cleanup-commands';
 import type { Pasted } from '../editor/script-editor';
 import type { Session } from '../session';
+import { rememberChoice } from '../shots';
+import { ChoiceBox } from './ChoiceBox';
 import { useOneEnter } from './controls';
 import { Dialog } from './Dialog';
 import { formatCount } from './format';
+import { useShots } from './shot-parts';
 
 type Range = 'selection' | 'scene' | 'all';
 type Stage = 'start' | 'questions' | 'preview';
@@ -181,6 +185,8 @@ export function CleanupDialog(props: { app: App; session: Session; pasted?: Past
     return (
       <ShotQuestion
         {...shared}
+        app={app}
+        session={session}
         words={wordsOf(result)}
         onSkip={() => skip(`shot ${key}`)}
         onAnswer={(cells) => {
@@ -449,39 +455,35 @@ function NameQuestion(
   );
 }
 
-const shotFields: { key: 'size' | 'angle' | 'movement' | 'audio'; label: string; choices: [string, string][] }[] = [
-  { key: 'size', label: 'Size', choices: sizeChoices.map(({ short, name }) => [short, name]) },
-  { key: 'angle', label: 'Angle', choices: angleChoices.map((angle) => [angle, '']) },
-  { key: 'movement', label: 'Movement', choices: movementChoices.map((movement) => [movement, '']) },
-  { key: 'audio', label: 'Audio', choices: [] },
-];
-
-function ShotQuestion({ words, onAnswer, ...props }: QuestionProps & { words: string; onAnswer: (cells: ShotAnswers[string]) => void }) {
+function ShotQuestion(
+  props: QuestionProps & { app: App; session: Session; words: string; onAnswer: (cells: ShotAnswers[string]) => void },
+) {
+  const { app, session, words, onAnswer, ...shared } = props;
+  const { choices } = useShots({ app, session });
   // Anything already in your description is filled in. Nothing is guessed.
-  const [cells, setCells] = useState<Record<string, string>>(() => ({ ...readShot(words), audio: '' }));
-  const list = useId();
+  const [cells, setCells] = useState(() => ({ ...readShot(words), audio: '' }));
+  const set = (part: Partial<typeof cells>) => setCells((now) => ({ ...now, ...part }));
   return (
-    <Question title="Anything to add to this shot?" {...props} onSubmit={() => onAnswer(cells)}>
+    <Question title="Anything to add to this shot?" {...shared} onSubmit={() => onAnswer(cells)}>
       <div className="shot-fields">
-        {shotFields.map(({ key, label, choices }, index) => (
-          <label key={key}>
-            {label}
-            <input
-              type="text"
+        {(['size', 'angle', 'movement'] as const).map((key) => (
+          <div key={key}>
+            <ChoiceBox
+              label={shotFields[key].name}
               value={cells[key]}
-              autoFocus={index === 0}
-              list={choices.length > 0 ? `${list}${key}` : undefined}
-              onChange={(event) => setCells({ ...cells, [key]: event.target.value })}
+              choices={choices[key] ?? []}
+              onChange={(value) => set({ [key]: value })}
+              onWrite={(value) => {
+                rememberChoice(app, key, value);
+                set({ [key]: value });
+              }}
             />
-            {choices.length > 0 && (
-              <datalist id={`${list}${key}`}>
-                {choices.map(([value, name]) => (
-                  <option key={value} value={value} label={name || undefined} />
-                ))}
-              </datalist>
-            )}
-          </label>
+          </div>
         ))}
+        <label>
+          {shotFields.audio.name}
+          <input type="text" value={cells.audio} onChange={(event) => set({ audio: event.target.value })} />
+        </label>
       </div>
     </Question>
   );

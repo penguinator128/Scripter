@@ -3,11 +3,13 @@ import { isWebsite } from '../../shared/platform';
 import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import type { Session } from '../session';
+import { linkMenu } from '../shots';
 import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
 import { CategoriesDialog } from './Categories';
 import { CleanupDialog } from './CleanupDialog';
+import { ColumnDialog } from './ColumnDialog';
 import { MessageDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
 import { ExportDialog } from './ExportDialog';
 import { ExportElementsDialog } from './ExportElementsDialog';
@@ -20,6 +22,7 @@ import { PopupMenu } from './PopupMenu';
 import { SettingsDialog } from './settings/SettingsDialog';
 import { SideBySideDialog } from './SideBySideDialog';
 import { ScriptMenu } from './ScriptMenu';
+import { SketchDialog } from './SketchDialog';
 import { StatusBar } from './StatusBar';
 import { TitlePageDialog } from './TitlePageDialog';
 import { Tooltips } from './Tooltips';
@@ -119,6 +122,10 @@ function QuickMenu({ app, session }: { app: App; session: Session }) {
     const tagging = tagMenu(app, session);
     return tagging && <PopupMenu label="Tag Element" x={x} y={y} onClose={close} {...tagging} />;
   }
+  if (kind === 'link') {
+    const linking = linkMenu(app, session);
+    return linking && <PopupMenu label="Link to Shot" x={x} y={y} onClose={close} {...linking} />;
+  }
   return (
     <PopupMenu
       label="Line Type"
@@ -160,6 +167,10 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <ExportElementsDialog app={app} session={session} {...dialog} onClose={close} />;
     case 'categories':
       return session && <CategoriesDialog session={session} onClose={close} />;
+    case 'column':
+      return session && <ColumnDialog app={app} session={session} column={dialog.column} onClose={close} />;
+    case 'sketch':
+      return session && <SketchDialog app={app} session={session} id={dialog.shot} onClose={close} />;
     case 'cleanup':
       return session && <CleanupDialog app={app} session={session} pasted={dialog.pasted} onClose={close} />;
     case 'save-workspace':

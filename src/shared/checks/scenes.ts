@@ -4,7 +4,9 @@ import { elementLayouts, isSpeech } from '../script/elements';
 import { papers } from '../script/layout';
 import { characterName, eachLine, parseHeading, type Scene } from '../script/scenes';
 import { lineOf, settingsOf, textOf } from '../script/schema';
-import { gatherShots } from '../script/shots';
+import { linkedWords } from '../script/shot-links';
+import { linesIn, shotsIn } from '../script/shots';
+import { listSpeeches, type Speech } from '../script/speeches';
 import { wrap } from '../script/wrap';
 import type { Problem } from './kinds';
 
@@ -110,17 +112,44 @@ export function checkLengths(doc: Node): Problem[] {
   return problems;
 }
 
-/** Shots that aren't linked to anything in the script. */
+/**
+ * Shots that aren't anywhere in the script, and speeches that aren't in any shot. Those only count
+ * in scenes where you've started matching them up, or a new script would be full of them.
+ */
 export function checkLinks(doc: Node, scenes: Scene[]): Problem[] {
-  return gatherShots(doc, scenes, settingsOf(doc).shotList)
-    .filter(({ line }) => !line)
-    .map(({ id, number, cells, isGone }) => ({
+  const shots = shotsIn(doc, scenes);
+  const waiting = shots
+    .filter(({ place, isOmitted }) => !place && !isOmitted)
+    .map(({ id, number, cells, isGone }): Problem => ({
       kind: 'links',
       subject: `shot ${id}`,
       line: null,
-      message: isGone ? `Shot ${number}’s line is no longer in the script` : `Shot ${number} isn’t linked to the script`,
+      shot: id,
+      message: isGone ? `Shot ${number}’s line is no longer in the script` : `Shot ${number} isn’t placed in the script yet`,
       words: cells.description,
       always: null,
       fixes: [],
     }));
+
+  const taken = new Set([...linkedWords(doc).values()].flatMap((words) => words.map(({ line }) => line)));
+  const lines = linesIn(doc);
+  const at = new Map(lines.map(({ id }, index) => [id, index]));
+  for (const { place } of shots) {
+    if (place) for (const { id } of lines.slice(at.get(place.first), at.get(place.last)! + 1)) taken.add(id);
+  }
+  const speeches = listSpeeches(doc, scenes).filter(({ lines }) => lines.length > 0);
+  const isTaken = ({ lines }: Speech) => lines.some(({ id }) => taken.has(id));
+  const started = new Set(speeches.filter(isTaken).map(({ scene }) => scene?.id));
+  const missed = speeches
+    .filter((speech) => started.has(speech.scene?.id) && !isTaken(speech))
+    .map(({ name, lines, cue }): Problem => ({
+      kind: 'links',
+      subject: `speech ${cue}`,
+      line: lines[0]!.id,
+      message: `What ${name || 'somebody'} says here isn’t in a shot yet`,
+      words: lines.map(({ text }) => text).join(' '),
+      always: null,
+      fixes: [],
+    }));
+  return [...waiting, ...missed];
 }

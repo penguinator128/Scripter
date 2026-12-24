@@ -3,12 +3,13 @@ import { angleChoices, movementChoices, sizeChoices } from '../../shared/cleanup
 import { choiceFor, elementChoices } from '../../shared/script/elements';
 import { findNode } from '../../shared/script/scenes';
 import { lineOf } from '../../shared/script/schema';
-import type { ShotColumn } from '../../shared/script/shot-list';
-import { gatherShots } from '../../shared/script/shots';
+import { type ShotField, shotFields } from '../../shared/script/shot-list';
+import { shotsIn } from '../../shared/script/shots';
 import type { App } from '../app';
 import { runEdit } from '../clipboard';
 import { canBeShot, directionMove, markShot, setLine, switchDirection } from '../editor/line-commands';
 import type { Session } from '../session';
+import { addShotFromScript, linkMenu, rememberChoice } from '../shots';
 import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
@@ -26,10 +27,11 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
   const { mistake, suggestions } = menu;
   const { type, vo } = lineOf(line);
   const { selection } = editor.state;
-  const { doc, scenes, settings } = editor.snapshot.value;
+  const { doc, scenes } = editor.snapshot.value;
   const hasSeveral = !selection.$from.sameParent(selection.$to);
   const move = directionMove(doc, menu.line);
   const tagging = tagMenu(app, session);
+  const linking = linkMenu(app, session);
 
   const spelling: MenuChoice[] = mistake
     ? [
@@ -41,8 +43,8 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
       ]
     : [];
 
-  const cells = gatherShots(doc, scenes, settings.shotList).find((shot) => shot.line === menu.line)?.cells;
-  const shotChoice = (column: ShotColumn, value: string, name = value, rest: Partial<MenuChoice> = {}): MenuChoice => ({
+  const cells = shotsIn(doc, scenes).find((shot) => shot.line === menu.line)?.cells;
+  const shotChoice = (column: ShotField, value: string, name = value, rest: Partial<MenuChoice> = {}): MenuChoice => ({
     name,
     isTicked: cells?.[column].toLowerCase() === value.toLowerCase(),
     run: () => {
@@ -50,6 +52,20 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
     },
     ...rest,
   });
+  /** What you've added to a drop-down yourself, and a way to add something else. */
+  const ownChoices = (column: 'size' | 'angle' | 'movement'): MenuChoice[] => [
+    ...(app.preferences.value.shotChoices[column] ?? []).map((value) => shotChoice(column, value)),
+    {
+      name: `Custom ${shotFields[column].name}…`,
+      run: async () => {
+        const { name } = shotFields[column];
+        const words = (await app.askFor({ title: `Custom ${name}`, label: name, value: '', button: 'Use It' }))?.trim();
+        if (!words || !editor.apply(markShot(editor.state, menu.line, { [column]: words }))) return;
+        rememberChoice(app, column, words);
+        app.say(`${words}. It’s in the Shot List too.`);
+      },
+    },
+  ];
   const shots: MenuChoice[] = canBeShot(line)
     ? [
         {
@@ -57,10 +73,12 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
           separate: true,
           choices: [
             ...sizeChoices.map(({ short, name }) => shotChoice('size', short, name, { detail: short })),
+            ...ownChoices('size'),
             ...angleChoices.map((angle, index) => shotChoice('angle', angle, angle, { separate: index === 0 })),
+            ...ownChoices('angle'),
           ],
         },
-        { name: 'Camera Movement', choices: movementChoices.map((movement) => shotChoice('movement', movement)) },
+        { name: 'Camera Movement', choices: [...movementChoices.map((movement) => shotChoice('movement', movement)), ...ownChoices('movement')] },
       ]
     : [];
 
@@ -83,9 +101,11 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
               },
             ]
           : []),
+        { name: 'Link to Shot', separate: shots.length === 0, ...(linking ?? { isOff: true }) },
+        { name: 'Add a Shot Here', run: () => addShotFromScript(app, session) },
         tagging
-          ? { name: 'Tag Element', separate: shots.length === 0, ...tagging }
-          : { name: 'Tag Element', separate: shots.length === 0, isOff: true },
+          ? { name: 'Tag Element', ...tagging }
+          : { name: 'Tag Element', isOff: true },
         {
           name: 'Line Type',
           choices: elementChoices.map(({ choice, name }) => ({

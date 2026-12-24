@@ -305,6 +305,8 @@ test('Continue Writing goes back to where you left off, and the links on a filmâ
   await page.keyboard.type('Two.');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Three.');
+  // Everything's saved before the cursor moves, so where it goes is all there is to remember.
+  await expect(page.locator('.save-state')).toContainText(/^Saved/);
   await page.locator('.line', { hasText: 'Two.' }).click();
   await expect(page.locator('.current-line')).toHaveText('Two.');
   await goToRowEnd(opened);
@@ -314,7 +316,7 @@ test('Continue Writing goes back to where you left off, and the links on a filmâ
   await page.keyboard.type(' And a half.');
   await expect(page.locator('.line')).toHaveText(['One.', 'Two. And a half.', 'Three.']);
 
-  for (const [link, panel] of [['Shot List', 'Shot List'], ['Node Board', 'Node Board']] as const) {
+  for (const [link, panel] of [['Shot List', 'Shot List'], ['Storyboard', 'Storyboard'], ['Node Board', 'Node Board']] as const) {
     await page.getByRole('button', { name: 'Film Page' }).click();
     await page.getByRole('button', { name: link, exact: true }).click();
     await expect(page.getByRole('tab', { name: panel })).toHaveAttribute('aria-selected', 'true');

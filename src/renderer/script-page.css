@@ -69,6 +69,7 @@
 }
 
 .page {
+  position: relative;
   box-sizing: border-box;
   min-height: calc(var(--paper-height) * var(--pt));
   padding: calc(72 * var(--pt)) 0 calc(72 * var(--pt)) calc(108 * var(--pt));
@@ -84,6 +85,8 @@
 
 .page > .ProseMirror {
   position: relative;
+  /* Over the shot markers, so the gap between two pages covers them. */
+  z-index: 1;
   width: calc(var(--columns) * 1ch);
   outline: none;
   caret-color: var(--ink);
@@ -433,9 +436,109 @@
 /* Words you've tagged as something the film needs. It's only on screen, and you can switch it off. */
 [data-tags] .tagged {
   border-radius: 2px;
-  background: color-mix(in srgb, var(--tag) 14%, transparent);
+  background-color: color-mix(in srgb, var(--tag) 14%, transparent);
   box-shadow: inset 0 -1px color-mix(in srgb, var(--tag) 75%, transparent);
 }
 [data-tags] .dark .tagged {
-  background: color-mix(in srgb, var(--tag) 30%, transparent);
+  background-color: color-mix(in srgb, var(--tag) 30%, transparent);
+}
+
+/* Words linked to a shot have a line under them in its colour, or one for each shot. */
+.linked {
+  background-image: var(--linked);
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size: 100% calc(var(--links) * 2px);
+}
+
+/*
+ * A marker beside the script for each shot, showing the lines it covers. They're drawn in the empty
+ * space at the edge of the page, so they never change a word or where a page ends.
+ */
+.shot-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.shot-band {
+  position: absolute;
+  right: calc(54 * var(--pt));
+  left: calc(54 * var(--pt));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--shot) 12%, transparent);
+}
+.dark .shot-band {
+  background: color-mix(in srgb, var(--shot) 22%, transparent);
+}
+.shot-band.landing {
+  left: calc(6 * var(--pt));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.shot-mark {
+  position: absolute;
+  left: calc(var(--left) * var(--pt));
+  width: calc(var(--width) * var(--pt));
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(var(--shot), var(--shot)) center / 3px 100% no-repeat;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.shot-mark:hover:not(:disabled),
+.shot-mark.chosen {
+  background: linear-gradient(var(--shot), var(--shot)) center / 5px 100% no-repeat;
+}
+.shot-mark:active {
+  cursor: grabbing;
+}
+.shot-mark.link-here {
+  outline: 2px solid var(--shot);
+}
+.shot-mark-number {
+  position: absolute;
+  top: min(calc(var(--step) * 11 * var(--pt)), 100% - 11 * var(--pt));
+  left: 50%;
+  box-sizing: border-box;
+  min-width: calc(11 * var(--pt));
+  padding: 0 calc(1.5 * var(--pt));
+  border-radius: calc(2.5 * var(--pt));
+  background: var(--shot);
+  color: #fff;
+  font: 600 calc(7.5 * var(--pt)) / calc(11 * var(--pt)) 'Inter', sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  translate: -50%;
+}
+.shot-mark-end {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: min(35%, 9px);
+  cursor: ns-resize;
+}
+.shot-mark-end[data-end='first'] {
+  top: -6px;
+}
+.shot-mark-end[data-end='last'] {
+  bottom: -6px;
+}
+/* A small handle at each end, once you're pointing at it. */
+.shot-mark:is(:hover, :focus-visible, .chosen) .shot-mark-end::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--shot);
+  box-shadow: 0 0 0 1px var(--page);
+  translate: -50%;
+}
+.shot-mark:is(:hover, :focus-visible, .chosen) .shot-mark-end[data-end='first']::after {
+  top: 0;
+  bottom: auto;
 }

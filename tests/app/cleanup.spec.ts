@@ -19,7 +19,10 @@ test('sorts rough notes, asking once who the narrator is, and undoes it in one s
   await page.getByRole('button', { name: 'Apply' }).click();
 
   await expect(page.getByRole('dialog', { name: 'Anything to add to this shot?' })).toBeVisible();
-  await page.getByLabel('Size', { exact: true }).fill('Close up');
+  await page.getByLabel('Size', { exact: true }).selectOption('CU');
+  await page.getByLabel('Movement', { exact: true }).selectOption('Custom…');
+  await page.getByLabel('Movement', { exact: true }).fill('Slow drift');
+  await page.getByLabel('Audio').fill('Rain');
   await page.getByRole('button', { name: 'Apply' }).click();
   // Nothing has changed yet.
   expect((await linesOnPage(opened)).slice(1)).toEqual(rough);
@@ -41,8 +44,9 @@ test('sorts rough notes, asking once who the narrator is, and undoes it in one s
   // The shot is on the list already, with only what was filled in.
   await clickMenu(opened, 'View > Panels > Shot List');
   await expect(page.getByLabel('Description, shot 1')).toHaveValue('quote, gold text on black');
-  await expect(page.getByLabel('Size, shot 1')).toHaveValue('Close up');
+  await expect(page.getByLabel('Size, shot 1')).toHaveValue('CU');
   await expect(page.getByLabel('Angle, shot 1')).toHaveValue('');
+  await expect(page.getByLabel('Movement, shot 1')).toHaveValue('Slow drift');
 
   // Running it again finds nothing to do.
   await page.getByRole('button', { name: 'Cleanup' }).click();
@@ -89,6 +93,7 @@ test('the shot list can be edited, and asks before taking changes from the scrip
   await clickMenu(opened, 'View > Panels > Shot List');
   await expect(page.getByLabel('Size, shot 1')).toHaveValue('CU');
   await page.getByLabel('Notes, shot 1').fill('Borrow a phone');
+  await page.locator('.line', { hasText: 'the gate' }).click();
   await page.getByRole('button', { name: 'Add Shot' }).click();
   await page.getByLabel('Description, shot 3').fill('My own shot');
   await page.getByLabel('Shot 1 done').check();
@@ -103,17 +108,14 @@ test('the shot list can be edited, and asks before taking changes from the scrip
   await expect(page.getByText('Update available')).toHaveCount(0);
   await expect(page.getByLabel('Notes, shot 1')).toHaveValue('Borrow a phone');
 
-  await page.getByRole('button', { name: 'Shot 2', exact: true }).click();
+  await page.getByLabel('Size, shot 2').selectOption('LS');
+  await page.getByRole('button', { name: 'More for shot 2' }).click();
   await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   await expect(page.getByLabel('Description, shot 3')).toHaveValue('the gate');
-  await page.getByRole('button', { name: 'Columns ▾' }).click();
-  await page.getByRole('menuitem', { name: 'Lens' }).click();
-  await page.getByLabel('Lens, shot 1').fill('50mm');
-  await page.getByLabel('Lens, shot 1').blur();
   await expect.poll(async () => (await savedScript(opened)).attrs.shotList.rows.map(({ edits }: { edits: object }) => edits)).toEqual([
-    { notes: 'Borrow a phone', lens: '50mm' },
-    {},
-    { description: 'the gate', scene: '1 INT. HALL - DAY', location: 'HALL' },
+    { notes: 'Borrow a phone' },
+    { size: 'LS' },
+    { description: 'the gate', size: 'LS' },
     { description: 'My own shot' },
   ]);
 });

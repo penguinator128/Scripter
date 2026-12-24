@@ -37,14 +37,15 @@ export const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 /**
  * In Safari, the first Enter in a box with a list of choices only puts the list away. With this on
- * the form, one Enter is enough, unless you're moving through the list with the arrow keys.
+ * the form, one Enter is enough, unless you're moving through the list with the arrow keys. It's
+ * the same in a drop-down, which Space opens.
  */
 export function useOneEnter() {
   const isChoosing = useRef(false);
   return (event: KeyboardEvent<HTMLFormElement>) => {
     const { key, target, currentTarget, nativeEvent } = event;
-    const hasList = target instanceof HTMLInputElement && target.list !== null;
-    if (key === 'Enter' && hasList && !isChoosing.current && !nativeEvent.isComposing) {
+    const hasList = target instanceof HTMLInputElement && target.list !== null && !isChoosing.current;
+    if (key === 'Enter' && (hasList || target instanceof HTMLSelectElement) && !nativeEvent.isComposing) {
       event.preventDefault();
       currentTarget.requestSubmit();
     }
@@ -86,7 +87,7 @@ export function CommandButton(props: {
 
 const switches = new Set<Command>([
   'bold', 'italic', 'underline', 'paper-a4', 'paper-letter', 'scene-numbers', 'print-notes', 'lock-pages',
-  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'page-view', 'typewriter', 'dark-page',
+  'spellcheck', 'light-theme', 'focus', 'fill-window', 'show-tags', 'show-shots', 'page-view', 'typewriter', 'dark-page',
 ]);
 
 /** Whether a command turns something on and off, so its button can stay lit. */

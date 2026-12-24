@@ -4,7 +4,7 @@ import { type Item, type ItemCategory, startingCategories } from '../film/items'
 import { newId } from '../id';
 import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
-import { emptyShotList, type ShotList } from './shot-list';
+import { emptyShotList, type ShotList, usualFrame } from './shot-list';
 import { emptyTitlePage, type TitlePage } from './title-page';
 
 export { newId };
@@ -81,13 +81,15 @@ export interface ScriptSettings {
   /** Everything the film needs, such as props and costumes. */
   items: Item[];
   itemCategories: ItemCategory[];
+  /** The shape of the picture, such as 16:9. */
+  frameShape: string;
 }
 
 /**
  * The settings that belong to the whole film. They're with whichever script is open, so Undo covers
  * them, but they're saved once, so every script in the film shares them.
  */
-export const filmSettings = ['details', 'ignored', 'items', 'itemCategories'] as const satisfies (keyof ScriptSettings)[];
+export const filmSettings = ['details', 'ignored', 'items', 'itemCategories', 'frameShape'] as const satisfies (keyof ScriptSettings)[];
 export type FilmSettings = Pick<ScriptSettings, (typeof filmSettings)[number]>;
 
 export interface LineAttributes {
@@ -127,6 +129,7 @@ export const schema = new Schema({
         ignored: { default: [] },
         items: { default: [] },
         itemCategories: { default: startingCategories },
+        frameShape: { default: usualFrame, validate: 'string' },
       },
     },
     line: {
@@ -237,6 +240,16 @@ export const schema = new Schema({
       inclusive: false,
       parseDOM: [{ tag: 'span[data-item]', getAttrs: (element) => ({ id: element.dataset.item }) }],
       toDOM: (mark) => ['span', { 'data-item': mark.attrs.id }, 0],
+    },
+    /**
+     * Words that happen at the same time as a shot. The same words can go with several, and what you
+     * type at the end of them happens then too.
+     */
+    shot: {
+      attrs: { id: { validate: 'string' } },
+      excludes: '',
+      parseDOM: [{ tag: 'span[data-shot]', getAttrs: (element) => ({ id: element.dataset.shot }) }],
+      toDOM: (mark) => ['span', { 'data-shot': mark.attrs.id }, 0],
     },
   },
 });

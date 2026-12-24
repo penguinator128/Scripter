@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { settingsOf } from '../../src/shared/script/schema';
 import { tagsIn } from '../../src/shared/script/tags';
-import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, savedScript, savedText, saveTo, test } from '../helpers/app';
+import {
+  clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, placeOf, press, savedScript, savedText, saveTo, selectWords, test,
+} from '../helpers/app';
 import { readPdf } from '../helpers/read-pdf';
 import { script, type TestLine } from '../helpers/script';
 
@@ -19,31 +21,10 @@ const panel = ({ page }: OpenApp) => page.locator('.elements');
 const inspector = ({ page }: OpenApp) => page.getByRole('region', { name: 'Inspector', exact: true });
 const words = (opened: OpenApp, text: string) => opened.page.locator('.ProseMirror .line', { hasText: text }).first();
 
-/** Where some words are on the screen. */
-const placeOf = ({ page }: OpenApp, text: string) =>
-  page.locator('.ProseMirror').evaluate((script, text) => {
-    const lines = document.createTreeWalker(script, NodeFilter.SHOW_TEXT);
-    while (lines.nextNode()) {
-      const from = lines.currentNode.textContent!.indexOf(text);
-      if (from < 0) continue;
-      const range = document.createRange();
-      range.setStart(lines.currentNode, from);
-      range.setEnd(lines.currentNode, from + text.length);
-      const { left, right, top, bottom } = range.getBoundingClientRect();
-      return { left, right, y: (top + bottom) / 2 };
-    }
-    throw new Error(`“${text}” isn't on the page`);
-  }, text);
-
 async function tagFromMenu(opened: OpenApp, text: string, category: string): Promise<void> {
   const { page } = opened;
-  // Selects the words the way you would, by dragging across them.
-  const { left, right, y } = await placeOf(opened, text);
-  await page.mouse.move(left + 1, y);
-  await page.mouse.down();
-  await page.mouse.move(right - 1, y, { steps: 4 });
-  await page.mouse.up();
-  await page.mouse.click(left + 8, y, { button: 'right' });
+  const { x, y } = await selectWords(opened, text);
+  await page.mouse.click(x, y, { button: 'right' });
   await page.getByRole('menuitem', { name: 'Tag Element' }).click();
   await page.getByRole('menuitemradio', { name: category }).click();
 }

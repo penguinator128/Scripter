@@ -9,6 +9,7 @@ import { useStore } from '../store';
 import { keepFocus } from './controls';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
+import { ShotMarks } from './ShotMarks';
 
 /** Everything on a page is sized from these, so zooming never changes where its lines break. */
 export function sizePages({ style }: HTMLElement, paper: PaperSize, zoom: number, emptyRowsAtEnd: number): void {
@@ -30,7 +31,7 @@ export const pagesClass = ({ pageView, darkPage }: { pageView: boolean; darkPage
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
   const isFinding = useStore(app.isFinding);
   const page = useRef<HTMLDivElement>(null);
@@ -85,7 +86,9 @@ export function Desk({ app, session }: { app: App; session: Session }) {
               event.preventDefault();
               editor.focus();
             }}
-          />
+          >
+            {showShots && <ShotMarks app={app} session={session} />}
+          </div>
         </div>
       </div>
       <SuggestionList session={session} />

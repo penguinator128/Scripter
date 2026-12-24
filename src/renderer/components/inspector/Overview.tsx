@@ -16,7 +16,7 @@ const mostRoles = 5;
 /** The whole script at a glance, for when you haven't clicked anything in particular. */
 export function Overview({ app, session }: PartProps) {
   const { doc, scenes, layout } = useDeferredValue(useStore(session.editor.snapshot));
-  const { shots } = useShots(session);
+  const { shots } = useShots({ app, session });
   const problems = useProblems(app, session);
   const { characters, locations } = useMemo(() => track(doc, scenes), [doc, scenes]);
   const { words } = useMemo(() => count(doc), [doc]);

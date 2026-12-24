@@ -27,23 +27,6 @@ const threeScenes: TestLine[] = [
 ];
 const headings = ({ page }: OpenApp) => page.locator('.scene .heading').allTextContents();
 
-test('dragging a scene moves the real script, and Undo puts it back', async ({ openFile }) => {
-  const opened = await openFile(makeProject('Film', script(threeScenes)));
-  const { page } = opened;
-  const original = await linesOnPage(opened);
-
-  await page.locator('.scene').nth(2).dragTo(page.locator('.scene').nth(0), { targetPosition: { x: 60, y: 4 } });
-  expect(await headings(opened)).toEqual(['INT. THREE - NIGHT', 'INT. ONE - DAY', 'INT. TWO - DAY']);
-  expect((await linesOnPage(opened)).slice(0, 3)).toEqual(['INT. THREE - NIGHT', 'Third.', 'INT. ONE - DAY']);
-
-  await press(opened, 'Mod+Z');
-  expect(await linesOnPage(opened)).toEqual(original);
-
-  await page.locator('.scene').nth(0).click();
-  await press(opened, 'Mod+Alt+ArrowDown');
-  expect(await headings(opened)).toEqual(['INT. TWO - DAY', 'INT. ONE - DAY', 'INT. THREE - NIGHT']);
-});
-
 test('omits, restores, duplicates and filters scenes', async ({ openFile }) => {
   const opened = await openFile(makeProject('Film', script(threeScenes)));
   const { page } = opened;

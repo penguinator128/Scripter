@@ -16,6 +16,7 @@ import type { ItemDocument } from '../shared/print/items';
 import type { ElementChoice, Extension } from '../shared/script/elements';
 import { newId } from '../shared/id';
 import { newScript } from '../shared/script/schema';
+import { type Column, defaultColumns, emptyShotList } from '../shared/script/shot-list';
 import { type Shortcuts, shortcutsWith } from '../shared/shortcuts';
 import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
@@ -29,12 +30,14 @@ import {
 import { formatDay } from './components/format';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
+import { wordsToLink } from './editor/shot-commands';
 import { wordsToTag } from './editor/tag-commands';
 import type { Pasted } from './editor/script-editor';
 import type { Inspected } from './inspected';
 import { commandFor } from './keys';
 import { forgetPictures } from './pictures';
 import { Session } from './session';
+import { addShotFromScript } from './shots';
 import { Store } from './store';
 
 export type Dialog =
@@ -42,6 +45,8 @@ export type Dialog =
   | { kind: 'export-pdf' }
   | { kind: 'export-elements'; what?: ItemDocument; sceneIds?: string[] | null }
   | { kind: 'categories' }
+  | { kind: 'column'; column?: Column }
+  | { kind: 'sketch'; shot: string }
   | { kind: 'restore-backup'; isFromSettings?: boolean }
   | { kind: 'save-workspace'; isFromSettings?: boolean }
   | { kind: 'cleanup'; pasted?: Pasted }
@@ -105,7 +110,9 @@ export class App {
   /** What's switched on right now, so buttons for it stay lit. */
   readonly ticked = new Store<ReadonlySet<Command>>(new Set());
   /** A list open at the cursor: kinds of line, or categories to tag some words with. */
-  readonly quickMenu = new Store<{ kind: 'line-type' | 'tag'; x: number; y: number } | null>(null);
+  readonly quickMenu = new Store<{ kind: 'line-type' | 'tag' | 'link'; x: number; y: number } | null>(null);
+  /** The sketch pad while it's open, so Undo and Redo work on what you're drawing. */
+  sketchPad: { undo: () => void; redo: () => void } | null = null;
   /** The group of panels that has the whole window to itself for now, by its ID. */
   readonly filling = new Store<string | null>(null);
   readonly isChoosingTools = new Store(false);
@@ -193,7 +200,8 @@ export class App {
 
   /** A script with nothing in it, set up the way you've chosen in Settings. */
   #blankScript(): Node {
-    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark, newCategories } = this.preferences.value;
+    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark, newCategories, newFrame, newShotLayout, shotLayouts } =
+      this.preferences.value;
     return newScript({
       paper: newPaper,
       sceneNumbers: newSceneNumbers,
@@ -202,6 +210,8 @@ export class App {
       footer: newFooter,
       watermark: newWatermark,
       itemCategories: newCategories,
+      frameShape: newFrame,
+      shotList: { ...emptyShotList, columns: shotLayouts.find(({ name }) => name === newShotLayout)?.columns ?? defaultColumns },
     });
   }
 
@@ -913,7 +923,7 @@ export class App {
   }
 
   /** Opens a short list at your cursor, so your hands stay on the keyboard. */
-  #openQuickMenu(kind: 'line-type' | 'tag'): void {
+  #openQuickMenu(kind: 'line-type' | 'tag' | 'link'): void {
     this.#showScriptPanel();
     const { view, state } = this.session.value!.editor;
     const { left, bottom } = view.coordsAtPos(state.selection.head);
@@ -951,6 +961,7 @@ export class App {
       return this.dialog.set({ kind: command });
     }
 
+    if ((command === 'undo' || command === 'redo') && this.sketchPad) return this.sketchPad[command]();
     // While you're in a text box, Undo belongs to that box.
     const field = document.activeElement;
     const isInField = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
@@ -1063,6 +1074,15 @@ export class App {
         if (wordsToTag(editor.state)) return this.#openQuickMenu('tag');
         this.say('Select a few words in one line first, or click in one of them.');
         return editor.focus();
+      case 'add-shot':
+        this.#showScriptPanel();
+        return addShotFromScript(this, session);
+      case 'link-shot':
+        if (wordsToLink(editor.state).length > 0) return this.#openQuickMenu('link');
+        this.say('Click in what somebody says first, or select a few words.');
+        return editor.focus();
+      case 'show-shots':
+        return this.changePreferences({ showShots: !preferences.showShots });
       case 'show-tags':
         return this.changePreferences({ showTags: !preferences.showTags });
       case 'fill-window': {
@@ -1160,6 +1180,7 @@ export class App {
       ['page-view', preferences.pageView],
       ['typewriter', preferences.typewriter],
       ['dark-page', preferences.darkPage],
+      ['show-shots', preferences.showShots],
       ['show-tags', preferences.showTags],
       ['fill-window', this.filling.value !== null],
     ];

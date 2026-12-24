@@ -28,6 +28,7 @@ import { NotesPanel } from './NotesPanel';
 import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
 import { ShotsPanel } from './ShotsPanel';
+import { StoryboardPanel } from './StoryboardPanel';
 import { TrackerPanel } from './TrackerPanel';
 
 const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>> = {
@@ -39,6 +40,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   checks: ChecksPanel,
   revisions: RevisionsPanel,
   shots: ShotsPanel,
+  storyboard: StoryboardPanel,
   elements: ElementsPanel,
   board: BoardPanel,
   beside: BesidePanel,

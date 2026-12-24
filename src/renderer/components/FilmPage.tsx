@@ -54,6 +54,9 @@ export function FilmPage({ app, session }: Props) {
               <CommandButton app={app} command="panel-shots">
                 Shot List
               </CommandButton>
+              <CommandButton app={app} command="panel-storyboard">
+                Storyboard
+              </CommandButton>
               <CommandButton app={app} command="panel-elements">
                 Elements
               </CommandButton>

@@ -81,6 +81,8 @@ You need Windows 10 or 11.
 |---|---|---|
 | Choose what the line is | ⌘K | Ctrl+K |
 | Tag something your film needs | ⇧⌘E | Ctrl+Shift+E |
+| Add a shot beside this line | ⌥⌘S | Ctrl+Alt+S |
+| Link dialogue to a shot | ⌥⌘K | Ctrl+Alt+K |
 | Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
 | Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
 | New row in the same line | Shift+Enter | Shift+Enter |
@@ -95,7 +97,7 @@ Hover over any icon to see its shortcut.
 
 - **Panels**
   - Drag a tab to move a panel, or drag the line between two to resize them
-  - Open and close them from the **View** tab
+  - Open and close them from **View → Panels**
 - **Workspaces**, at the top right
   - **Writing** for the script, **Planning** for the node board and shot list, **Review** for checking
   - Save your own layout with **Save Workspace**
@@ -117,10 +119,28 @@ Hover over any icon to see its shortcut.
   - Drag from the dot on its right to connect it to another
   - Double-click an empty space to add an idea
   - Moving nodes doesn't change your script. **Apply Board Order** does, after showing you the new order.
-- **Shot List** fills itself in from the lines you've marked as a Shot
-  - Anything you haven't written stays blank
-  - Click any box to edit it. If the script changes later, it asks before replacing what you typed.
 - **Tracker** counts pages and scenes, and shows where each character and location appears
+
+### Plan your shots
+
+1. Open **View → Panels → Shot List**
+   - It fills itself in from the lines you've marked as a Shot. Anything you haven't written stays blank.
+   - **Add Shot** adds one of your own, beside the line you last clicked
+   - Click any box to edit it. Every drop-down has **Custom…**, and remembers what you add.
+2. Make the table yours
+   - **+** at the end of the headings adds a column, including your own: text, numbers, a drop-down, a tick box, times or pictures
+   - Drag a heading to move it, or its edge to resize it. Right-click it to rename, hide or remove it.
+   - Setup and filming times add themselves up
+3. See your shots beside the script
+   - Each shot has a coloured marker showing which lines it covers. Drag either end to cover more or fewer.
+   - Shots that aren't anywhere yet wait under **Not placed**. Drag them on to the page.
+   - Markers never print or move your page breaks. **View → Shot Markers** hides them.
+4. Match dialogue to a shot, to show they happen at the same time
+   - Select some words in the script, right-click, then choose **Link to Shot**. You can also drag them on to a shot.
+   - They share a colour, and if you change the words in the script, the shot list changes too
+5. Open **Storyboard** for a card for each shot
+   - Add a picture, or **Sketch** one
+   - Choose the frame's shape, such as 16:9 or 9:16
 
 ### Everything your film needs
 

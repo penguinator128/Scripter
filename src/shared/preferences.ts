@@ -3,6 +3,7 @@ import { type Dock, readDock } from './dock';
 import { type ItemCategory, startingCategories } from './film/items';
 import { type FilmOrder, filmOrders } from './film/summary';
 import type { Paper } from './script/schema';
+import { readFrame, type ShotField, type ShotLayout, usualFrame } from './script/shot-list';
 import { builtInWorkspaces, type Workspace } from './workspaces';
 
 /** What the bar at the bottom of the window can show. */
@@ -53,6 +54,8 @@ export interface Preferences {
   highlightLine: boolean;
   /** Whether words you've tagged are coloured in the script. */
   showTags: boolean;
+  /** Whether each shot is marked beside the lines it covers. */
+  showShots: boolean;
   /** Whether Focus fades every line but the one you're on. */
   fadeInFocus: boolean;
   /** How big the script is on screen. */
@@ -80,6 +83,16 @@ export interface Preferences {
   newWatermark: string;
   /** The kinds of element a new film starts with. */
   newCategories: ItemCategory[];
+  /** The shape of the picture in a new film, such as 16:9. */
+  newFrame: string;
+  /** The name of the shot list layout a new film starts with. Blank means the usual columns. */
+  newShotLayout: string;
+
+  // Shot lists
+  /** Columns you've arranged and kept, to use in any script. */
+  shotLayouts: ShotLayout[];
+  /** What you've added to each drop-down. */
+  shotChoices: Partial<Record<ShotField, string[]>>;
 
   // Files
   /** Where new films are kept. Blank means the usual place, a folder in Documents. */
@@ -157,6 +170,7 @@ export const defaultPreferences: Preferences = {
   typewriter: false,
   highlightLine: false,
   showTags: true,
+  showShots: true,
   fadeInFocus: false,
   zoom: 1,
   spellcheck: true,
@@ -175,6 +189,11 @@ export const defaultPreferences: Preferences = {
   newFooter: '',
   newWatermark: '',
   newCategories: startingCategories,
+  newFrame: usualFrame,
+  newShotLayout: '',
+
+  shotLayouts: [],
+  shotChoices: {},
 
   projectsFolder: '',
   openLast: false,
@@ -226,6 +245,13 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
   newPaper: oneOf('a4', 'letter'),
   newCategories: ((value: ItemCategory[]) =>
     value.every((one) => typeof one?.id === 'string' && typeof one.name === 'string' && isColour(one.colour))) as Check,
+  newFrame: ((value: string) => readFrame(value) !== null) as Check,
+  shotLayouts: ((value: ShotLayout[]) =>
+    value.every(
+      (one) => typeof one?.name === 'string' && Array.isArray(one.columns) && one.columns.every((column) => typeof column?.key === 'string'),
+    )) as Check,
+  shotChoices: ((value: object) =>
+    Object.values(value).every((one) => Array.isArray(one) && one.every((choice) => typeof choice === 'string'))) as Check,
   autosave: between(0, 600),
   backupEvery: between(1, 1440),
   backupCount: between(1, 1000),

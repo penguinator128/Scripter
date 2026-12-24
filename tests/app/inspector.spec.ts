@@ -33,7 +33,7 @@ test('the Inspector shows all about whatever you click', async ({ openFile }) =>
   await line('Mid shot').click();
   await expect(part(opened, 'Shot 1').getByLabel('Size')).toHaveValue('MS');
   await expect(part(opened, 'Shot 1').getByLabel('Movement')).toHaveValue('slow pan');
-  await part(opened, 'Shot 1').getByLabel('Angle').fill('Low angle');
+  await part(opened, 'Shot 1').getByLabel('Angle').selectOption('Low angle');
   await clickMenu(opened, 'View > Panels > Shot List');
   await expect(page.getByLabel('Angle, shot 1')).toHaveValue('Low angle');
   await page.getByRole('tab', { name: 'Script' }).click();

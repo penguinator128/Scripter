@@ -7,7 +7,7 @@ export const checkKinds = {
   spelling: { name: 'Spelling', hint: 'Words that aren’t in the dictionary' },
   names: { name: 'Names That Look Alike', hint: 'Two names that might be the same person or place, such as SAM and SAMM' },
   time: { name: 'Time of Day', hint: 'A jump in time between scenes you’ve connected on the node board' },
-  links: { name: 'Not Linked to Anything', hint: 'Shots that aren’t linked to the script' },
+  links: { name: 'Not Linked to Anything', hint: 'Shots you haven’t placed in the script, and anything said that isn’t in a shot' },
   once: { name: 'Used Only Once', hint: 'A character or place that turns up once, in case it’s a typo' },
   long: { name: 'Long Speeches and Action', hint: 'Just a heads-up. Long ones can be great.' },
 } as const satisfies Record<string, { name: string; hint: string }>;
@@ -34,8 +34,9 @@ export interface Problem {
   kind: CheckKind;
   /** What it's about, in a way that stays the same wherever it turns up. */
   subject: string;
-  /** The line to go to, if there is one. */
+  /** The line to go to, if there is one, or the shot. */
   line: string | null;
+  shot?: string;
   message: string;
   /** Your own words, to show which line it means. */
   words: string;

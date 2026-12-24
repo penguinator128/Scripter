@@ -1,7 +1,7 @@
 import { baseKeymap, chainCommands, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
-import { Fragment, type Node, Slice } from 'prosemirror-model';
+import { Fragment, type Node, type ResolvedPos, Slice } from 'prosemirror-model';
 import {
   type Command as EditorCommand,
   EditorState,
@@ -29,6 +29,7 @@ import { permanentIds } from './plugins/ids';
 import { acceptOffer, type Offer, offerIn, offers, refuseOffer } from './plugins/offers';
 import { emptyLineHints, layoutOf, pages } from './plugins/pages';
 import { markRevisions, unmarked } from './plugins/revisions';
+import { shotLinks } from './plugins/shot-links';
 import { setSpotlight, spotlight } from './plugins/spotlight';
 import { changeSpelling, type Mistake, mistakeAt, spelling } from './plugins/spelling';
 import { accept, type Suggestions, suggestions, suggestionsIn } from './plugins/suggestions';
@@ -128,6 +129,7 @@ export class ScriptEditor {
         spotlight(),
         currentLineMark(),
         tagColours(),
+        shotLinks(),
       ],
     });
 
@@ -154,7 +156,7 @@ export class ScriptEditor {
         this.pasteWords(text, !shiftKey || lastKeyCode === 45);
         return true;
       },
-      clipboardTextParser: (text, $context) => parsePlainText(text, $context.parent),
+      clipboardTextParser: parsePlainText,
       clipboardTextSerializer: (slice) => plainText(slice.content),
       handleScrollToSelection: (view) => preferences().typewriter && centreCursor(view),
       handleDOMEvents: {
@@ -290,6 +292,12 @@ export class ScriptEditor {
     this.#scrollToSelection();
   }
 
+  /** Selects some words and brings them into view. */
+  showWords({ from, to }: { from: number; to: number }): void {
+    this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, from, to)));
+    this.#scrollToSelection('center');
+  }
+
   /** Lights up some lines and brings them into view, without moving your cursor. */
   light(ids: string[]): void {
     this.apply(setSpotlight(this.state, ids));
@@ -305,11 +313,11 @@ export class ScriptEditor {
     return true;
   }
 
-  #scrollToSelection(): void {
+  #scrollToSelection(block: ScrollLogicalPosition = 'start'): void {
     const { selection } = this.state;
     const pos = selection instanceof NodeSelection ? selection.from : selection.$head.before();
     const element = this.view.nodeDOM(pos);
-    if (element instanceof HTMLElement) element.scrollIntoView({ block: 'start' });
+    if (element instanceof HTMLElement) element.scrollIntoView({ block });
   }
 
   search(search: Search | null): void {
@@ -394,11 +402,13 @@ function readPaste({ doc, selection }: EditorState, from: number, text: string):
 }
 
 /** Each line of plain text becomes a line in the script. Only INT. and EXT. are recognised. */
-function parsePlainText(text: string, line: Node): Slice {
-  const isInsideLine = line.type.name === 'line';
+function parsePlainText(text: string, $at: ResolvedPos): Slice {
+  const isInsideLine = $at.parent.type.name === 'line';
   const lines = linesIn(text).filter((part) => part.trim());
   if (lines.length === 1 && isInsideLine) {
-    return new Slice(Fragment.from(schema.text(lines[0]!)), 0, 0);
+    // In the middle of words linked to a shot, it's part of them.
+    const links = $at.marks().filter(({ type }) => type === schema.marks.shot);
+    return new Slice(Fragment.from(schema.text(lines[0]!, links)), 0, 0);
   }
   const nodes = lines.map((part) =>
     newLine(headingPrefix.test(part) ? 'scene' : 'action', part.replaceAll('\t', ' ')),

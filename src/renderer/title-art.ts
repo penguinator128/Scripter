@@ -1,3 +1,4 @@
+import { readDataAddress } from '../shared/film/parts';
 import type { Art, TitleFont } from '../shared/script/title-page';
 import { keepPicture } from './pictures';
 
@@ -25,22 +26,25 @@ export async function installedFonts(): Promise<string[]> {
 /** Dots for each point, which is 432 to an inch: sharper than most printers. */
 const sharpness = 6;
 
-function canvasOf(width: number, height: number) {
+export function canvasOf(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width);
   canvas.height = Math.ceil(height);
   return { canvas, pen: canvas.getContext('2d')! };
 }
 
-/** Keeps what's been drawn as one of the film's pictures, and gives back its name. */
-async function keep(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg'): Promise<string> {
-  const drawn = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.85));
-  if (!drawn) throw new Error('That picture is too big to keep.');
-  return keepPicture(new Uint8Array(await drawn.arrayBuffer()), type);
+/**
+ * Keeps what's been drawn as one of the film's pictures, and gives back its name, or null if it's
+ * too big. It's done straight away. `toBlob` would wait for a quiet moment, which can be seconds
+ * later on a busy computer.
+ */
+export function keepCanvas(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg'): string | null {
+  const drawn = readDataAddress(canvas.toDataURL(type, 0.85));
+  return drawn ? keepPicture(drawn.bytes, drawn.type) : null;
 }
 
 /** Draws the title in one of your fonts. It gets smaller only if it wouldn't fit across the page. */
-export async function drawTitle(title: string, font: TitleFont, widest: number): Promise<Art | null> {
+export function drawTitle(title: string, font: TitleFont, widest: number): Art | null {
   const rows = title.trim().split('\n');
   if (!title.trim() || !font.family) return null;
   const { pen: ruler } = canvasOf(1, 1);
@@ -70,7 +74,8 @@ export async function drawTitle(title: string, font: TitleFont, widest: number):
     const ink = measured[index]!;
     pen.fillText(row, (width - inkWidth(ink)) / 2 + ink.actualBoundingBoxLeft, top + step * index);
   });
-  return { data: await keep(canvas, 'image/png'), width: width / sharpness, height: height / sharpness };
+  const data = keepCanvas(canvas, 'image/png');
+  return data ? { data, width: width / sharpness, height: height / sharpness } : null;
 }
 
 /** Reads a photo or drawing, makes it small enough to keep in the project, and gives back its name. */
@@ -85,7 +90,7 @@ export async function readPicture(file: File, widest: number): Promise<string | 
     pen.fillStyle = '#fff';
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return await keep(canvas, 'image/jpeg');
+    return keepCanvas(canvas, 'image/jpeg');
   } catch {
     return null;
   } finally {
@@ -109,7 +114,8 @@ export async function readLogo(file: File, startingWidth: number): Promise<Art |
     const dots = isDrawing ? biggest : Math.min(biggest, width || biggest);
     const { canvas, pen } = canvasOf(dots, dots * shape);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return { data: await keep(canvas, 'image/png'), width: startingWidth, height: startingWidth * shape };
+    const data = keepCanvas(canvas, 'image/png');
+    return data ? { data, width: startingWidth, height: startingWidth * shape } : null;
   } catch {
     return null;
   } finally {

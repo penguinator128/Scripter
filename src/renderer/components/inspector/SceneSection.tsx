@@ -3,6 +3,7 @@ import { formatEighths } from '../../../shared/script/layout';
 import { parseHeading, type Scene } from '../../../shared/script/scenes';
 import { type SceneInfo, type Status, statuses } from '../../../shared/script/schema';
 import { changeSceneInfo } from '../../editor/scene-commands';
+import { goToShot, openShot } from '../../shots';
 import { useStore } from '../../store';
 import { formatCount, formatShortTime } from '../format';
 import { useShots } from '../shot-parts';
@@ -16,7 +17,7 @@ import { Facts, Section } from './Section';
 export function SceneSection({ app, session, scene }: PartProps & { scene: Scene }) {
   const { editor } = session;
   const { layout, settings, scenes } = useStore(editor.snapshot);
-  const { shots } = useShots(session);
+  const { shots } = useShots({ app, session });
   const { info } = scene;
   const length = layout.scenes.get(scene.id);
   const { time } = parseHeading(scene.heading);
@@ -101,15 +102,15 @@ export function SceneSection({ app, session, scene }: PartProps & { scene: Scene
 
       <h4>Shots</h4>
       {here.length === 0 ? (
-        <p className="quiet">Lines you mark as a Shot are listed here.</p>
+        <p className="quiet">Shots you write or place in this scene are listed here.</p>
       ) : (
         <>
           <ol className="jump-list">
             {here.map((shot) => (
               <li key={shot.id}>
                 <button
-                  data-tip={shot.line ? 'Go to this shot' : 'See this shot'}
-                  onClick={() => (shot.line ? app.goToLine(shot.line) : app.inspect({ kind: 'shot', id: shot.id }))}
+                  data-tip={shot.place ? 'Go to this shot' : 'See this shot'}
+                  onClick={() => (shot.place ? goToShot(app, session, shot.id) : openShot(app, session, shot.id))}
                 >
                   <span className="quiet">{shot.number}. </span>
                   {shot.cells.description || 'No description yet'}

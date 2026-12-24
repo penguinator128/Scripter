@@ -5,6 +5,7 @@ import { nameSpeaker } from '../editor/cleanup-commands';
 import { applyFix, ignore } from '../editor/line-commands';
 import { spellingProblems } from '../editor/plugins/spelling';
 import type { Session } from '../session';
+import { openShot } from '../shots';
 import { useStore } from '../store';
 import { keepFocus, tip, useOneEnter } from './controls';
 import { PopupMenu } from './PopupMenu';
@@ -49,7 +50,7 @@ export function ProblemRow(props: {
 }) {
   const { app, session, problem, isHere = false } = props;
   const { editor } = session;
-  const { kind, line, message, words, always, fixes, needsName } = problem;
+  const { kind, line, shot, message, words, always, fixes, needsName } = problem;
   const suggestions = useSuggestions(session, problem);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -62,14 +63,18 @@ export function ProblemRow(props: {
     if (isDone && one.do === 'add') app.backToScript();
   };
   const all: Fix[] = [...fixes, ...(suggestions ?? []).map((to): Fix => ({ name: to, do: 'spelling', to }))];
-  const goThere = () => (line ? app.goToLine(line) : app.showPanel('shots'));
+  const goThere = () => {
+    if (line) return app.goToLine(line);
+    app.showPanel('shots');
+    if (shot) openShot(app, session, shot);
+  };
 
   return (
     <li className="check">
       {isHere ? (
         <p>{message}</p>
       ) : (
-        <button className="link" data-tip={line ? 'Go to this line' : 'Go to the Shot List'} onClick={goThere}>
+        <button className="link" data-tip={line ? 'Go to this line' : 'Go to this shot'} onClick={goThere}>
           {message}
         </button>
       )}

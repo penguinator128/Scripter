@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { checkKinds, checkOrder } from '../../../shared/checks';
+import { frameShapes } from '../../../shared/script/shot-list';
 import type { App } from '../../app';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
@@ -20,8 +21,8 @@ export function writingSection({ app, session, preferences, change }: Details): 
     name: 'Page & Writing',
     icon: 'pages',
     usual: startingWith(
-      'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark', 'newCategories',
-      'pageView', 'darkPage', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
+      'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark', 'newShotLayout', 'newFrame', 'newCategories',
+      'pageView', 'darkPage', 'showShots', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
       'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'smartQuotes', 'checksOff',
     ),
     keeps: 'The script that’s open and your dictionary stay as they are.',
@@ -67,6 +68,29 @@ export function writingSection({ app, session, preferences, change }: Details): 
             control: textFor(preferences.newWatermark, (newWatermark) => change({ newWatermark }), 'Such as DRAFT'),
           },
           {
+            name: 'Shot list columns',
+            hint:
+              preferences.shotLayouts.length > 0
+                ? undefined
+                : 'Save your own from the + at the end of a shot list’s headings, and it’ll be here to choose.',
+            words: 'default layout table shots',
+            control: choiceOf(
+              preferences.newShotLayout,
+              [['', 'Usual Columns'], ...preferences.shotLayouts.map(({ name }) => [name, name] as const)],
+              (newShotLayout) => change({ newShotLayout }),
+            ),
+          },
+          {
+            name: 'Frame shape',
+            hint: 'For a new film’s storyboard.',
+            words: 'default aspect ratio 16:9 2.39 widescreen vertical storyboard shots',
+            control: choiceOf(
+              preferences.newFrame,
+              frameShapes.map(({ value, name }) => [value, `${value} – ${name}`] as const),
+              (newFrame) => change({ newFrame }),
+            ),
+          },
+          {
             name: 'Element categories',
             hint: 'What a new film sorts its props, costumes and everything else into.',
             words: 'default tag colours props wardrobe',
@@ -90,6 +114,12 @@ export function writingSection({ app, session, preferences, change }: Details): 
             hint: 'Only on screen. Exports are always black on white.',
             words: 'night',
             control: switchFor(preferences.darkPage, (darkPage) => change({ darkPage })),
+          },
+          {
+            name: 'Mark shots beside the script',
+            hint: 'A coloured marker for each one, next to the lines it covers. Only on screen.',
+            words: 'shot markers markings lines cover colour',
+            control: switchFor(preferences.showShots, (showShots) => change({ showShots })),
           },
           {
             name: 'Colour the words I’ve tagged',

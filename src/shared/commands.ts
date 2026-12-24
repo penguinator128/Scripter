@@ -5,7 +5,7 @@ import { isWebsite } from './platform';
 import type { Paper } from './script/schema';
 import { type Shortcuts, shortcutsWith } from './shortcuts';
 
-export const commandGroups = ['Film', 'Text', 'Line Types', 'Scenes', 'Elements', 'Page', 'Review', 'Panels', 'View'] as const;
+export const commandGroups = ['Film', 'Text', 'Line Types', 'Scenes', 'Shots', 'Elements', 'Page', 'Review', 'Panels', 'View'] as const;
 export type CommandGroup = (typeof commandGroups)[number];
 
 export interface CommandInfo {
@@ -53,6 +53,10 @@ const simple = {
   'move-scene-up': { group: 'Scenes', name: 'Move Scene Up', hint: 'Put this scene before the one above', shortcut: 'CmdOrCtrl+Alt+Up' },
   'move-scene-down': { group: 'Scenes', name: 'Move Scene Down', hint: 'Put this scene after the one below', shortcut: 'CmdOrCtrl+Alt+Down' },
   'scene-numbers': { group: 'Scenes', name: 'Scene Numbers', hint: 'Show scene numbers on both sides' },
+
+  'add-shot': { group: 'Shots', name: 'Add Shot', hint: 'Put a shot beside the line you’re on, or the lines you’ve selected', shortcut: 'CmdOrCtrl+Alt+S' },
+  'link-shot': { group: 'Shots', name: 'Link to Shot', hint: 'Show that the words you’re on happen at the same time as a shot', shortcut: 'CmdOrCtrl+Alt+K' },
+  'show-shots': { group: 'Shots', name: 'Shot Markers', hint: 'Show which lines each shot covers, beside the script. Only on screen.' },
 
   'tag-element': { group: 'Elements', name: 'Tag Element', hint: 'Put the words you’ve selected on the list of things your film needs', shortcut: 'CmdOrCtrl+Shift+E' },
   'show-tags': { group: 'Elements', name: 'Tag Colours', hint: 'Colour the words you’ve tagged. Only on screen.' },

@@ -17,11 +17,12 @@ export function TextBox(props: {
   isBare?: boolean;
   /** Fills a box in a table. The label is only read out, not shown. */
   isCell?: boolean;
+  isNumber?: boolean;
   /** The film it's part of, so everything you've typed is passed on before that's saved. */
   session?: Session;
   onChange: (value: string) => void;
 }) {
-  const { label, value, isShort, rows = 4, choices, isBare, isCell, session, onChange } = props;
+  const { label, value, isShort, rows = 4, choices, isBare, isCell, isNumber, session, onChange } = props;
   const placeholder = props.placeholder ?? (isBare ? label : undefined);
   const ownId = useId();
   const id = props.id ?? ownId;
@@ -68,13 +69,15 @@ export function TextBox(props: {
 
   // The box keeps its own text, so its own Undo works the way it does everywhere else.
   const shared = { ref: box, id, placeholder, defaultValue: value };
+  const type = isNumber ? 'number' : 'text';
+  if (isCell && isNumber) return <input type={type} step="any" className="cell" aria-label={label} {...shared} />;
   if (isCell) return <textarea className="cell" rows={1} aria-label={label} {...shared} />;
   const list = choices && `${id}-choices`;
   return (
     <>
       {label && !isBare && <label htmlFor={id}>{label}</label>}
       {isShort ? (
-        <input type="text" list={list} aria-label={isBare ? label : undefined} {...shared} />
+        <input type={type} step="any" list={list} aria-label={isBare ? label : undefined} {...shared} />
       ) : (
         <textarea rows={rows} {...shared} />
       )}

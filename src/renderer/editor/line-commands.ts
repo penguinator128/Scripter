@@ -8,8 +8,8 @@ import { changeWords } from '../../shared/script/change-words';
 import { type ElementChoice, isSpeech } from '../../shared/script/elements';
 import { characterName, cueText, findNode, listScenes, locationIn, nameIn, parseHeading } from '../../shared/script/scenes';
 import { lineOf, newLine, settingsOf, textOf } from '../../shared/script/schema';
-import type { ShotColumn } from '../../shared/script/shot-list';
-import { changeCell, gatherShots } from '../../shared/script/shots';
+import type { ShotCells } from '../../shared/script/shot-list';
+import { changeCells, gatherShots } from '../../shared/script/shots';
 import { applyCleanup } from './cleanup-commands';
 import { mistakesIn } from './plugins/spelling';
 import { changeElement } from './typing';
@@ -151,17 +151,15 @@ export const canBeShot = (line: Node): boolean => {
 };
 
 /** Makes a line a shot, and fills in some of its details in the shot list. */
-export function markShot(state: EditorState, id: string, details: Partial<Record<ShotColumn, string>>): Transaction | null {
+export function markShot(state: EditorState, id: string, details: Partial<ShotCells>): Transaction | null {
   const found = findNode(state.doc, id);
   if (!found || !canBeShot(found.node)) return null;
   const { tr } = state;
   if (lineOf(found.node).type !== 'shot') changeElement(tr, found.pos, 'shot');
   const scenes = listScenes(tr.doc);
   const before = settingsOf(tr.doc).shotList;
-  let list = before.removed.includes(id) ? { ...before, removed: before.removed.filter((one) => one !== id) } : before;
-  for (const [column, value] of Object.entries(details)) {
-    list = changeCell(list, gatherShots(tr.doc, scenes, list), id, column as ShotColumn, value);
-  }
+  const listed = before.removed.includes(id) ? { ...before, removed: before.removed.filter((one) => one !== id) } : before;
+  const list = changeCells(listed, gatherShots(tr.doc, scenes, listed), id, details);
   return list === before ? tr : tr.setDocAttribute('shotList', list);
 }
 

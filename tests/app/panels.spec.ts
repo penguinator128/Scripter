@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickMenu, makeProject, newFolder, type OpenApp, stopSuddenly, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, stopSuddenly, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () => makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.'], ['note', 'Buy a kettle']]));
@@ -121,4 +121,28 @@ test('drags icons along the top bar, in from the list of tools, and out again', 
   await drag(await middle('[data-tool=cleanup]'), { x: 500, y: 500 });
   await page.mouse.up();
   expect((await tools()).slice(0, 2)).toEqual(['cleanup', 'undo']);
+});
+
+test('dragging a scene moves the real script, and Undo puts it back', async ({ openFile }) => {
+  const opened = await openFile(
+    makeProject('Film', script([
+      ['scene', 'INT. ONE - DAY'], ['action', 'First.'],
+      ['scene', 'INT. TWO - DAY'], ['character', 'SAM'], ['dialogue', 'Second.'],
+      ['scene', 'INT. THREE - NIGHT'], ['action', 'Third.'],
+    ])),
+  );
+  const { page } = opened;
+  const headings = () => page.locator('.scene .heading').allTextContents();
+  const original = await linesOnPage(opened);
+
+  await page.locator('.scene').nth(2).dragTo(page.locator('.scene').nth(0), { targetPosition: { x: 60, y: 4 } });
+  await expect.poll(headings).toEqual(['INT. THREE - NIGHT', 'INT. ONE - DAY', 'INT. TWO - DAY']);
+  expect((await linesOnPage(opened)).slice(0, 3)).toEqual(['INT. THREE - NIGHT', 'Third.', 'INT. ONE - DAY']);
+
+  await press(opened, 'Mod+Z');
+  expect(await linesOnPage(opened)).toEqual(original);
+
+  await page.locator('.scene').nth(0).click();
+  await press(opened, 'Mod+Alt+ArrowDown');
+  await expect.poll(headings).toEqual(['INT. TWO - DAY', 'INT. ONE - DAY', 'INT. THREE - NIGHT']);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { newId } from '../../shared/id';
 import { type ItemCategory, nextColour, startingCategories } from '../../shared/film/items';
 import { changeCategories } from '../editor/tag-commands';
@@ -31,6 +31,14 @@ export function CategoryList(props: {
 }) {
   const { categories, session, onChange } = props;
   const list = useRef<HTMLUListElement>(null);
+  const added = useRef('');
+  // A new one is ready to be named straight away.
+  useLayoutEffect(() => {
+    const index = categories.findIndex(({ id }) => id === added.current);
+    if (index < 0) return;
+    added.current = '';
+    list.current!.children[index]!.querySelector<HTMLInputElement>('input[type=text]')!.select();
+  }, [categories]);
   const change = (id: string, part: Partial<ItemCategory>) =>
     onChange(categories.map((one) => (one.id === id ? { ...one, ...part } : one)));
   // A deleted one can come back with its old ID, so whatever was in it goes back in as well.
@@ -56,9 +64,8 @@ export function CategoryList(props: {
       <div className="answers">
         <button
           onClick={() => {
-            onChange([...categories, { id: newId(), name: 'New Category', colour: nextColour(categories) }]);
-            // Ready to be named straight away.
-            setTimeout(() => list.current?.querySelector<HTMLInputElement>('li:last-child input[type=text]')?.select());
+            added.current = newId();
+            onChange([...categories, { id: added.current, name: 'New Category', colour: nextColour(categories) }]);
           }}
         >
           Add a Category

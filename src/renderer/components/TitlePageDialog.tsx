@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { type Credit, type RoleKey, roles } from '../../shared/script/credits';
 import { papers } from '../../shared/script/layout';
 import { newId, settingsOf } from '../../shared/script/schema';
@@ -96,16 +96,9 @@ function TitleOptions({ page, change, widest }: PartProps & { widest: number }) 
     if (style === 'font' && !fonts) void installedFonts().then(setFonts);
   }, [style, fonts]);
 
-  const latest = useRef(0);
   const redraw = (part: { title?: string; font?: TitleFont }) => {
     const next = { title, font, ...part };
-    const turn = ++latest.current;
-    change(part);
-    // Only the last drawing counts, whichever one finishes first.
-    void drawTitle(next.title, next.font, widest).then(
-      (styled) => turn === latest.current && change({ styled }),
-      () => {},
-    );
+    change({ ...part, styled: drawTitle(next.title, next.font, widest) });
   };
   const changeFont = (part: Partial<TitleFont>) => redraw({ font: { ...font, ...part } });
 

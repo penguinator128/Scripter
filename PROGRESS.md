@@ -9,11 +9,11 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 |---|---|---|
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
-| Stage 3: Settings | 22 of 26 | 1 partly done, 3 not started |
+| Stage 3: Settings | 23 of 26 | 3 not started |
 | Stage 4: Home screen and film pages | 14 of 15 | 1 partly done |
-| Stage 5: The Inspector and smart formatting | 29 of 32 | 2 partly done, 1 not started |
+| Stage 5: The Inspector and smart formatting | 31 of 32 | 1 partly done |
 | Stage 6: Elements | 13 of 13 | Nothing |
-| Stage 7: Shot list, storyboard and script markings | 0 of 30 | 30 not started |
+| Stage 7: Shot list, storyboard and script markings | 30 of 30 | Nothing |
 | Stage 8: Characters and locations | 0 of 24 | 24 not started |
 | Stage 9: Node board, beats and outline | 0 of 27 | 27 not started |
 | Stage 10: Side by side, comparing and PDF import | 0 of 16 | 16 not started |
@@ -110,6 +110,25 @@ Things I chose while you were asleep. Any of them can be changed.
 - The packing checklist leaves out people: Cast and Extras.
 - Costs are added up when they're numbers. Anything else you write there, such as "ask Mum", is kept and left out of the total.
 
+**Shot list, storyboard and markers**
+
+- Shots written in the script are placed beside their own line by themselves. Ones you add start beside the line you last clicked.
+- The list follows the script's order until you drag something. **Use Script Order** goes back to it.
+- Colours are chosen for you, always different from the shots around them. A shot keeps its colour when others come and go, and you can pick another in the Inspector.
+- Removing one of Scripter's columns only hides it, so nothing you typed is lost. Deleting a column of your own can be undone.
+- What was "Est. time" is now **Filming Time**, beside Setup Time and Total Time.
+- Words you add to a drop-down with **Custom…** are remembered in your settings, so every film has them. For columns you made yourself, they stay with the script.
+- Choosing a different scene for a shot you added moves it there in the script too.
+- Markers sit in the empty left edge of the page. They never print, and never move a page break.
+- Copying dialogue doesn't copy its link to a shot, because it's being said another time. Cutting and pasting keeps it.
+- Deleting a shot's line in the script takes it off the list, unless you'd filled something in for it.
+- The check for dialogue that isn't in a shot only speaks up in scenes where you've started matching dialogue to shots.
+- In the sketch pad, Escape keeps your drawing. **Cancel** is the way to throw it away.
+- One frame shape is used for the whole film.
+- Shots in scenes you've omitted stay on the list, but aren't counted in the total time.
+- Printing the shot list and storyboard comes with the other exports, in Stage 12.
+- **Continue Writing** goes back to the exact line you were on, even if you've only clicked somewhere since your last change.
+
 ## Checklist for 0.3
 
 ### Stage 1: Autosave and everyday basics
@@ -188,8 +207,7 @@ Things I chose while you were asleep. Any of them can be changed.
 
 - [x] **Done** · Top bar icons and workspaces
 - [x] **Done** · Keyboard shortcuts: search, change, warn about clashes, reset
-- [ ] **Partly done** · Shot list, element and watermark defaults
-  - _The watermark and elements are done. The shot list arrives with Stage 7._
+- [x] **Done** · Shot list, element and watermark defaults
 - [ ] Not started · Account: Google Drive sign-in and sync (Stage 13)
 - [ ] Not started · Updates (Stage 15)
 - [ ] Not started · Goals and stats (Stage 16)
@@ -263,8 +281,7 @@ Things I chose while you were asleep. Any of them can be changed.
 
 - [x] **Done** · **Line:** its type, what Scripter thinks it is and why, plus quick fixes
 - [x] **Done** · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
-- [ ] **Partly done** · **Shot:** every shot detail, with its picture and linked dialogue
-  - _Every detail and its picture are there. Linked dialogue arrives in Stage 7._
+- [x] **Done** · **Shot:** every shot detail, with its picture and linked dialogue
 - [ ] **Partly done** · **Character:** details and picture, with lines in this scene
   - _Speeches, words, scenes and lines are there. Details and a picture arrive in Stage 8._
 - [x] **Done** · **Element, note, node or connection:** its own details
@@ -277,8 +294,8 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · Missing information, such as a voiceover with no speaker
 - [x] **Done** · Names that might be the same person, such as SAM and SAMM. Ask, and never merge them by itself. **(extra)**
 - [x] **Done** · Characters or locations used only once, in case it's a typo **(extra)**
-- [ ] Not started · Shots or dialogue that aren't linked to anything **(extra)**
-  - _It needs the links between shots and dialogue, which arrive in Stage 7._
+- [x] **Done** · Shots or dialogue that aren't linked to anything **(extra)**
+  - _Dialogue is only mentioned in scenes where you’ve started matching it to shots_
 - [x] **Done** · Time of day jumping between linked scenes **(extra)**
 - [x] **Done** · Long speeches or action blocks, as a gentle heads-up **(extra)**
 - [x] **Done** · Every check can be ignored once, ignored always or turned off
@@ -305,53 +322,59 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **A table I can fully customise**
 
-- [ ] Not started · A small **+** button to add a column, and an easy way to remove one
-- [ ] Not started · Rename, reorder, resize and hide columns
-- [ ] Not started · Add my own custom columns: text, number, drop-down, tick box, time or picture
-- [ ] Not started · Left-click to edit. Right-click for add, duplicate, move and delete.
-- [ ] Not started · Add shots above, below or between others
-- [ ] Not started · Save a column layout to use again **(extra)**
+- [x] **Done** · A small **+** button to add a column, and an easy way to remove one
+  - _Removing one of Scripter’s columns hides it, so nothing you typed is lost_
+- [x] **Done** · Rename, reorder, resize and hide columns
+- [x] **Done** · Add my own custom columns: text, number, drop-down, tick box, time or picture
+- [x] **Done** · Left-click to edit. Right-click for add, duplicate, move and delete.
+- [x] **Done** · Add shots above, below or between others
+- [x] **Done** · Save a column layout to use again **(extra)**
+  - _Settings can start every new script with one of them_
 
 **Details for every shot**
 
-- [ ] Not started · Scene, description, size, angle, movement, audio, notes, lens, equipment, location, cast, time, status and reference
-- [ ] Not started · Which camera: A, B, C, D or my own
-- [ ] Not started · Setup time, filming time and total time, added up automatically
-- [ ] Not started · More choices I can switch on: shot type, camera support, frame rate, lighting, crew such as 1st AC, props, take count and priority
+- [x] **Done** · Scene, description, size, angle, movement, audio, notes, lens, equipment, location, cast, time, status and reference
+- [x] **Done** · Which camera: A, B, C, D or my own
+- [x] **Done** · Setup time, filming time and total time, added up automatically
+  - _You can write “45 min”, “1 h 30” or “1:30”. Anything else is kept and left out of the total._
+- [x] **Done** · More choices I can switch on: shot type, camera support, frame rate, lighting, crew such as 1st AC, props, take count and priority
 
 **Drop-downs**
 
-- [ ] Not started · Size, angle and movement are drop-downs
-- [ ] Not started · So are camera, equipment and status, where it helps
-- [ ] Not started · **Every drop-down has Custom**, and remembers what I add
-- [ ] Not started · Audio and notes are plain text
+- [x] **Done** · Size, angle and movement are drop-downs
+- [x] **Done** · So are camera, equipment and status, where it helps
+- [x] **Done** · **Every drop-down has Custom**, and remembers what I add
+  - _Cleanup’s questions and the right-click menu have it too_
+- [x] **Done** · Audio and notes are plain text
 
 **Shots shown in the script**
 
-- [ ] Not started · When I add a shot to the shot list, I can place it where it happens in the script
+- [x] **Done** · When I add a shot to the shot list, I can place it where it happens in the script
   - It starts beside the line I last clicked, and I can drag it
   - If I haven't placed it yet, list it under **Not placed**
-- [ ] Not started · A coloured marker beside the script shows exactly which lines the shot covers
-- [ ] Not started · Drag either end of the marker to cover more or fewer lines
-- [ ] Not started · Overlapping shots sit neatly side by side
-- [ ] Not started · Click a marker to open the shot, or a shot to jump to the script
-- [ ] Not started · The markings don't change the text or page breaks
+- [x] **Done** · A coloured marker beside the script shows exactly which lines the shot covers
+- [x] **Done** · Drag either end of the marker to cover more or fewer lines
+  - _The arrow keys do it too_
+- [x] **Done** · Overlapping shots sit neatly side by side
+- [x] **Done** · Click a marker to open the shot, or a shot to jump to the script
+- [x] **Done** · The markings don't change the text or page breaks
 
 **Shots and dialogue grouped together**
 
-- [ ] Not started · A **Dialogue** box on each shot
-- [ ] Not started · Link a shot with one or more pieces of dialogue, to show they happen **at the same time**
-- [ ] Not started · Select words in the script and choose **Link to Shot**, or drag them onto a shot
-- [ ] Not started · The shot and its dialogue share a colour in the script and shot list
-- [ ] Not started · One line can be covered by several shots, and one shot can cover several lines
-- [ ] Not started · It's a live link, so if I edit the dialogue in the script it updates in the shot list
+- [x] **Done** · A **Dialogue** box on each shot
+- [x] **Done** · Link a shot with one or more pieces of dialogue, to show they happen **at the same time**
+- [x] **Done** · Select words in the script and choose **Link to Shot**, or drag them onto a shot
+- [x] **Done** · The shot and its dialogue share a colour in the script and shot list
+- [x] **Done** · One line can be covered by several shots, and one shot can cover several lines
+- [x] **Done** · It's a live link, so if I edit the dialogue in the script it updates in the shot list
 
 **Storyboard**
 
-- [ ] Not started · A Storyboard view with a card for each shot
-- [ ] Not started · Add a storyboard picture, photo or sketch to any shot
-- [ ] Not started · A simple sketch pad: pen, eraser, colours, undo and frame shape
-- [ ] Not started · Choose the frame shape, such as 16:9, 2.39:1 or 9:16 **(extra)**
+- [x] **Done** · A Storyboard view with a card for each shot
+- [x] **Done** · Add a storyboard picture, photo or sketch to any shot
+- [x] **Done** · A simple sketch pad: pen, eraser, colours, undo and frame shape
+- [x] **Done** · Choose the frame shape, such as 16:9, 2.39:1 or 9:16 **(extra)**
+  - _One shape for the whole film_
 
 ### Stage 8: Characters and locations
 

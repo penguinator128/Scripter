@@ -29,7 +29,7 @@ export function Inspector({ app, session }: PartProps) {
   const { scenes } = useStore(session.editor.snapshot);
   const inspected = useStore(session.inspected);
   const board = useBoard(session, 'board' in inspected ? inspected.board : null);
-  const { shots } = useShots(session);
+  const { shots } = useShots({ app, session });
   const { items } = useItems(session);
   const shared = { app, session };
 
@@ -166,7 +166,7 @@ function linesIn({ doc, selection }: EditorState): Node[] {
 function AtCursor(shared: PartProps) {
   const { editor } = shared.session;
   const { doc, scene, scenes } = useStore(editor.snapshot);
-  const { shots } = useShots(shared.session);
+  const { shots } = useShots(shared);
   const { items } = useItems(shared.session);
   const { state } = editor;
   const line = currentLine(state)?.node;
