@@ -31,7 +31,7 @@ export function ItemSection({ app, session, item }: PartProps & { item: Gathered
   const joinable = settings.items.filter((one) => one.id !== id);
   return (
     <Section app={app} name="item" title="Element">
-      <PictureBox picture={item.picture} alt={name} onChange={(picture) => change({ picture })} />
+      <PictureBox app={app} picture={item.picture} alt={name} onChange={(picture) => change({ picture })} />
       <TextBox label="Name" isShort value={name} session={session} onChange={(value) => change({ name: value.trim() || name })} />
       <div className="pairs">
         <div>
@@ -135,10 +135,10 @@ function SceneMenu(props: { label: string; first: string; scenes: Scene[]; onCho
   );
 }
 
-/** What a scene needs, apart from the people who speak in it. */
+/** What a scene needs, apart from the people in it. */
 export function SceneItems({ app, session, scene }: PartProps & { scene: Scene }) {
   const { items, categories } = useItems(session);
-  const here = items.filter((item) => !item.isCharacter && item.inScenes.includes(scene));
+  const here = items.filter((item) => item.person === null && item.inScenes.includes(scene));
   const colours = new Map(categories.map(({ id, colour }) => [id, colour]));
   return (
     <>

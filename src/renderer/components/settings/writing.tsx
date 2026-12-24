@@ -23,7 +23,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
     usual: startingWith(
       'newPaper', 'newSceneNumbers', 'newBoldHeadings', 'newHeader', 'newFooter', 'newWatermark', 'newShotLayout', 'newFrame', 'newCategories',
       'pageView', 'darkPage', 'showShots', 'showTags', 'typewriter', 'highlightLine', 'fadeInFocus',
-      'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'autoTag', 'smartQuotes', 'checksOff',
+      'spellcheck', 'dictionary', 'autocomplete', 'detection', 'formatPastes', 'offerTones', 'autoTag', 'smartQuotes', 'checksOff',
     ),
     keeps: 'The script that’s open and your dictionary stay as they are.',
     groups: [
@@ -182,6 +182,12 @@ export function writingSection({ app, session, preferences, change }: Details): 
             hint: 'Only ones already in your script.',
             words: 'autocomplete complete',
             control: switchFor(preferences.autocomplete, (autocomplete) => change({ autocomplete })),
+          },
+          {
+            name: 'Offer a tone note when I click a speech',
+            hint: 'A small box beside it, for saying how it’s said. It goes as soon as you type.',
+            words: 'tone notes character voice emotion performance bracket',
+            control: switchFor(preferences.offerTones, (offerTones) => change({ offerTones })),
           },
           {
             name: 'Tag props, costumes and so on',

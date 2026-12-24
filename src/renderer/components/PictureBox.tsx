@@ -1,7 +1,9 @@
+import type { App } from '../app';
 import { pictureUrl } from '../pictures';
-import { readPicture } from '../title-art';
+import { readPicture, unreadable } from '../title-art';
 
 interface Props {
+  app: App;
   picture: string;
   alt: string;
   /** Kept big enough to fill a storyboard. */
@@ -12,10 +14,16 @@ interface Props {
 }
 
 /** A picture you can choose, change and take out. */
-export function PictureBox({ picture, alt, isFine, onSketch, onChange }: Props) {
+export function PictureBox({ app, picture, alt, isFine, onSketch, onChange }: Props) {
   return (
     <div className="picture-box">
-      <PicturePicker label={`Picture, ${alt}`} hint={picture ? 'Choose another picture' : 'Choose a picture'} isFine={isFine} onChange={onChange}>
+      <PicturePicker
+        app={app}
+        label={`Picture, ${alt}`}
+        hint={picture ? 'Choose another picture' : 'Choose a picture'}
+        isFine={isFine}
+        onChange={onChange}
+      >
         {picture ? <img src={pictureUrl(picture)} alt={alt} /> : '+ Picture'}
       </PicturePicker>
       {onSketch && (
@@ -34,6 +42,7 @@ export function PictureBox({ picture, alt, isFine, onSketch, onChange }: Props) 
 
 /** Chooses a picture from your files when you click what's inside it. */
 export function PicturePicker(props: {
+  app: App;
   label: string;
   hint?: string;
   isFine?: boolean;
@@ -41,7 +50,7 @@ export function PicturePicker(props: {
   children: React.ReactNode;
   onChange: (picture: string) => void;
 }) {
-  const { label, hint, isFine, className, children, onChange } = props;
+  const { app, label, hint, isFine, className, children, onChange } = props;
   return (
     <label className={`picture-picker ${className ?? ''}`} data-tip={hint}>
       {children}
@@ -54,6 +63,7 @@ export function PicturePicker(props: {
           const name = file && (await readPicture(file, isFine ? 1280 : 640));
           target.value = '';
           if (name) onChange(name);
+          else if (file) app.say(unreadable);
         }}
       />
     </label>

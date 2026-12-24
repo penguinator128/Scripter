@@ -1,10 +1,13 @@
 import type { Node } from 'prosemirror-model';
-import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
+import { type EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { lineOf, settingsOf } from '../../../shared/script/schema';
 import { changedPart } from './line-decorations';
 
 /** Set on a change that shouldn't be marked, such as going back to an older version. */
 export const unmarked = new PluginKey('unmarked');
+
+/** For a change that isn't to the writing itself, such as a tag, so it's never marked as a revision. */
+export const quietly = (tr: Transaction): Transaction => tr.setMeta(unmarked, true);
 
 function linesIn(doc: Node, from: number, to: number): Map<string, { node: Node; pos: number }> {
   const lines = new Map<string, { node: Node; pos: number }>();

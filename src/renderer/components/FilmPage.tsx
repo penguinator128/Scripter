@@ -9,7 +9,7 @@ import type { App } from '../app';
 import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
-import { readPicture } from '../title-art';
+import { readPicture, unreadable } from '../title-art';
 import { CommandButton, commandTip, tip } from './controls';
 import { formatCount, formatDate, formatWhen } from './format';
 import { Icon } from './Icon';
@@ -56,6 +56,9 @@ export function FilmPage({ app, session }: Props) {
               </CommandButton>
               <CommandButton app={app} command="panel-storyboard">
                 Storyboard
+              </CommandButton>
+              <CommandButton app={app} command="panel-characters">
+                Characters
               </CommandButton>
               <CommandButton app={app} command="panel-elements">
                 Elements
@@ -151,7 +154,7 @@ function Picture({ app, session, details }: Props & { details: FilmDetails }) {
       readPicture(chosen, pictureWidths.small),
     ]);
     if (picture && smallPicture) session.changeDetails({ picture, smallPicture });
-    else app.say('That picture couldn’t be read. Try a JPEG or a PNG.');
+    else app.say(unreadable);
   };
   return (
     <div className={isOver ? 'film-picture over' : 'film-picture'}>

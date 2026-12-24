@@ -7,17 +7,51 @@ import { folderText, Shelf } from '../../src/main/storage/shelf';
 import { formatDeadline, formatWhen } from '../../src/renderer/components/format';
 import { emptyDetails, type FilmDetails } from '../../src/shared/film/details';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
-import { type FilmIndex, filmWith, newFilm, newScriptEntry, readIndex, type ScriptEntry } from '../../src/shared/film/film';
+import { type FilmIndex, filmWith, hasAnything, newFilm, newScriptEntry, readIndex, type ScriptEntry } from '../../src/shared/film/film';
+import { newItem } from '../../src/shared/film/items';
 import { titleFor } from '../../src/shared/film/names';
 import type { Parts } from '../../src/shared/film/parts';
+import { blankPerson, blankPlace } from '../../src/shared/film/people';
 import { draftsOf, sightGroups, sightOf } from '../../src/shared/film/sights';
 import { type FilmSummary, pinnedFirst, sortFilms, summaryOf } from '../../src/shared/film/summary';
-import type { Revision } from '../../src/shared/script/schema';
+import { emptySceneInfo, newLine, newScript, type Revision, schema, type ScriptSettings, settingsOf } from '../../src/shared/script/schema';
 import { script } from '../helpers/script';
 
 const revision = (id: string, name: string): Revision => ({ id, name, date: '1 March 2026', colour: 'blue' });
 const entry = (name: string, change: Partial<ScriptEntry> = {}): ScriptEntry => ({ ...newScriptEntry(name, name), ...change });
 const index = (change: Partial<FilmIndex>): FilmIndex => ({ ...newFilm(), ...change });
+
+describe('a film that’s only just been made', () => {
+  test('has nothing in it, however it’s set up', () => {
+    expect(hasAnything(newScript())).toBe(false);
+    expect(hasAnything(newScript({ paper: 'letter', header: 'Uni', itemCategories: [], frameShape: '4:3' }))).toBe(false);
+  });
+
+  // It's thrown away if it's closed like that, so anything at all has to count.
+  const { shotList, boards, details, titlePage } = settingsOf(newScript());
+  const board = boards[0]!;
+  const things: [string, Partial<ScriptSettings>][] = [
+    ['a prop', { items: [newItem('umbrella', 'props')] }],
+    ['a character', { people: [{ ...blankPerson('EDIE'), isAdded: true }] }],
+    ['a box for characters', { personFields: [{ id: 'song', name: 'Song' }] }],
+    ['a relationship', { relationships: [{ id: 'a', from: 'EDIE', to: 'TOM', label: '' }] }],
+    ['a location', { places: [{ ...blankPlace('HARBOUR'), notes: 'Windy' }] }],
+    ['a shot', { shotList: { ...shotList, rows: [{ id: 'a', isOwn: true, edits: {}, seen: '', isDone: false, number: '' }] } }],
+    ['an idea on a board', { boards: [{ ...board, nodes: [{ id: 'a', kind: 'idea', x: 0, y: 0, text: '', link: null, colour: null, image: '' }] }] }],
+    ['another board', { boards: [board, { ...board, id: 'b' }] }],
+    ['a logline', { details: { ...details, logline: 'A boat goes missing.' } }],
+    ['a title', { titlePage: { ...titlePage, title: 'The Boat' } }],
+    ['a revision', { revisions: [revision('a', 'Blue')] }],
+  ];
+  test.each(things)('has something in it with just %s', (_name, settings) => {
+    expect(hasAnything(newScript(settings))).toBe(true);
+  });
+
+  test('has something in it with just a word, or a synopsis for a scene that isn’t named yet', () => {
+    expect(hasAnything(script([['action', 'Rain.']]))).toBe(true);
+    expect(hasAnything(schema.nodes.doc.create(null, [newLine('scene', '', { scene: { ...emptySceneInfo, synopsis: 'It rains.' } })]))).toBe(true);
+  });
+});
 
 describe('the films on the first screen', () => {
   const film = (name: string, change: Partial<FilmSummary> = {}) => ({

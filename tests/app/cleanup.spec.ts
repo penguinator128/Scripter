@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickMenu, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
+import { clickMenu, goToRowEnd, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
 import { lineTexts, script } from '../helpers/script';
 
 const rough = ['shot: quote, gold text on black', 'VO - I kept waiting for the knock.', 'note: maybe rain here', 'SAM: You came back.', 'VO - And then it came.'];
@@ -100,7 +100,7 @@ test('the shot list can be edited, and asks before taking changes from the scrip
   await expect(page.getByText('1 of 3 shots done')).toBeVisible();
 
   await page.locator('.line', { hasText: 'CU phone' }).click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.type(' ringing');
   const list = page.getByRole('region', { name: 'Shot List' });
   await expect(list.getByText('Update available')).toBeVisible();

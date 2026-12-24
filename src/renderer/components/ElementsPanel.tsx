@@ -1,11 +1,12 @@
 import { type CSSProperties, memo, type ReactNode, useState } from 'react';
 import { type Item, type ItemCategory, itemDetails, itemStatuses, totalCost } from '../../shared/film/items';
 import { notPacked } from '../../shared/print/items';
-import type { Scene } from '../../shared/script/scenes';
+import { characterName, type Scene } from '../../shared/script/scenes';
 import {
   filterItems, type GatheredItem, type ItemOrder, groupItems, isNeededIn, itemOrders, mentionsOf,
 } from '../../shared/script/tags';
 import type { App } from '../app';
+import { changeCategory, changePerson } from '../editor/people-commands';
 import { changeItem, changeItems, removeItem, tagMentions } from '../editor/tag-commands';
 import { type ItemView, noFilter } from '../item-view';
 import type { Session } from '../session';
@@ -212,9 +213,9 @@ export function deleteItem(app: App, session: Session, { id, name }: Item): void
   app.sayWithUndo(`Took “${name}” off the list. The words in your script haven’t changed.`, session);
 }
 
-/** Somebody who speaks has a page of their own, so that's what opens. */
-export const inspectedAs = ({ id, name, isCharacter }: GatheredItem) =>
-  isCharacter ? ({ kind: 'character', name: name.toUpperCase() } as const) : ({ kind: 'item', id } as const);
+/** Everybody in Cast has a page of their own, so that's what opens. */
+export const inspectedAs = ({ id, name, person }: GatheredItem) =>
+  person !== null ? ({ kind: 'character', name: characterName(name) } as const) : ({ kind: 'item', id } as const);
 
 interface Column {
   name: string;
@@ -252,49 +253,59 @@ function isSameRow(before: RowProps, now: RowProps): boolean {
   const [a, b] = [before.item, now.item];
   return (
     before.order === now.order && before.session === now.session && before.categories === now.categories &&
-    a.name === b.name && a.category === b.category && a.isCharacter === b.isCharacter &&
+    a.name === b.name && a.category === b.category && a.isCharacter === b.isCharacter && a.person === b.person &&
     itemDetails.every((name) => a[name] === b[name]) && scenesOf(a) === scenesOf(b)
   );
 }
 
 const Row = memo(function Row({ app, session, item, order, categories, onMenu }: RowProps) {
   const { editor } = session;
-  const { id, name, isCharacter } = item;
+  const { id, name, isCharacter, person } = item;
   const change = (part: Partial<Item>) => editor.apply(changeItem(editor.state, id, part));
+  /** What's on somebody's page is only ever kept there. */
+  const describe = (part: Partial<Record<'picture' | 'description' | 'notes', string>>) =>
+    person === null ? change(part) : editor.apply(changePerson(editor.state, person, part));
   const box = (label: string, key: 'name' | 'description' | 'quantity' | 'who' | 'source' | 'cost' | 'notes') => (
-    <TextBox label={`${label}, ${name}`} isCell value={item[key]} session={session} onChange={(value) => change({ [key]: value })} />
-  );
-  const cells: Record<string, ReactNode> = isCharacter
-    ? {
-        Element: (
-          <button className="link" onClick={() => app.inspect(inspectedAs(item))}>
-            {name}
-          </button>
-        ),
-        Description: <small className="quiet">Speaks in the script</small>,
-      }
-    : {
-        Picture: <PictureBox picture={item.picture} alt={name} onChange={(picture) => change({ picture })} />,
-        Element: box('Name', 'name'),
-        Description: box('Description', 'description'),
-        Quantity: box('Quantity', 'quantity'),
-        Status: <StatusSelect label={`Status, ${name}`} value={item.status} onChange={(status) => change({ status })} />,
-        'Who’s bringing it': box('Who’s bringing it', 'who'),
-        'Where it’s from': box('Where it’s from', 'source'),
-        Cost: box('Cost', 'cost'),
-        Notes: box('Notes', 'notes'),
-      };
-  cells.Category = isCharacter ? (
-    <span>Cast</span>
-  ) : (
-    <CategorySelect
-      label={`Category, ${name}`}
-      value={item.category}
-      categories={categories}
-      onChange={(category) => change({ category })}
+    <TextBox
+      label={`${label}, ${name}`}
+      isCell
+      value={item[key]}
+      session={session}
+      onChange={(value) => (key === 'description' || key === 'notes' ? describe : change)({ [key]: value })}
     />
   );
-  cells.Scenes = <SceneChips app={app} scenes={item.inScenes} />;
+  const cells: Record<string, ReactNode> = {
+    Picture: <PictureBox app={app} picture={item.picture} alt={name} onChange={(picture) => describe({ picture })} />,
+    Element:
+      person === null ? (
+        box('Name', 'name')
+      ) : (
+        <button className="link" data-tip="Open their page" onClick={() => app.inspect(inspectedAs(item))}>
+          {name}
+        </button>
+      ),
+    Category: isCharacter ? (
+      <span>Cast</span>
+    ) : (
+      <CategorySelect
+        label={`Category, ${name}`}
+        value={item.category}
+        categories={categories}
+        onChange={(category) => editor.apply(changeCategory(editor.state, item, category))}
+      />
+    ),
+    Description: box('Description', 'description'),
+    Scenes: <SceneChips app={app} scenes={item.inScenes} />,
+    Notes: box('Notes', 'notes'),
+    // Somebody who speaks isn't always on the list, so there's nowhere to keep the rest.
+    ...(!isCharacter && {
+      Quantity: box('Quantity', 'quantity'),
+      Status: <StatusSelect label={`Status, ${name}`} value={item.status} onChange={(status) => change({ status })} />,
+      'Who’s bringing it': box('Who’s bringing it', 'who'),
+      'Where it’s from': box('Where it’s from', 'source'),
+      Cost: box('Cost', 'cost'),
+    }),
+  };
   return (
     <tr
       className={isCharacter ? 'person' : undefined}

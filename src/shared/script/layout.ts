@@ -36,6 +36,10 @@ export const papers: Record<Paper, PaperSize> = {
 /** In points. 1.5 inches on the left and 1 inch everywhere else. */
 export const margins = { left: 108, right: 72, top: 72, bottom: 72 };
 export const rowHeight = 12;
+/** How wide every Courier Prime character is at 12 point. */
+export const characterWidth = (12 * 1228) / 2048;
+/** From the top of a row down to the line the letters sit on. */
+export const baseline = 8.64;
 export const more = '(MORE)';
 export const continued = " (CONT'D)";
 
@@ -76,6 +80,26 @@ export interface PageBreak {
   label: string;
 }
 
+/** Where some of what's said is printed. */
+export interface RowPlace {
+  page: number;
+  y: number;
+  /** The line it's in: where that is in the script, and its words. */
+  pos: number;
+  line: Node;
+  /** Which of the line's rows it is, and the part of its words that's on it. */
+  row: number;
+  from: number;
+  to: number;
+  /** Where the row starts across the page, in characters, and the edges of the speech it's in. */
+  column: number;
+  left: number;
+  right: number;
+  /** Whether the speech carries on from the page before, or over to the next one, right here. */
+  isAfterBreak: boolean;
+  isBeforeBreak: boolean;
+}
+
 export interface SceneLength {
   page: number;
   /** In eighths of a page. */
@@ -99,6 +123,8 @@ export interface Layout {
   stacked: number[];
   pageAt(pos: number): number;
   rowsOn(page: number): Row[];
+  /** Finds the row a letter is on, for letters in a speech. */
+  rowAt(pos: number): RowPlace | null;
 }
 
 interface Block {
@@ -391,7 +417,55 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     stacked,
     pageAt,
     rowsOn: (page) => drawPage(pages[page - 1]!, paper, settings),
+    rowAt: (pos) => {
+      const page = pageAt(pos);
+      const { pieces, speaker } = pages[page - 1]!;
+      const place = findRow(pieces, pos, paper);
+      if (!place) return null;
+      const last = pieces.at(-1)!;
+      const end = last.y + last.to - last.from - 1;
+      return {
+        ...place,
+        page,
+        isAfterBreak: speaker !== null && place.y === 1,
+        isBeforeBreak: Boolean(pages[page]?.speaker) && place.y === end,
+      };
+    },
   };
+}
+
+function findRow(pieces: Piece[], pos: number, paper: PaperSize): Omit<RowPlace, 'page' | 'isAfterBreak' | 'isBeforeBreak'> | null {
+  const piece = pieces.find(({ block }) => block.pos < pos && pos < block.pos + block.node.nodeSize);
+  if (!piece) return null;
+  const { block, from, y } = piece;
+  const rowIn = (line: Node, linePos: number, starts: number[]) => {
+    const row = Math.max(0, starts.findLastIndex((start) => start <= pos - linePos - 1));
+    return { pos: linePos, line, row, from: starts[row]!, to: starts[row + 1] ?? line.content.size };
+  };
+  if (block.kind === 'line') {
+    const { indent } = elementLayouts[block.type!];
+    const found = rowIn(block.node, block.pos, block.starts);
+    const speech = elementLayouts.dialogue;
+    return { ...found, y: y + found.row + block.pad - from, column: indent, left: speech.indent, right: speech.indent + speech.width! };
+  }
+  if (block.kind !== 'dual') return null;
+  let place: ReturnType<typeof findRow> = null;
+  block.node.forEach((side, sideOffset, index) => {
+    const left = index * (paper.columns - dualColumns(paper));
+    let sideY = y;
+    side.forEach((line, offset) => {
+      const linePos = block.pos + sideOffset + offset + 2;
+      const { type } = lineOf(line);
+      const starts = wrapLine(line, dualWidth(type, paper));
+      if (linePos < pos && pos < linePos + line.nodeSize) {
+        const found = rowIn(line, linePos, starts);
+        const column = left + (dualLayouts[type]?.indent ?? 0);
+        place = { ...found, y: sideY + found.row, column, left, right: left + dualColumns(paper) };
+      }
+      sideY += starts.length;
+    });
+  });
+  return place;
 }
 
 function positionOf(block: Block, row: number): number {

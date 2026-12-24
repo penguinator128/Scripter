@@ -43,6 +43,7 @@
   --page: #fdfdfb;
   --ink: #1b1c1e;
   --quiet-ink: #6d7076;
+  --tone-ink: #777a81;
   --mark: #c9e3e0;
   --current-mark: #ffd98a;
   --note: #f3f0e2;
@@ -53,6 +54,7 @@
   --page: var(--dark-page);
   --ink: #dfe0e2;
   --quiet-ink: #999ca3;
+  --tone-ink: #999ca3;
   --mark: #3c5a58;
   --current-mark: #7a5f24;
   --note: #36352d;
@@ -246,6 +248,33 @@
 }
 .dual-side .revision-mark {
   left: -1.5ch;
+}
+
+/* A tone note, such as (getting quieter), in space that's already empty. The PDF has it in the same place. */
+.tone-note {
+  color: var(--tone-ink);
+  font: 400 calc(7.5 * var(--pt)) / 1 'Courier Prime', monospace;
+  text-align: left;
+  text-transform: none;
+  white-space: pre;
+  user-select: none;
+}
+.tone-note > * {
+  position: absolute;
+  top: calc((var(--y) + var(--skipped) * 12 + var(--breaks) * 144) * var(--pt) + var(--breaks) * 20px);
+  left: calc(var(--x) * var(--pt));
+  cursor: pointer;
+}
+.continuous .tone-note > * {
+  top: calc(var(--y) * var(--pt) + var(--breaks) * 1px);
+}
+.tone-note > i {
+  width: calc(var(--wide) * var(--pt));
+  height: calc(var(--tall) * var(--pt));
+  background: currentColor;
+}
+.tone-note:hover {
+  color: var(--ink);
 }
 
 [data-number]::before,

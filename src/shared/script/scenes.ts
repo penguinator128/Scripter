@@ -36,8 +36,10 @@ export function findNode(doc: Node, id: string): { node: Node; pos: number } | n
 }
 
 const headingTags = ['Flashback', 'Dream', 'Montage'];
+/** Whether a name says (V.O.) after it. */
+export const hasVoiceoverMark = (name: string) => /\(\s*v\.?\s?o\.?\s*\)/i.test(name);
 /** Whether a character's name has a V.O. marker, or says so in brackets. */
-export const saysVoiceover = (line: Node) => lineOf(line).vo || /\(\s*v\.?\s?o\.?\s*\)/i.test(textOf(line));
+export const saysVoiceover = (line: Node) => lineOf(line).vo || hasVoiceoverMark(textOf(line));
 
 export function listScenes(doc: Node): Scene[] {
   const scenes: Scene[] = [];

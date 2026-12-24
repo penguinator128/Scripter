@@ -3,7 +3,7 @@ import { hasItemDetails, type Item, type ItemCategory, itemFinder, itemKey, join
 import { lineOf, schema, settingsOf } from '../../shared/script/schema';
 import { mentionsOf, type Tag, tagsIn } from '../../shared/script/tags';
 import { isFound, keyOf, leaveOut, leaveOutHere, type Thing } from '../../shared/script/things';
-import { unmarked } from './plugins/revisions';
+import { quietly } from './plugins/revisions';
 
 /** Some words in one line of the script. */
 export interface Words {
@@ -48,9 +48,6 @@ export function tagAt({ doc, selection }: EditorState): { tag: Tag; item: Item }
   const item = tag && itemFinder(settingsOf(doc).items)(tag.item);
   return tag && item ? { tag, item } : null;
 }
-
-/** Tagging doesn't change what's written, so it's never marked as a revision. */
-const quietly = (tr: Transaction) => tr.setMeta(unmarked, true);
 
 const mark = (id: string) => schema.marks.item.create({ id });
 const setItems = (tr: Transaction, items: Item[]) => tr.setDocAttribute('items', items);

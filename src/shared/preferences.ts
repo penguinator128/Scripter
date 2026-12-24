@@ -54,6 +54,8 @@ export interface Preferences {
   highlightLine: boolean;
   /** Whether words you've tagged are coloured in the script. */
   showTags: boolean;
+  /** Clicking what somebody says offers to note how they say it. */
+  offerTones: boolean;
   /** Tags props, costumes and so on by itself, once you've left a line. */
   autoTag: boolean;
   /** Whether each shot is marked beside the lines it covers. */
@@ -172,6 +174,7 @@ export const defaultPreferences: Preferences = {
   typewriter: false,
   highlightLine: false,
   showTags: true,
+  offerTones: true,
   autoTag: false,
   showShots: true,
   fadeInFocus: false,

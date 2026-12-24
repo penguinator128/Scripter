@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { unprintable } from '../../shared/checks/layout';
 import { unnamedSpeakers } from '../../shared/checks/missing';
 import { settingsOf } from '../../shared/script/schema';
-import { charactersIn, makeSheets, scenesWith, textsOn } from '../../shared/script/sheets';
+import { charactersIn, makeSheets, scenesWith, textsOn, type ToneStyle, toneStyles } from '../../shared/script/sheets';
 import { joinWithAnd } from '../../shared/script/credits';
 import { hasTitlePage, type TitlePage } from '../../shared/script/title-page';
+import { listTones } from '../../shared/script/tones';
 import type { App } from '../app';
 import { pdfOf, useSaving } from '../export/print-tools';
 import type { Session } from '../session';
@@ -32,13 +33,15 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
   const [part, setPart] = useState<Part>('all');
   const [chosen, setChosen] = useState<string[]>([]);
   const [character, setCharacter] = useState(characters[0] ?? '');
+  const [tones, setTones] = useState<ToneStyle>('tiny');
+  const hasTones = useMemo(() => listTones(doc).length > 0, [doc]);
   const { isSaving, problem, save } = useSaving({ app, session, onClose });
 
   const sceneIds = useMemo(() => {
     if (part === 'all') return null;
     return part === 'scenes' ? chosen : scenesWith(doc, character).map(({ id }) => id);
   }, [part, chosen, character, doc]);
-  const { paper, sheets } = useMemo(() => makeSheets(doc, { titlePage, sceneIds }), [doc, titlePage, sceneIds]);
+  const { paper, sheets } = useMemo(() => makeSheets(doc, { titlePage, sceneIds, tones }), [doc, titlePage, sceneIds, tones]);
   const missing = useMemo(() => unprintable(textsOn(sheets)), [sheets]);
   const unnamed = useMemo(() => unnamedSpeakers(doc).length, [doc]);
   const isNothing = sceneIds !== null && sceneIds.length === 0;
@@ -82,6 +85,19 @@ export function ExportDialog({ app, session, onClose }: { app: App; session: Ses
             <Tick label="Notes" isTicked={settings.printNotes} onChange={(printNotes) => editor.changeSettings({ printNotes })} />
             <p className="quiet">Printing notes takes up room, so it moves the page breaks in the editor too.</p>
           </fieldset>
+          {hasTones && (
+            <label>
+              Tone notes
+              <select value={tones} onChange={(event) => setTones(event.target.value as ToneStyle)}>
+                {Object.entries(toneStyles).map(([style, name]) => (
+                  <option key={style} value={style}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              {tones === 'lines' && <span className="quiet">Parentheticals take up rows, so pages can break in other places.</span>}
+            </label>
+          )}
           <PaperSelect value={settings.paper} onChange={(paper) => editor.changeSettings({ paper })} />
           <h3>On the script pages</h3>
           <label>

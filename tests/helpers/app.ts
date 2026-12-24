@@ -195,7 +195,7 @@ export async function clickMenu(opened: OpenApp, path: string): Promise<void> {
     }
     return;
   }
-  await opened.app.evaluate(({ Menu }, labels) => {
+  await opened.app.evaluate(async ({ BrowserWindow, Menu }, labels) => {
     let items = Menu.getApplicationMenu()!.items;
     let found: MenuItem | undefined;
     for (const label of labels) {
@@ -204,6 +204,9 @@ export async function clickMenu(opened: OpenApp, path: string): Promise<void> {
     }
     if (!found?.enabled) throw new Error(`${labels.join(' > ')} isn't available`);
     found.click();
+    // The window hears about it a moment later. This gets there after that does, so nothing the test
+    // does next can get in first.
+    await BrowserWindow.getAllWindows()[0]?.webContents.executeJavaScript('0').catch(() => {});
   }, labels);
 }
 
@@ -331,7 +334,7 @@ export const linesOnPage = ({ page }: OpenApp) =>
   page.locator('.line').evaluateAll((lines) =>
     lines.map((line) => {
       const copy = line.cloneNode(true) as HTMLElement;
-      copy.querySelectorAll('.page-break').forEach((pageBreak) => pageBreak.remove());
+      copy.querySelectorAll('.page-break, .tone-note').forEach((drawn) => drawn.remove());
       return copy.textContent;
     }),
   );
@@ -351,6 +354,18 @@ export const placeOf = ({ page }: OpenApp, text: string) =>
     }
     throw new Error(`“${text}” isn't on the page`);
   }, text);
+
+/** A small picture file, drawn in the page. */
+export async function smallPicture({ page }: OpenApp, name: string) {
+  const picture = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 18 });
+    const pen = canvas.getContext('2d')!;
+    pen.fillStyle = '#c33';
+    pen.fillRect(0, 0, 32, 18);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  return { name, mimeType: 'image/png', buffer: Buffer.from(picture, 'base64') };
+}
 
 /** Selects some words the way you would, by dragging across them. Gives back where they are. */
 export async function selectWords(opened: OpenApp, text: string): Promise<{ x: number; y: number }> {

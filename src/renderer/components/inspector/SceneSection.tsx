@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { castOf } from '../../../shared/script/cast';
 import { formatEighths } from '../../../shared/script/layout';
 import { parseHeading, type Scene } from '../../../shared/script/scenes';
 import { type SceneInfo, type Status, statuses } from '../../../shared/script/schema';
@@ -6,17 +7,20 @@ import { changeSceneInfo } from '../../editor/scene-commands';
 import { goToShot, openShot } from '../../shots';
 import { useStore } from '../../store';
 import { formatCount, formatShortTime } from '../format';
+import { useCast } from '../people-parts';
 import { useShots } from '../shot-parts';
 import { startingTags, TagBox } from '../TagBox';
 import { TextBox } from '../TextBox';
 import { ColourPicker } from './ColourPicker';
 import type { PartProps } from './Inspector';
 import { SceneItems } from './ItemSection';
+import { PersonChips } from './PeopleSections';
 import { Facts, Section } from './Section';
 
 export function SceneSection({ app, session, scene }: PartProps & { scene: Scene }) {
   const { editor } = session;
-  const { layout, settings, scenes } = useStore(editor.snapshot);
+  const { layout } = useStore(editor.snapshot);
+  const { settings, scenes, cast } = useCast(session);
   const { shots } = useShots({ app, session });
   const { info } = scene;
   const length = layout.scenes.get(scene.id);
@@ -24,6 +28,7 @@ export function SceneSection({ app, session, scene }: PartProps & { scene: Scene
   const here = shots.filter(({ sceneId }) => sceneId === scene.id);
   const change = (part: Partial<SceneInfo>) => editor.apply(changeSceneInfo(editor.state, scene.id, part));
   const statusId = useId();
+  const people = castOf(cast, scene);
 
   return (
     <Section app={app} name="scene" title="Scene">
@@ -86,17 +91,7 @@ export function SceneSection({ app, session, scene }: PartProps & { scene: Scene
       )}
 
       <h4>Characters</h4>
-      {scene.characters.length === 0 ? (
-        <p className="quiet">Nobody speaks in this scene yet.</p>
-      ) : (
-        <div className="chips">
-          {scene.characters.map((name) => (
-            <button key={name} className="chip" onClick={() => app.inspect({ kind: 'character', name })}>
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
+      {people.length === 0 ? <p className="quiet">Nobody’s in this scene yet.</p> : <PersonChips app={app} people={people} />}
 
       <SceneItems app={app} session={session} scene={scene} />
 

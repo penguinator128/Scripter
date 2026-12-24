@@ -23,6 +23,9 @@ export async function installedFonts(): Promise<string[]> {
   }
 }
 
+/** What to say about a picture that won't open. */
+export const unreadable = 'That picture couldn’t be read. Try a JPEG or a PNG.';
+
 /** Dots for each point, which is 432 to an inch: sharper than most printers. */
 const sharpness = 6;
 

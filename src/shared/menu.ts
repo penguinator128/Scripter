@@ -103,6 +103,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     separator,
     item('Dual Dialogue', 'dual'),
     item('Switch (Pause) Position', 'direction'),
+    item('Tone…', 'tone'),
     {
       label: 'After a Name',
       isEnabled: state.canEdit,
@@ -122,6 +123,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     item('Move Scene Up', 'move-scene-up'),
     item('Move Scene Down', 'move-scene-down'),
     separator,
+    item('Characters in This Scene…', 'scene-characters'),
     item('Add Shot Here', 'add-shot'),
     item('Link to Shot…', 'link-shot'),
     item('Tag Element…', 'tag-element'),

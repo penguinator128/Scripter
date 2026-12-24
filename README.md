@@ -83,6 +83,7 @@ You need Windows 10 or 11.
 | Tag something your film needs | ⇧⌘E | Ctrl+Shift+E |
 | Add a shot beside this line | ⌥⌘S | Ctrl+Alt+S |
 | Link dialogue to a shot | ⌥⌘K | Ctrl+Alt+K |
+| Say how a line is said | ⌥⌘T | Ctrl+Alt+T |
 | Scene heading, action, character | ⌘1, ⌘2, ⌘3 | Ctrl+1, Ctrl+2, Ctrl+3 |
 | Voiceover | ⌘8, or type `(V.O.)` after the name | Ctrl+8, or the same |
 | New row in the same line | Shift+Enter | Shift+Enter |
@@ -141,6 +142,31 @@ Hover over any icon to see its shortcut.
 5. Open **Storyboard** for a card for each shot
    - Add a picture, or **Sketch** one
    - Choose the frame's shape, such as 16:9 or 9:16
+
+### Characters and locations
+
+- **Characters** lists everyone who speaks, and anyone you add yourself
+  - Click one for their page: picture, actor, description, story, notes, and every line they have
+  - **+ Add a Box** makes a box of your own, on every character's page
+  - The button with two people, under the script, shows who's in the scene you're on
+- **Voices** such as `NARRATOR (V.O.)` are characters too
+  - **Voice Only** swaps their description for tone, accent, pace, volume and recording notes. **Both** shows everything.
+- **Map** shows how everyone's connected
+  - Drag the dot on somebody's card to somebody else, then say how
+- **Locations** has a page for each place in your scene headings
+  - Add photos, the address, and notes about power, sound, light and permission
+- Change a name on any of these pages and it changes everywhere. One Undo puts it back.
+
+### How a line is said
+
+1. Click what somebody says, or their name. A small box opens beside it.
+   - Select a few words first if it's only about those
+2. Write a few words under **Above**, **Below** or both
+   - They turn up tiny, grey and in brackets, in space that's already empty, so your pages never move
+3. Click a note to change it or take it out
+   - **Tone Through the Script**, on a character's page, shows how they change from start to finish
+   - **Export PDF** can print them tiny, print them as ordinary parentheticals, or leave them out
+   - If you'd rather the box didn't open by itself, turn it off in **Settings → Writing**
 
 ### Everything your film needs
 

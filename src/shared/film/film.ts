@@ -1,7 +1,8 @@
 import type { Node } from 'prosemirror-model';
 import { newId } from '../id';
 import { filmSettings, type FilmSettings, newScript, readScript, type Revision, schema, settingsOf } from '../script/schema';
-import { emptyDetails } from './details';
+import { hasTitlePage } from '../script/title-page';
+import { emptyDetails, hasDetails } from './details';
 import { filmPart, indexPart, type Parts, readJson, scriptPart, writeJson } from './parts';
 
 export const fileFormat = 'scripter-project';
@@ -118,6 +119,21 @@ export const filmSettingsOf = (doc: Node): FilmSettings =>
 /** A script with its film's own settings, so both can be changed, and undone, in one place. */
 export const withFilmSettings = (doc: Node, settings: FilmSettings): Node =>
   schema.nodes.doc.create({ ...doc.attrs, ...settings }, doc.content);
+
+const isFilled = (value: unknown) => (Array.isArray(value) ? value.length > 0 : Boolean(value));
+
+/** Whether there's anything in a film's script, or written about the film, that you'd miss. How it's set up doesn't count. */
+export function hasAnything(doc: Node): boolean {
+  const { details, titlePage, revisions, labelNames, shotList, boards, items, people, personFields, relationships, places } = settingsOf(doc);
+  const first = doc.child(0);
+  return (
+    doc.textContent.trim() !== '' || doc.childCount > 1 || first.isAtom || Object.values(first.attrs.scene ?? {}).some(isFilled) ||
+    hasDetails(details) || hasTitlePage(titlePage) || Object.keys(labelNames).length > 0 ||
+    [revisions, shotList.rows, items, people, personFields, relationships, places].some(isFilled) ||
+    // A board starts with a node for every scene, so those don't say anything.
+    boards.length > 1 || boards.some(({ nodes, links, frames }) => nodes.some(({ kind }) => kind !== 'scene') || isFilled(links) || isFilled(frames))
+  );
+}
 
 /** A new film with one script in it. Its pictures are added separately. */
 export function filmWith(doc: Node, index = newFilm()): Parts {

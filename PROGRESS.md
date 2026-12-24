@@ -10,12 +10,12 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
 | Stage 3: Settings | 23 of 26 | 3 not started |
-| Stage 4: Home screen and film pages | 14 of 15 | 1 partly done |
-| Stage 5: The Inspector and smart formatting | 31 of 32 | 1 partly done |
+| Stage 4: Home screen and film pages | 15 of 15 | Nothing |
+| Stage 5: The Inspector and smart formatting | 32 of 32 | Nothing |
 | Stage 6: Elements | 13 of 13 | Nothing |
 | Stage 7: Shot list, storyboard and script markings | 30 of 30 | Nothing |
 | Added along the way: Auto Tag | 3 of 3 | Nothing |
-| Stage 8: Characters and locations | 0 of 24 | 24 not started |
+| Stage 8: Characters and locations | 24 of 24 | Nothing |
 | Stage 9: Node board, beats and outline | 0 of 27 | 27 not started |
 | Stage 10: Side by side, comparing and PDF import | 0 of 16 | 16 not started |
 | Stage 11: Notes and markup around the page | 0 of 13 | 13 not started |
@@ -51,6 +51,16 @@ Things I chose while you were asleep. Any of them can be changed.
 
 - Suggestions only come from your film, so the built-in list of INT., EXT., DAY and NIGHT is gone. Typing "(" after a name still offers (V.O.) and the others, as those are formatting.
 - Enter on a name or a time uses it and moves to the next line, because that's what you'd press next anyway. Undo gives back exactly what you typed.
+
+**Characters, tone and locations**
+
+- The tone box opens when you click in a speech, and goes as soon as you type. It stays away in Focus. If it's ever in the way, Settings → Writing turns it off, and **Tone…** is still in the Format menu and the right-click menu.
+- A tone note goes right above or below its words when there's room. When there isn't, it goes beside the row, with a small mark at the word it's about.
+- **Voice Only** hides just the Description box. Everything else, such as personality and notes, still makes sense for a voice.
+- Two characters have one connection between them, and its label can say as much as you like. Scripter never adds connections by itself.
+- Characters and locations belong to the film, so every script in it shares them. Somebody you've written about or connected stays listed, even if their lines are cut.
+- Anyone in Elements under Cast opens their character page, and what you write in either place is the same.
+- The Planning workspace now has Characters and Elements beside the node board and shot list. If you've changed that workspace, **Reset Workspace** brings them in.
 
 **Website**
 
@@ -252,8 +262,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · A tidy drop-down for reference scripts, holding:
   - scripts I've imported
   - other scripts I've made in Scripter
-- [ ] **Partly done** · Quick links to the shot list, characters, elements and node board
-  - _Everything but characters, which arrive in Stage 8._
+- [x] **Done** · Quick links to the shot list, characters, elements and node board
 - [x] **Done** · A clear Back button: script → film page → home
 
 ### Stage 5: The Inspector and smart formatting
@@ -293,8 +302,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · **Line:** its type, what Scripter thinks it is and why, plus quick fixes
 - [x] **Done** · **Scene:** synopsis, status, tags, characters, location, elements, shots, page length and estimated time
 - [x] **Done** · **Shot:** every shot detail, with its picture and linked dialogue
-- [ ] **Partly done** · **Character:** details and picture, with lines in this scene
-  - _Speeches, words, scenes and lines are there. Details and a picture arrive in Stage 8._
+- [x] **Done** · **Character:** details and picture, with lines in this scene
 - [x] **Done** · **Element, note, node or connection:** its own details
 - [x] **Done** · **Nothing selected:** an overview of the script
 
@@ -400,45 +408,50 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Character view**
 
-- [ ] Not started · A small button that shows the characters in this scene
-- [ ] Not started · Click one to open their page
-- [ ] Not started · Picture, description, age, personality, ideas and notes
-- [ ] Not started · Actor and voice actor
-- [ ] Not started · Story arc, goal, fear and relationships
-- [ ] Not started · Every scene and line they have. Click one to jump to it.
-- [ ] Not started · Add my own fields
-- [ ] Not started · Characters can be added to the node board, with everything linked
+- [x] **Done** · A small button that shows the characters in this scene
+  - _It's under the script, beside the page count._
+- [x] **Done** · Click one to open their page
+  - _It opens in the Inspector, right beside your script._
+- [x] **Done** · Picture, description, age, personality, ideas and notes
+- [x] **Done** · Actor and voice actor
+- [x] **Done** · Story arc, goal, fear and relationships
+- [x] **Done** · Every scene and line they have. Click one to jump to it.
+- [x] **Done** · Add my own fields
+  - _**+ Add a Box** puts it on every character's page._
+- [x] **Done** · Characters can be added to the node board, with everything linked
 
 **Voiceover characters**
 
-- [ ] Not started · A voice such as `NARRATOR (V.O.)` counts as a proper character
-- [ ] Not started · Marking someone as voice-only hides the physical description, and shows voice, tone, accent, pace, volume and recording notes
+- [x] **Done** · A voice such as `NARRATOR (V.O.)` counts as a proper character
+- [x] **Done** · Marking someone as voice-only hides the physical description, and shows voice, tone, accent, pace, volume and recording notes
   - Hidden details are kept, in case I switch back
-- [ ] Not started · Someone who appears on screen and in voiceover can have both
+- [x] **Done** · Someone who appears on screen and in voiceover can have both
 
 **Tone through the script**
 
-- [ ] Not started · Click a character's name or speech to open a small box for changing the tone at that moment
-- [ ] Not started · It appears as a **tiny light grey bracket**, with a few words about how it changes
+- [x] **Done** · Click a character's name or speech to open a small box for changing the tone at that moment
+- [x] **Done** · It appears as a **tiny light grey bracket**, with a few words about how it changes
   - Smaller than the script text, but still comfortable to read
-- [ ] Not started · I can put it **above or below** the line it's about, or use both
+- [x] **Done** · I can put it **above or below** the line it's about, or use both
   - For example, one above for how it starts and one below for how it changes
-- [ ] Not started · It can go beside any part of a speech, not just the start, so the tone can shift partway through
-- [ ] Not started · It looks the same in the PDF: tiny, light grey and in brackets. Make sure it still prints clearly.
-- [ ] Not started · When exporting, I can also choose normal parentheticals or no tone notes
-- [ ] Not started · Final Draft and Fountain can't hold tiny grey text, so use normal parentheticals there
-- [ ] Not started · Tone notes don't change the page breaks. If there isn't room, tuck them neatly into the space beside the line.
-- [ ] Not started · See how a character's tone changes across the whole script
+- [x] **Done** · It can go beside any part of a speech, not just the start, so the tone can shift partway through
+- [x] **Done** · It looks the same in the PDF: tiny, light grey and in brackets. Make sure it still prints clearly.
+- [x] **Done** · When exporting, I can also choose normal parentheticals or no tone notes
+- [x] **Done** · Final Draft and Fountain can't hold tiny grey text, so use normal parentheticals there
+- [x] **Done** · Tone notes don't change the page breaks. If there isn't room, tuck them neatly into the space beside the line.
+- [x] **Done** · See how a character's tone changes across the whole script
+  - _It's on their page, as **Tone Through the Script**._
 
 **Character map**
 
-- [ ] Not started · A visual map of the characters and how they're connected
-- [ ] Not started · Label each relationship, such as “sisters” or “old neighbours”
+- [x] **Done** · A visual map of the characters and how they're connected
+  - _It's in the Characters panel, under **Map**._
+- [x] **Done** · Label each relationship, such as “sisters” or “old neighbours”
 
 **Locations**
 
-- [ ] Not started · A page for each location, with photos, address, notes and scenes
-- [ ] Not started · Interior or exterior, plus power, sound, light and permission notes **(extra)**
+- [x] **Done** · A page for each location, with photos, address, notes and scenes
+- [x] **Done** · Interior or exterior, plus power, sound, light and permission notes **(extra)**
 
 ### Stage 9: Node board, beats and outline
 

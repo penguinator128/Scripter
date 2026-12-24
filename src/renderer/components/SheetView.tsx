@@ -1,6 +1,6 @@
-import type { PaperSize } from '../../shared/script/layout';
+import { characterWidth, type PaperSize } from '../../shared/script/layout';
 import { paperColours } from '../../shared/script/paper-colours';
-import { boxLine, characterWidth, type Sheet, watermarkOpacity } from '../../shared/script/sheets';
+import { boxLine, type Sheet, watermarkOpacity } from '../../shared/script/sheets';
 import { columns } from '../../shared/script/wrap';
 import { pictureUrl } from '../pictures';
 
@@ -44,6 +44,8 @@ export function SheetView({ sheet, paper, label }: { sheet: Sheet; paper: PaperS
               fontWeight={bold ? 700 : 400}
               fontStyle={italic ? 'italic' : 'normal'}
               textDecoration={underline ? 'underline' : undefined}
+              // Some start with a space, such as the one before (V.O.).
+              xmlSpace="preserve"
             >
               {text}
             </text>

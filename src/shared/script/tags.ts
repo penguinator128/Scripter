@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { castCategory, type Item, itemFinder, itemKey, newItem } from '../film/items';
+import { aboutPerson, isCast, pageFinder } from '../film/people';
 import { characterName, eachLine, type Scene } from './scenes';
 import { lineOf, type ScriptSettings } from './schema';
 
@@ -53,15 +54,21 @@ export interface GatheredItem extends Item {
   tags: Tag[];
   /** Every scene it's in, in order: the ones it's tagged in and the ones you've added. */
   inScenes: Scene[];
-  /** Somebody who speaks. The script says who they are, so there's nothing to fill in here. */
+  /** Whether they speak, which the script says by itself. */
   isCharacter: boolean;
+  /**
+   * For somebody in the cast, the name their page is under. Their picture, description and notes are
+   * the ones on that page.
+   */
+  person: string | null;
 }
 
 export const isNeededIn = ({ inScenes }: GatheredItem, { id }: Pick<Scene, 'id'>): boolean =>
   inScenes.some((scene) => scene.id === id);
 
 /** Puts the film's elements together with this script, and everyone who speaks in it. */
-export function gatherItems(doc: Node, scenes: Scene[], { items, itemCategories }: ScriptSettings): GatheredItem[] {
+export function gatherItems(doc: Node, scenes: Scene[], settings: ScriptSettings): GatheredItem[] {
+  const { items, itemCategories, people } = settings;
   const find = itemFinder(items);
   const tags = new Map<string, Tag[]>(items.map(({ id }) => [id, []]));
   for (const tag of tagsIn(doc, scenes)) {
@@ -70,11 +77,16 @@ export function gatherItems(doc: Node, scenes: Scene[], { items, itemCategories 
   }
   const isFilmed = (scene: Scene) => !scene.omitted;
   const speakers = new Set(itemCategories.some(({ id }) => id === castCategory) ? scenes.flatMap(({ characters }) => characters) : []);
+  const pageOf = pageFinder(people, new Set(speakers));
+  const fromPage = (name: string) => {
+    const { name: person, picture, description, notes } = aboutPerson(settings, pageOf(name)?.name ?? name);
+    return { person, picture, description, notes };
+  };
   const gathered = items.map((item): GatheredItem => {
     const here = tags.get(item.id)!;
     const ids = new Set([...item.scenes, ...here.map(({ scene }) => scene)]);
     // Somebody tagged as Cast who also speaks is one person, not two.
-    const name = item.category === castCategory ? characterName(item.name) : '';
+    const name = isCast(item) ? characterName(item.name) : '';
     const speaks = speakers.delete(name);
     const isIn = (scene: Scene) => ids.has(scene.id) || (speaks && scene.characters.includes(name));
     return {
@@ -82,15 +94,18 @@ export function gatherItems(doc: Node, scenes: Scene[], { items, itemCategories 
       tags: here,
       inScenes: scenes.filter((scene) => isFilmed(scene) && isIn(scene)),
       isCharacter: speaks,
+      person: null,
+      ...(name && fromPage(name)),
     };
   });
-  const people = [...speakers].map((name): GatheredItem => ({
+  const others = [...speakers].map((name): GatheredItem => ({
     ...newItem(name, castCategory, { id: `character ${name}` }),
+    ...fromPage(name),
     tags: [],
     inScenes: scenes.filter(({ characters }) => characters.includes(name)),
     isCharacter: true,
   }));
-  return [...gathered, ...people];
+  return [...gathered, ...others];
 }
 
 /** Lines where a word is a name or an instruction, not a thing. */

@@ -2,11 +2,13 @@ import { useMemo } from 'react';
 import {
   type Board, type BoardFrame, type BoardLink, type BoardNode, emptyBoard, fillBoard, heightOf, type NodeKind, nodeKinds, nodeWidth,
 } from '../../../shared/script/board';
-import type { Scene } from '../../../shared/script/scenes';
+import { characterName, type Scene } from '../../../shared/script/scenes';
 import { changeBoard } from '../../editor/board-commands';
+import { changePerson } from '../../editor/people-commands';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { formatCount } from '../format';
+import { useCast } from '../people-parts';
 import { TextBox } from '../TextBox';
 import { ColourPicker } from './ColourPicker';
 import type { PartProps } from './Inspector';
@@ -36,7 +38,8 @@ export function nodeName({ kind, link, text }: BoardNode, scenes: Scene[]): stri
 
 export function NodeSection({ app, session, board, node }: BoardProps & { node: BoardNode }) {
   const { editor } = session;
-  const { scenes } = useStore(editor.snapshot);
+  const { scenes, cast } = useCast(session);
+  const name = node.kind === 'character' ? characterName(node.text) : '';
   const change = (part: Partial<BoardNode>) =>
     editor.apply(
       changeBoard(editor.state, editor.snapshot.value.scenes, board, (now) => ({
@@ -62,6 +65,11 @@ export function NodeSection({ app, session, board, node }: BoardProps & { node: 
         <p>{isOwn ? nodeKinds[node.kind] : `${nodeKinds[node.kind]}, linked to the script`}</p>
       )}
       {isOwn && <TextBox label="Words" value={node.text} session={session} onChange={(text) => change({ text })} />}
+      {name && !cast.some((one) => one.name === name) && (
+        <button data-tip="Gives them a page of their own" onClick={() => editor.apply(changePerson(editor.state, name, { isAdded: true }))}>
+          Add “{name}” to Your Characters
+        </button>
+      )}
       {/* A linked scene has its own label, which is the colour of its node. */}
       {(isOwn || node.kind !== 'scene') && <ColourPicker title="Colour" session={session} colour={node.colour} onChange={(colour) => change({ colour })} />}
       <h4>Connections</h4>

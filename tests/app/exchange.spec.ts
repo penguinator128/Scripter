@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { settingsOf } from '../../src/shared/script/schema';
 import {
-  chooseFile, clickMenu, linesOnPage, makeProject, newFolder, savedFilms, savedScript, savedText, saveTo, startWriting, test,
+  chooseFile, clickMenu, goToRowEnd, linesOnPage, makeProject, newFolder, savedFilms, savedScript, savedText, saveTo,
+  startWriting, test,
 } from '../helpers/app';
 import { readPdf } from '../helpers/read-pdf';
 import { script } from '../helpers/script';
@@ -49,7 +50,7 @@ test('prints the watermark, header, footer and revision on script pages only', a
   await clickMenu(opened, 'View > Panels > Revisions');
   await page.getByRole('button', { name: 'Start a Blue Revision' }).click();
   await page.getByText('Rain.').click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.type(' Wind.');
   await expect(page.locator('.revision-mark')).toHaveCount(1);
   await expect(page.getByText('1 changed line')).toBeVisible();

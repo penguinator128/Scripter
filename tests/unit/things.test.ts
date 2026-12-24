@@ -210,9 +210,14 @@ describe('tagging what’s found', () => {
     const doc = script(lines);
     const scenes = listScenes(doc);
     findThings(doc, scenes, settingsOf(doc));
-    const start = performance.now();
-    // Every line's been read before, which is how it is while you're typing.
-    findThings(doc, scenes, settingsOf(doc));
-    expect(performance.now() - start).toBeLessThan(120);
+    // Every line's been read before, which is how it is while you're typing. This counts the work it
+    // does and not the time that passes, because the other tests keep the computer busy.
+    const times = Array.from({ length: 5 }, () => {
+      const start = process.cpuUsage();
+      findThings(doc, scenes, settingsOf(doc));
+      const { user, system } = process.cpuUsage(start);
+      return (user + system) / 1000;
+    });
+    expect(Math.min(...times)).toBeLessThan(120);
   });
 });

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Portrait } from './Portrait';
 
 export interface MenuChoice {
   name: string;
@@ -6,6 +7,8 @@ export interface MenuChoice {
   detail?: string;
   /** A dot of colour beside it, such as a category's. */
   colour?: string;
+  /** Somebody's picture beside it. Blank shows an outline. */
+  picture?: string;
   /** What it does, or the smaller menu it opens beside it. */
   run?: () => void;
   choices?: MenuChoice[];
@@ -23,19 +26,21 @@ export function PopupMenu(props: {
   label: string;
   x: number;
   y: number;
+  /** Whether it goes above that point instead of under it. */
+  isAbove?: boolean;
   choices: MenuChoice[];
   message?: string;
   onClose: () => void;
 }) {
-  const { x, y, onClose, ...list } = props;
+  const { x, y, isAbove, onClose, ...list } = props;
   const element = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const menu = element.current!;
     const { width, height } = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
-    menu.style.top = `${Math.max(4, Math.min(y, innerHeight - height - 4))}px`;
-  }, [x, y, props.choices.length]);
+    menu.style.top = `${Math.max(4, Math.min(isAbove ? y - height : y, innerHeight - height - 4))}px`;
+  }, [x, y, isAbove, props.choices.length]);
 
   useEffect(() => {
     const closeOutside = (event: Event) => {
@@ -109,7 +114,7 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
   return (
     <div ref={element} className="popup-menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={press}>
       {message && <p>{message}</p>}
-      {choices.map(({ name, detail, colour, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
+      {choices.map(({ name, detail, colour, picture, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
         const isOpen = open?.index === index;
         const button = (
           <button
@@ -132,6 +137,11 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
             {colour ? (
               <span className="with-dot">
                 <span className="dot" style={{ background: colour }} />
+                {name}
+              </span>
+            ) : picture !== undefined ? (
+              <span className="with-dot">
+                <Portrait picture={picture} />
                 {name}
               </span>
             ) : (

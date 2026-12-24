@@ -1,13 +1,14 @@
 import { useCallback } from 'react';
 import { angleChoices, movementChoices, sizeChoices } from '../../shared/cleanup/shot-words';
 import { choiceFor, elementChoices } from '../../shared/script/elements';
-import { findNode } from '../../shared/script/scenes';
-import { lineOf } from '../../shared/script/schema';
+import { characterName, findNode } from '../../shared/script/scenes';
+import { lineOf, textOf } from '../../shared/script/schema';
 import { type ShotField, shotFields } from '../../shared/script/shot-list';
 import { shotsIn } from '../../shared/script/shots';
 import type { App } from '../app';
 import { runEdit } from '../clipboard';
 import { canBeShot, directionMove, markShot, setLine, switchDirection } from '../editor/line-commands';
+import { toneSpot } from '../editor/tone-commands';
 import type { Session } from '../session';
 import { addShotFromScript, linkMenu, rememberChoice } from '../shots';
 import { useStore } from '../store';
@@ -32,6 +33,7 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
   const move = directionMove(doc, menu.line);
   const tagging = tagMenu(app, session);
   const linking = linkMenu(app, session);
+  const speaker = type === 'character' ? characterName(textOf(line)) : '';
 
   const spelling: MenuChoice[] = mistake
     ? [
@@ -106,6 +108,8 @@ export function ScriptMenu({ app, session }: { app: App; session: Session }) {
         tagging
           ? { name: 'Tag Element', ...tagging }
           : { name: 'Tag Element', isOff: true },
+        ...(toneSpot(editor.state) ? [{ name: 'Tone…', run: () => app.run('tone', 'menu') }] : []),
+        ...(speaker ? [{ name: `Open ${speaker}’s Page`, run: () => app.inspect({ kind: 'character', name: speaker }) }] : []),
         {
           name: 'Line Type',
           choices: elementChoices.map(({ choice, name }) => ({

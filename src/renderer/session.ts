@@ -1,8 +1,8 @@
 import type { Node } from 'prosemirror-model';
 import type { SaveResult } from '../shared/bridge';
-import { type FilmDetails, hasDetails } from '../shared/film/details';
+import type { FilmDetails } from '../shared/film/details';
 import {
-  type FilmIndex, filmSettingsOf, newScriptEntry, readIndex, readPart, scriptIn, type ScriptEntry, type Sight, withFilmSettings,
+  type FilmIndex, filmSettingsOf, hasAnything, newScriptEntry, readIndex, readPart, scriptIn, type ScriptEntry, type Sight, withFilmSettings,
   writeIndex, writeScript,
 } from '../shared/film/film';
 import { titleFor } from '../shared/film/names';
@@ -15,8 +15,9 @@ import { isWebsite } from '../shared/platform';
 import type { Preferences } from '../shared/preferences';
 import { count } from '../shared/script/scenes';
 import { settingsOf } from '../shared/script/schema';
-import { hasTitlePage } from '../shared/script/title-page';
+import type { CastView } from './cast-view';
 import { type Pasted, ScriptEditor, type ScriptMenu } from './editor/script-editor';
+import type { ToneReach } from './editor/tone-commands';
 import type { Inspected } from './inspected';
 import { type ItemView, startingItemView } from './item-view';
 import { addPictures, pictureBytes } from './pictures';
@@ -45,6 +46,14 @@ export class Session {
   readonly shotToShow = new Store<{ id: string; writeIn?: PanelName } | null>(null);
   /** How the Elements panel is showing things. It's kept here while another tab's in front. */
   readonly itemView = new Store<ItemView>(startingItemView);
+  /** Which part of the Characters panel is showing. */
+  readonly castView = new Store<CastView>('characters');
+  /** The node board that's open, by its ID. */
+  readonly board = new Store('');
+  /** A node to pick and bring into view, once the board's in front. */
+  readonly nodeToShow = new Store<string | null>(null);
+  /** Set while there's a small box beside the script for saying how something's said. */
+  readonly toneBox = new Store<{ reach: ToneReach; writeIn?: 'above' | 'below' } | null>(null);
   /** Called when you've pasted something that could be formatted. */
   onRoughPaste: (pasted: Pasted) => void = () => {};
   /** Panels with something typed but not yet passed on add themselves here. */
@@ -144,11 +153,8 @@ export class Session {
 
   /** True when there's nothing here to lose. */
   get isEmpty(): boolean {
-    const { doc } = this.editor;
     const { scripts, references } = this.index.value;
-    const { titlePage, details } = settingsOf(doc);
-    const isBlank = !doc.textContent.trim() && doc.childCount === 1 && !doc.child(0).isAtom;
-    return isBlank && scripts.length === 1 && references.length === 0 && !hasTitlePage(titlePage) && !hasDetails(details);
+    return scripts.length === 1 && references.length === 0 && !hasAnything(this.editor.doc);
   }
 
   /** Passes on anything half-typed in a panel, such as a synopsis. */

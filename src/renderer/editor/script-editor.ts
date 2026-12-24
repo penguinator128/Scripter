@@ -19,6 +19,7 @@ import { choiceFor, type ElementChoice, type Extension } from '../../shared/scri
 import type { Layout } from '../../shared/script/layout';
 import { headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
 import { filmSettings, lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
+import { listTones } from '../../shared/script/tones';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
 import { dispatchAlone } from './one-step';
@@ -298,6 +299,12 @@ export class ScriptEditor {
   showWords({ from, to }: { from: number; to: number }): void {
     this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, from, to)));
     this.#scrollToSelection('center');
+  }
+
+  /** Puts the cursor where a tone note starts. */
+  goToTone(id: string): void {
+    const tone = listTones(this.doc).find((one) => one.id === id);
+    if (tone) this.apply(this.state.tr.setSelection(TextSelection.create(this.doc, tone.from)));
   }
 
   /** Lights up some lines and brings them into view, without moving your cursor. */

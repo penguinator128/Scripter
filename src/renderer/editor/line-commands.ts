@@ -11,6 +11,7 @@ import { lineOf, newLine, settingsOf, textOf } from '../../shared/script/schema'
 import type { ShotCells } from '../../shared/script/shot-list';
 import { changeCells, gatherShots } from '../../shared/script/shots';
 import { applyCleanup } from './cleanup-commands';
+import { renamePages } from './people-commands';
 import { mistakesIn } from './plugins/spelling';
 import { changeElement } from './typing';
 
@@ -65,9 +66,14 @@ export function setLine(state: EditorState, id: string, choice: ElementChoice): 
   return tr;
 }
 
-/** Uses another name everywhere a character speaks or a place is a heading, and on your node boards. */
+/**
+ * Uses another name everywhere a character speaks or a place is a heading, and on your node boards.
+ * What you've written about them goes along.
+ */
 export function rename(state: EditorState, what: 'character' | 'location', from: string, to: string): Transaction | null {
   const { tr } = state;
+  if (from === to) return null;
+  renamePages(tr, what, from, to);
   changeWords(tr, (line) => {
     const { type } = lineOf(line);
     const text = textOf(line);

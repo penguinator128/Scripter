@@ -3,7 +3,7 @@ import { settingsOf } from '../../src/shared/script/schema';
 import { columnsIn, shotColours } from '../../src/shared/script/shot-list';
 import { shotsIn } from '../../src/shared/script/shots';
 import {
-  clickMenu, goHome, goToRowEnd, linesOnPage, makeProject, newScript, type OpenApp, press, savedScript, test,
+  clickMenu, goHome, goToRowEnd, linesOnPage, makeProject, newScript, type OpenApp, press, savedScript, smallPicture, test,
 } from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 
@@ -73,9 +73,7 @@ test('columns can be added, made, renamed, moved, removed and kept as a layout',
   await list.getByLabel('Travel, shot 2').fill('45');
   await list.getByLabel('Weather, shot 1').fill('Overcast');
   await expect(list.locator('tfoot td').nth(usual.length + 4)).toHaveText('2 h 15 min');
-  await list.getByLabel('Picture, Costume photo for shot 1').setInputFiles({
-    name: 'coat.png', mimeType: 'image/png', buffer: Buffer.from(await smallPicture(opened), 'base64'),
-  });
+  await list.getByLabel('Picture, Costume photo for shot 1').setInputFiles(await smallPicture(opened, 'coat.png'));
   await expect(list.getByRole('img', { name: 'Costume photo for shot 1' })).toBeVisible();
 
   await headings.getByText('Notes').click();
@@ -123,16 +121,6 @@ test('columns can be added, made, renamed, moved, removed and kept as a layout',
   await choose(opened, 'Layouts', 'Harbour days');
   await expect(headings).toHaveText([...mine.slice(0, -1), 'Weather', 'Costume photo']);
 });
-
-/** A small picture, made in the page. */
-const smallPicture = ({ page }: OpenApp) =>
-  page.evaluate(() => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 18 });
-    const pen = canvas.getContext('2d')!;
-    pen.fillStyle = '#c33';
-    pen.fillRect(0, 0, 32, 18);
-    return canvas.toDataURL('image/png').split(',')[1]!;
-  });
 
 test('every drop-down takes your own words, and offers them from then on', async ({ openFile }) => {
   const opened = await openHarbour(openFile);
@@ -333,9 +321,7 @@ test('the storyboard has a card for each shot, with a sketch you can undo and a 
   await expect(board).toContainText('1 of 2 shots with a picture');
 
   // A picture from your files, then drawing on top of it.
-  await board.getByLabel('Add a picture to shot 2').setInputFiles({
-    name: 'thermos.png', mimeType: 'image/png', buffer: Buffer.from(await smallPicture(opened), 'base64'),
-  });
+  await board.getByLabel('Add a picture to shot 2').setInputFiles(await smallPicture(opened, 'thermos.png'));
   await expect(board).toContainText('2 of 2 shots with a picture');
   await expect.poll(async () => (await shots(opened)).map(({ cells }) => cells.frame)).toEqual([expect.stringMatching(/\.png$/), expect.stringMatching(/\.(png|jpg)$/)]);
 

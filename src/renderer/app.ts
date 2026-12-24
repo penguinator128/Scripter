@@ -32,6 +32,7 @@ import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
 import { wordsToLink } from './editor/shot-commands';
 import { wordsToTag } from './editor/tag-commands';
+import { toneSpot } from './editor/tone-commands';
 import type { Pasted } from './editor/script-editor';
 import type { Inspected } from './inspected';
 import { commandFor } from './keys';
@@ -47,6 +48,7 @@ export type Dialog =
   | { kind: 'categories' }
   | { kind: 'column'; column?: Column }
   | { kind: 'sketch'; shot: string }
+  | { kind: 'picture'; title: string; pictures: string[]; picture: string }
   | { kind: 'restore-backup'; isFromSettings?: boolean }
   | { kind: 'save-workspace'; isFromSettings?: boolean }
   | { kind: 'cleanup'; pasted?: Pasted }
@@ -83,6 +85,15 @@ export interface Notice {
   action?: { name: string; run: () => void };
 }
 
+/** A list open at the cursor: kinds of line, categories to tag some words with, or who's in the scene. */
+export interface QuickMenu {
+  kind: 'line-type' | 'tag' | 'link' | 'people';
+  x: number;
+  y: number;
+  /** Whether it's above that place instead of under it. */
+  isAbove?: boolean;
+}
+
 /** Where an imported script goes. */
 type ImportPlace = 'film' | 'script' | 'reference';
 
@@ -109,8 +120,7 @@ export class App {
   readonly isFocused = new Store(false);
   /** What's switched on right now, so buttons for it stay lit. */
   readonly ticked = new Store<ReadonlySet<Command>>(new Set());
-  /** A list open at the cursor: kinds of line, or categories to tag some words with. */
-  readonly quickMenu = new Store<{ kind: 'line-type' | 'tag' | 'link'; x: number; y: number } | null>(null);
+  readonly quickMenu = new Store<QuickMenu | null>(null);
   /** The sketch pad while it's open, so Undo and Redo work on what you're drawing. */
   sketchPad: { undo: () => void; redo: () => void } | null = null;
   /** The group of panels that has the whole window to itself for now, by its ID. */
@@ -930,7 +940,7 @@ export class App {
   }
 
   /** Opens a short list at your cursor, so your hands stay on the keyboard. */
-  #openQuickMenu(kind: 'line-type' | 'tag' | 'link'): void {
+  #openQuickMenu(kind: QuickMenu['kind']): void {
     this.#showScriptPanel();
     const { view, state } = this.session.value!.editor;
     const { left, bottom } = view.coordsAtPos(state.selection.head);
@@ -1084,6 +1094,15 @@ export class App {
       case 'auto-tag':
         this.changePreferences({ folded: preferences.folded.filter((name) => name !== 'auto-tag-list') });
         return this.inspect({ kind: 'auto-tag' });
+      case 'scene-characters':
+        if (scene) return this.#openQuickMenu('people');
+        this.say('Put the cursor in a scene first.');
+        return editor.focus();
+      case 'tone':
+        this.#showScriptPanel();
+        if (toneSpot(editor.state)) return session.toneBox.set({ reach: 'here', writeIn: 'above' });
+        this.say('Click in what somebody says first, or on their name.');
+        return editor.focus();
       case 'add-shot':
         this.#showScriptPanel();
         return addShotFromScript(this, session);

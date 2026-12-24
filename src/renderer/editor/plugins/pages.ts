@@ -3,9 +3,10 @@ import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { unnamedSpeakers } from '../../../shared/checks/missing';
 import { elementChoices, choiceFor } from '../../../shared/script/elements';
-import { continuedCue, type Layout, layOut, more, type PageBreak } from '../../../shared/script/layout';
+import { characterWidth, continuedCue, type Layout, layOut, margins, more, type PageBreak, rowHeight } from '../../../shared/script/layout';
 import { eachLine } from '../../../shared/script/scenes';
 import { lineOf, type RevisionColour, settingsOf, textOf } from '../../../shared/script/schema';
+import { type PlacedTone, placeTones, tickSize, toneRise } from '../../../shared/script/tones';
 import { keepTogether } from '../../../shared/script/wrap';
 import { highlightAll, type Highlight, updateHighlights } from './line-decorations';
 
@@ -100,6 +101,7 @@ function drawPages(doc: Node): PagesState {
       if (colour) decorations.push(drawMark(pos + 1, colour));
     });
   }
+  for (const tone of placeTones(doc, layout)) decorations.push(drawTone(tone, layout));
   const unnamed = new Set(unnamedSpeakers(doc).map(({ id }) => id));
   if (unnamed.size > 0) {
     eachLine(doc, (line, pos) => {
@@ -126,6 +128,52 @@ function drawMark(pos: number, colour: RevisionColour): Decoration {
       return mark;
     },
     { side: -2, marks: [], ignoreSelection: true, key: `revision|${colour}` },
+  );
+}
+
+/**
+ * A tone note, exactly where the PDF has it. It's measured from the top of the line it's about, so any
+ * page breaks between the two are added on.
+ */
+function drawTone({ id, side, at, rows, tick }: PlacedTone, { breaks }: Layout): Decoration {
+  const above = breaks.filter(({ pos, inside }) => inside && pos > at.pos && pos <= at.pos + 1 + at.from);
+  const skipped = above.reduce((total, one) => total + one.emptyRows + Number(one.hasMore) + Number(one.speaker !== null), 0);
+  const left = margins.left + at.column * characterWidth;
+  const top = margins.top + (at.y - at.row) * rowHeight;
+  const place = ({ style }: HTMLElement, x: number, y: number) => {
+    style.setProperty('--x', (x - left).toFixed(2));
+    style.setProperty('--y', (y - top).toFixed(2));
+  };
+  return Decoration.widget(
+    at.pos + 1,
+    () => {
+      const note = document.createElement('span');
+      note.className = 'tone-note';
+      note.dataset.note = id;
+      note.dataset.side = side;
+      note.style.setProperty('--breaks', String(above.length));
+      note.style.setProperty('--skipped', String(skipped));
+      for (const { text, x, y } of rows) {
+        const row = document.createElement('span');
+        row.textContent = text;
+        place(row, x, y - toneRise);
+        note.append(row);
+      }
+      if (tick) {
+        const mark = document.createElement('i');
+        mark.style.setProperty('--wide', String(tickSize.width));
+        mark.style.setProperty('--tall', String(tickSize.height));
+        place(mark, tick.x, tick.y);
+        note.append(mark);
+      }
+      return note;
+    },
+    {
+      side: -2,
+      marks: [],
+      ignoreSelection: true,
+      key: JSON.stringify([id, side, left, top, above.length, skipped, rows, tick]),
+    },
   );
 }
 

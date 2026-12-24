@@ -1,15 +1,12 @@
 import type { Node } from 'prosemirror-model';
 import { characterName, eachLine, listScenes, type Scene } from './scenes';
-import { layOut, margins, papers, type PaperSize, rowHeight, type Span } from './layout';
+import { baseline, characterWidth, layOut, margins, papers, type PaperSize, rowHeight, type Span } from './layout';
 import { capitals } from './elements';
 import { lineOf, type RevisionColour, schema, settingsOf, textOf } from './schema';
 import { artOf, creditLinesOf, type TitlePage } from './title-page';
+import { placeTones, tickSize, toneColour, toneSize, writeTonesOut } from './tones';
 import { columns, wrap } from './wrap';
 
-/** How wide every Courier Prime character is at 12 point, in points. */
-export const characterWidth = (12 * 1228) / 2048;
-/** From the top of a row down to the line the letters sit on. */
-export const baseline = 8.64;
 const headerY = 36;
 const footerFromBottom = 36;
 const footerSize = 9;
@@ -80,14 +77,21 @@ export interface ExportOptions {
   titlePage: boolean;
   /** Null for the whole script. */
   sceneIds: string[] | null;
+  /** How tone notes are printed. Tiny ones never move a page break, and ordinary lines can. */
+  tones?: ToneStyle;
 }
+
+export const toneStyles = { tiny: 'Tiny and grey', lines: 'As parentheticals', none: 'Left out' } as const;
+export type ToneStyle = keyof typeof toneStyles;
 
 export interface Sheets {
   paper: PaperSize;
   sheets: Sheet[];
 }
 
-export function makeSheets(doc: Node, options: ExportOptions): Sheets {
+export function makeSheets(script: Node, options: ExportOptions): Sheets {
+  const { tones = 'tiny' } = options;
+  const doc = tones === 'lines' ? writeTonesOut(script) : script;
   const settings = settingsOf(doc);
   const paper = papers[settings.paper];
   const sheets: Sheet[] = [];
@@ -95,7 +99,9 @@ export function makeSheets(doc: Node, options: ExportOptions): Sheets {
 
   // Chosen scenes keep the numbers they have in the full script.
   const numbers = new Map(listScenes(doc).map(({ id, number }) => [id, number]));
-  const layout = layOut(options.sceneIds ? onlyScenes(doc, options.sceneIds) : doc, { numbers });
+  const printed = options.sceneIds ? onlyScenes(doc, options.sceneIds) : doc;
+  const layout = layOut(printed, { numbers });
+  const notes = tones === 'tiny' ? placeTones(printed, layout) : [];
   const right = paper.width - margins.right;
   const plain = (text: string): Span[] => [{ text, bold: false, italic: false, underline: false }];
 
@@ -123,6 +129,11 @@ export function makeSheets(doc: Node, options: ExportOptions): Sheets {
         sheet.texts.push({ x: margins.left / 2, y: top, spans: plain(sceneNumber) });
         sheet.texts.push({ x: right + 18, y: top, spans: plain(sceneNumber) });
       }
+    }
+    for (const { page: on, rows, tick } of notes) {
+      if (on !== page) continue;
+      for (const { text, x, y } of rows) sheet.texts.push({ x, y, spans: plain(text), size: toneSize, colour: toneColour });
+      if (tick) sheet.boxes.push({ ...tick, ...tickSize, fill: toneColour });
     }
     const pageNumber = page > 1 ? `${layout.labels[page - 1]}.` : '';
     const room = Math.floor((right - margins.left) / characterWidth);

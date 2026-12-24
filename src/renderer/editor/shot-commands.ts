@@ -6,7 +6,7 @@ import type { ShotList } from '../../shared/script/shot-list';
 import { linksInLine } from '../../shared/script/shot-links';
 import { addShot, couldLink, linesIn, newShot, type Place, placeShot, removeShot, type Shot, shotsIn } from '../../shared/script/shots';
 import { newId } from '../../shared/id';
-import { unmarked } from './plugins/revisions';
+import { quietly } from './plugins/revisions';
 
 /** Some words in one line. */
 export interface Words {
@@ -14,8 +14,6 @@ export interface Words {
   to: number;
 }
 
-/** What goes with what isn't part of the writing, so it's never marked as a revision. */
-const quietly = (tr: Transaction) => tr.setMeta(unmarked, true);
 const setList = (tr: Transaction, list: ShotList) => tr.setDocAttribute('shotList', list);
 const mark = (id: string) => schema.marks.shot.create({ id });
 

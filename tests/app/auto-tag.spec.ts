@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { settingsOf } from '../../src/shared/script/schema';
 import { tagsIn } from '../../src/shared/script/tags';
-import { clickMenu, linesOnPage, makeProject, type OpenApp, paste, press, savedScript, test } from '../helpers/app';
+import { clickMenu, goToRowEnd, linesOnPage, makeProject, type OpenApp, paste, press, savedScript, test } from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 
 const wharf: TestLine[] = [
@@ -96,7 +96,7 @@ test('tagging as you write waits until you leave the line, and Undo is the last 
   await expect(tagged(opened)).toHaveCount(0);
 
   await line(opened, 'A gull taps').click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.press('Enter');
   await page.keyboard.type('She opens a blue suitcase.');
   await expect(tagged(opened)).toHaveCount(0);
@@ -109,7 +109,7 @@ test('tagging as you write waits until you leave the line, and Undo is the last 
   await expect(line(opened, 'She opens a blue suitcase.')).toBeVisible();
   // It stays off, whatever else is written there.
   await line(opened, 'She opens a blue suitcase.').click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.type(' Empty.');
   await line(opened, 'EXT. WHARF').click();
   await page.waitForTimeout(150);
@@ -117,7 +117,7 @@ test('tagging as you write waits until you leave the line, and Undo is the last 
 
   // Something pasted is tagged once you do something else, so there's time to take it back.
   await line(opened, 'Empty.').click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.press('Enter');
   await paste(opened, 'A kite.\nA lighthouse keeper’s lantern.');
   await expect(line(opened, 'A kite.')).toBeVisible();
@@ -129,7 +129,7 @@ test('tagging as you write waits until you leave the line, and Undo is the last 
 
   await part.getByLabel('Tag as I write').uncheck();
   await line(opened, 'A kite.').click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.type(' And a violin.');
   await line(opened, 'EXT. WHARF').click();
   await page.waitForTimeout(150);

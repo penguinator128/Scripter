@@ -918,7 +918,7 @@ input.project-name {
   padding: 0 0.6rem;
 }
 .tools select {
-  width: 10.8rem;
+  width: 11.8rem;
   height: 2.4rem;
 }
 .tools .divider {
@@ -1223,6 +1223,7 @@ input.project-name {
 .shots-body,
 .storyboard-body,
 .elements-body,
+.characters-body,
 .board-body,
 .beside-body {
   padding: 0;
@@ -1564,7 +1565,7 @@ input.project-name {
   justify-content: center;
   padding: 0.6rem;
 }
-.shot-table td > .link {
+.shots:not(.elements) td > .link {
   margin: 0.4rem 0.5rem;
 }
 /* What a drop-down says in a table is only the short name. The real one lies over it, unseen. */
@@ -1623,10 +1624,12 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   z-index: 2;
 }
 .shot-table thead th {
-  padding: 0;
   white-space: nowrap;
 }
-.shot-table thead th:nth-child(2) {
+.shots:not(.elements) thead th {
+  padding: 0;
+}
+.shots:not(.elements) thead th:nth-child(2) {
   padding: calc(0.5rem + 1px) calc(0.6rem + 1px);
 }
 .shot-table .heading {
@@ -2005,7 +2008,8 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   margin-right: 0.6rem;
 }
 .elements .picture-box {
-  padding: 0.3rem;
+  justify-content: center;
+  padding: 0.4rem 0.3rem;
   font-size: var(--small);
 }
 .elements .picture-box img {
@@ -2394,6 +2398,354 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
+/* Characters and locations */
+
+.portrait {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--field);
+  color: var(--quiet-text);
+}
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.popup-menu .portrait {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.cast {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.cast > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  padding: 0.4rem 0.6rem;
+}
+.cast-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.6rem 0.8rem 1.2rem;
+}
+.cast-list h4 {
+  margin: 1.4rem 0 0.6rem;
+  color: var(--quiet-text);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  height: 100%;
+  min-height: 5.6rem;
+  padding: 0.6rem 0.8rem;
+  border-color: var(--divider);
+  background: var(--bar);
+  text-align: left;
+}
+.card-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.card-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-words small {
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.card[aria-current] {
+  border-color: var(--accent);
+}
+.photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 6.6rem;
+  height: 4.4rem;
+  border-radius: 0.3rem;
+  background: var(--field);
+  color: var(--quiet-text);
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.map-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--bar);
+  cursor: grab;
+}
+.map-card.away {
+  border-style: dashed;
+}
+.map-card[aria-current] {
+  border-color: var(--accent);
+}
+.map-card:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.map-card .portrait {
+  width: 40px;
+  height: 40px;
+}
+.map-card > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.map-card > div > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-card > div > span {
+  color: var(--quiet-text);
+  font-size: 11px;
+}
+.map-label,
+.label-box {
+  position: absolute;
+  translate: -50% -50%;
+}
+.map-label {
+  overflow: hidden;
+  max-width: 240px;
+  padding: 0 7px;
+  border-color: var(--edge);
+  border-radius: 9px;
+  background: var(--panel);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+}
+.map-label.blank {
+  padding: 0 5px;
+  color: var(--quiet-text);
+}
+.label-box {
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--panel);
+}
+.label-box input {
+  width: 170px;
+}
+.map-hint {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  color: var(--quiet-text);
+  text-align: center;
+  pointer-events: none;
+}
+.character-node:has(.portrait) > :is(.node-text, .node-synopsis) {
+  margin-right: 46px;
+}
+.character-node .portrait {
+  position: absolute;
+  top: calc(50% - 20px);
+  right: 12px;
+  width: 40px;
+  height: 40px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.inspector .name-box {
+  margin-left: -0.6rem;
+  border-color: transparent;
+  background: none;
+  font-size: calc(1.4rem * var(--words, 1));
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.inspector .name-box:hover {
+  border-color: var(--edge);
+}
+.inspector .name-box:focus {
+  background: var(--field);
+}
+.portrait-box .picture-picker img {
+  width: 9.6rem;
+  height: 9.6rem;
+  object-fit: cover;
+}
+.portrait-box .picture-box .picture-picker:has(img) {
+  flex: none;
+}
+.long-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.long-box > label {
+  color: var(--quiet-text);
+}
+.own-box > .tiny {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 0.6rem;
+}
+.relationship {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.2rem 0.4rem;
+}
+.relationship > .link {
+  justify-self: start;
+}
+.relationship > input {
+  grid-column: 1 / -1;
+}
+.tone-list {
+  margin: 0.4rem 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.tone-list li {
+  position: relative;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 2px solid var(--edge);
+}
+.tone-list li::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 0.4rem);
+  left: calc(-0.4rem - 1px);
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.tone-list button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+  white-space: normal;
+}
+.scene-lines > .link {
+  margin-top: 0.6rem;
+  text-align: left;
+  white-space: normal;
+}
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr));
+  gap: 0.6rem;
+}
+.photos figure {
+  position: relative;
+  margin: 0;
+}
+.photos figure > button:first-child {
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  aspect-ratio: 3 / 2;
+}
+.photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photos .tiny {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.8rem;
+  background: var(--panel);
+}
+.photos .picture-picker {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+}
+.dialog.pictures {
+  width: 100rem;
+}
+.dialog.pictures > img {
+  min-height: 0;
+  object-fit: contain;
+}
+.tone-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 19rem;
+  padding: 0.5rem 0.7rem 0.7rem;
+}
+.tone-box header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.tone-box header > .quiet {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tone-field {
+  display: grid;
+  grid-template-columns: 4.4rem 1fr;
+  align-items: center;
+}
+.tone-field > label {
+  color: var(--quiet-text);
+}
+.tone-field > input {
+  min-width: 0;
+}
+::highlight(tone) {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
 .order-question {
   display: flex;
   flex-direction: column;
@@ -2596,6 +2948,13 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .inspector-part > h4 {
   margin-bottom: 0.6rem;
+}
+.inspector .group {
+  flex-wrap: wrap;
+}
+.inspector .group button {
+  flex: 1;
+  padding-inline: 0.4rem;
 }
 .inspector-part > h4 .fold {
   display: flex;
@@ -2822,11 +3181,21 @@ legend {
   border-color: transparent;
   color: inherit;
 }
+.status-bar .with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.status-bar .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
 
 /* Small lists that float over the script */
 
 .popup-menu,
-.suggestions {
+.suggestions,
+.tone-box {
   position: fixed;
   z-index: 10;
   min-width: 12rem;
@@ -2843,6 +3212,7 @@ legend {
 }
 .popup-menu button {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 2rem;
   border-color: transparent;

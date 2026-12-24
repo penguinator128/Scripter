@@ -18,6 +18,8 @@ import { FilmPage } from './FilmPage';
 import { formatDay } from './format';
 import { HomeScreen } from './HomeScreen';
 import { MenuBar } from './MenuBar';
+import { sceneMenu } from './people-parts';
+import { PicturesDialog } from './PicturesDialog';
 import { PopupMenu } from './PopupMenu';
 import { SettingsDialog } from './settings/SettingsDialog';
 import { SideBySideDialog } from './SideBySideDialog';
@@ -117,7 +119,7 @@ function QuickMenu({ app, session }: { app: App; session: Session }) {
     session.editor.focus();
   }, [app, session]);
   if (!menu) return null;
-  const { kind, x, y } = menu;
+  const { kind, x, y, isAbove } = menu;
   if (kind === 'tag') {
     const tagging = tagMenu(app, session);
     return tagging && <PopupMenu label="Tag Element" x={x} y={y} onClose={close} {...tagging} />;
@@ -126,6 +128,7 @@ function QuickMenu({ app, session }: { app: App; session: Session }) {
     const linking = linkMenu(app, session);
     return linking && <PopupMenu label="Link to Shot" x={x} y={y} onClose={close} {...linking} />;
   }
+  if (kind === 'people') return <PopupMenu label="Characters in This Scene" x={x} y={y} isAbove={isAbove} onClose={close} {...sceneMenu(app, session)} />;
   return (
     <PopupMenu
       label="Line Type"
@@ -171,6 +174,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <ColumnDialog app={app} session={session} column={dialog.column} onClose={close} />;
     case 'sketch':
       return session && <SketchDialog app={app} session={session} id={dialog.shot} onClose={close} />;
+    case 'picture':
+      return <PicturesDialog {...dialog} onClose={close} />;
     case 'cleanup':
       return session && <CleanupDialog app={app} session={session} pasted={dialog.pasted} onClose={close} />;
     case 'save-workspace':

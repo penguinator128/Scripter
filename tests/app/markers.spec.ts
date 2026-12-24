@@ -1,7 +1,9 @@
 import { expect, type Locator } from '@playwright/test';
 import { lineOf } from '../../src/shared/script/schema';
 import { linesIn, shotsIn } from '../../src/shared/script/shots';
-import { clickMenu, linesOnPage, makeProject, type OpenApp, press, savedScript, selectWords, test } from '../helpers/app';
+import {
+  clickMenu, goToRowEnd, goToRowStart, linesOnPage, makeProject, type OpenApp, press, savedScript, selectWords, test,
+} from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 
 const harbour: TestLine[] = [
@@ -119,9 +121,9 @@ test('overlapping shots sit side by side, and a click opens the shot', async ({ 
 
   // A new line in the middle of what a shot covers is part of it too.
   await line(opened, 'EDIE').click();
-  await page.keyboard.press('Home');
+  await goToRowStart(opened);
   await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.press('Enter');
   await page.keyboard.type('Rain.');
   await expect.poll(async () => (await covered(opened))[0]).toEqual([
@@ -159,7 +161,8 @@ test('shots and words can be dragged between the script, the shot list and the s
   const dragWords = async (to: { x: number; y: number }) => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    // Starting too fast would select something else instead.
+    // Starting too fast would select something else instead. A Mac waits for the button to be held.
+    await page.waitForTimeout(250);
     await page.mouse.move(from.x - 6, from.y, { steps: 3 });
     await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
     await page.mouse.move(to.x, to.y, { steps: 4 });

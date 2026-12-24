@@ -41,8 +41,8 @@ test('the Inspector shows all about whatever you click', async ({ openFile }) =>
   // Somebody speaking, then everything they say.
   await line('Forty one').click();
   await expect(part(opened, 'Character')).toContainText('Lines in this scene');
-  await part(opened, 'Character').getByRole('button', { name: 'Everything ROSE Says' }).click();
-  await part(opened, 'Character').getByRole('button', { name: 'Hello?' }).click();
+  await part(opened, 'Character').getByRole('button', { name: 'Open Their Page' }).click();
+  await part(opened, 'Everything They Say').getByRole('button', { name: 'Hello?' }).click();
   await expect(page.locator('.status-bar')).toContainText('Scene 2');
   await expect(part(opened, 'Scene')).toContainText('2. EXT. LANE - DAY');
   await part(opened, 'Scene').getByRole('button', { name: 'LANE' }).click();

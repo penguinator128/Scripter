@@ -1,6 +1,7 @@
 import { type Node, Schema } from 'prosemirror-model';
 import { emptyDetails, type FilmDetails } from '../film/details';
 import { type Item, type ItemCategory, startingCategories } from '../film/items';
+import type { Person, PersonField, Place, Relationship } from '../film/people';
 import { newId } from '../id';
 import type { ElementType } from './elements';
 import { type Board, firstBoards } from './board';
@@ -83,13 +84,21 @@ export interface ScriptSettings {
   itemCategories: ItemCategory[];
   /** The shape of the picture, such as 16:9. */
   frameShape: string;
+  /** What you've written about the characters, the boxes you've added for them, and how they're connected. */
+  people: Person[];
+  personFields: PersonField[];
+  relationships: Relationship[];
+  /** What you've written about the places in your headings. */
+  places: Place[];
 }
 
 /**
  * The settings that belong to the whole film. They're with whichever script is open, so Undo covers
  * them, but they're saved once, so every script in the film shares them.
  */
-export const filmSettings = ['details', 'ignored', 'items', 'itemCategories', 'frameShape'] as const satisfies (keyof ScriptSettings)[];
+export const filmSettings = [
+  'details', 'ignored', 'items', 'itemCategories', 'frameShape', 'people', 'personFields', 'relationships', 'places',
+] as const satisfies (keyof ScriptSettings)[];
 export type FilmSettings = Pick<ScriptSettings, (typeof filmSettings)[number]>;
 
 export interface LineAttributes {
@@ -130,6 +139,10 @@ export const schema = new Schema({
         items: { default: [] },
         itemCategories: { default: startingCategories },
         frameShape: { default: usualFrame, validate: 'string' },
+        people: { default: [] },
+        personFields: { default: [] },
+        relationships: { default: [] },
+        places: { default: [] },
       },
     },
     line: {
@@ -250,6 +263,25 @@ export const schema = new Schema({
       excludes: '',
       parseDOM: [{ tag: 'span[data-shot]', getAttrs: (element) => ({ id: element.dataset.shot }) }],
       toDOM: (mark) => ['span', { 'data-shot': mark.attrs.id }, 0],
+    },
+    /**
+     * How some words in a speech are said, such as (getting quieter). It's kept with the words, and
+     * drawn tiny above or below them. One can be inside another, so the tone can change partway.
+     */
+    tone: {
+      attrs: {
+        id: { validate: 'string' },
+        above: { default: '', validate: 'string' },
+        below: { default: '', validate: 'string' },
+      },
+      excludes: '',
+      parseDOM: [
+        {
+          tag: 'span[data-tone]',
+          getAttrs: ({ dataset }) => ({ id: dataset.tone, above: dataset.above ?? '', below: dataset.below ?? '' }),
+        },
+      ],
+      toDOM: ({ attrs: { id, above, below } }) => ['span', { 'data-tone': id, 'data-above': above, 'data-below': below }, 0],
     },
   },
 });

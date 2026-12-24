@@ -44,6 +44,7 @@ const simple = {
 
   'choose-element': { group: 'Line Types', name: 'Choose Line Type', hint: 'Say what kind of line this is', shortcut: 'CmdOrCtrl+K' },
   direction: { group: 'Line Types', name: 'Switch (Pause) Position', hint: 'Move words in brackets, such as (pause), into the speech or out to the far left' },
+  tone: { group: 'Line Types', name: 'Tone', hint: 'Say how some words are said, in tiny grey brackets above or below them', shortcut: 'CmdOrCtrl+Alt+T' },
   dual: { group: 'Line Types', name: 'Dual Dialogue', hint: 'Put two speeches side by side, or split them again', shortcut: 'CmdOrCtrl+D' },
 
   'add-scene': { group: 'Scenes', name: 'Add Scene', hint: 'Add a scene after this one', shortcut: 'CmdOrCtrl+Shift+N' },
@@ -60,6 +61,7 @@ const simple = {
 
   'tag-element': { group: 'Elements', name: 'Tag Element', hint: 'Put the words you’ve selected on the list of things your film needs', shortcut: 'CmdOrCtrl+Shift+E' },
   'auto-tag': { group: 'Elements', name: 'Auto Tag', hint: 'Find the props, costumes, weather and so on in your script, and tag them all at once' },
+  'scene-characters': { group: 'Scenes', name: 'Characters in This Scene', hint: 'Who’s in the scene you’re on. Choose one to open their page.' },
   'show-tags': { group: 'Elements', name: 'Tag Colours', hint: 'Colour the words you’ve tagged. Only on screen.' },
   'export-elements': { group: 'Elements', name: 'Export Elements', hint: 'An element list, a packing checklist or breakdown sheets, as a PDF or a spreadsheet' },
 

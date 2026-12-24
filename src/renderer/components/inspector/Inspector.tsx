@@ -10,13 +10,16 @@ import type { Inspected } from '../../inspected';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { useItems } from '../item-parts';
+import { useCast } from '../people-parts';
 import { useShots } from '../shot-parts';
 import { AutoTagList, AutoTagSection } from './AutoTag';
 import { FrameSection, LinkSection, nodeName, NodeSection, useBoard } from './BoardSections';
+import { CharacterPage } from './CharacterPage';
 import { ItemSection } from './ItemSection';
 import { LineSection, SeveralLines } from './LineSection';
+import { LocationPage } from './LocationPage';
 import { Overview } from './Overview';
-import { CharacterSection, LocationSection } from './PeopleSections';
+import { CharacterSection } from './PeopleSections';
 import { SceneSection } from './SceneSection';
 import { ShotSection } from './ShotSection';
 
@@ -32,6 +35,7 @@ export function Inspector({ app, session }: PartProps) {
   const board = useBoard(session, 'board' in inspected ? inspected.board : null);
   const { shots } = useShots({ app, session });
   const { items } = useItems(session);
+  const { cast, locations } = useCast(session);
   const shared = { app, session };
 
   // Anything that's since been deleted leaves the Inspector following the cursor.
@@ -71,18 +75,32 @@ export function Inspector({ app, session }: PartProps) {
     case 'item': {
       const item = items.find(({ id, same }) => id === inspected.id || same.includes(inspected.id));
       if (!item) break;
-      return (
+      const person = cast.find(({ about }) => about.name === item.person);
+      return person ? (
+        <Parts {...shared} path={[[person.name]]}>
+          <CharacterPage key={person.name} {...shared} character={person} />
+        </Parts>
+      ) : (
         <Parts {...shared} path={[[item.name || 'Element']]}>
           <ItemSection key={`item ${item.id}`} {...shared} item={item} />
         </Parts>
       );
     }
-    case 'character':
-    case 'location': {
-      const Part = inspected.kind === 'character' ? CharacterSection : LocationSection;
+    case 'character': {
+      const character = cast.find(({ name }) => name === inspected.name);
+      if (!character) break;
       return (
-        <Parts {...shared} path={[[inspected.name]]}>
-          <Part key={inspected.name} {...shared} name={inspected.name} />
+        <Parts {...shared} path={[[character.name]]}>
+          <CharacterPage key={character.name} {...shared} character={character} />
+        </Parts>
+      );
+    }
+    case 'location': {
+      const location = locations.find(({ name }) => name === inspected.name);
+      if (!location) break;
+      return (
+        <Parts {...shared} path={[[location.name]]}>
+          <LocationPage key={location.name} {...shared} location={location} />
         </Parts>
       );
     }
@@ -91,13 +109,13 @@ export function Inspector({ app, session }: PartProps) {
       if (!board || !node) break;
       const scene = node.kind === 'scene' ? scenes.find(({ id }) => id === node.link) : undefined;
       const shot = node.kind === 'shot' ? shots.find(({ line }) => line !== null && line === node.link) : undefined;
-      const name = node.kind === 'character' ? characterName(node.text) : '';
+      const person = node.kind === 'character' ? cast.find(({ name }) => name === characterName(node.text)) : undefined;
       return (
         <Parts {...shared} path={[[board.name], [nodeName(node, scenes)]]}>
           <NodeSection key={node.id} {...shared} board={board} node={node} />
           {scene && <SceneSection key={`scene ${scene.id}`} {...shared} scene={scene} />}
           {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}
-          {name && scenes.some(({ characters }) => characters.includes(name)) && <CharacterSection key={name} {...shared} name={name} />}
+          {person && <CharacterPage key={person.name} {...shared} character={person} />}
         </Parts>
       );
     }
@@ -203,18 +221,20 @@ function AtCursor(shared: PartProps) {
   const { id, type, vo } = lineOf(line);
   const shot = shots.find((one) => one.line === id);
   const tagged = tagAt(state)?.item.id;
-  const item = items.find((one) => one.id === tagged && !one.isCharacter);
-  const name = speakerOf(state);
+  const item = items.find((one) => one.id === tagged);
+  const speaker = speakerOf(state);
+  const person = item?.person != null ? characterName(item.name) : '';
   const lineSection = <LineSection key={`line ${id}`} {...shared} line={line} />;
   const isHeading = type === 'scene';
   const element = elementChoices.find(({ choice }) => choice === choiceFor(type, vo))!.name;
   return (
-    <Parts {...shared} path={isHeading ? [[`Scene ${scene?.number}`]] : [...start, [name && type === 'character' ? name : element]]}>
-      {item && <ItemSection key={`item ${item.id}`} {...shared} item={item} />}
+    <Parts {...shared} path={isHeading ? [[`Scene ${scene?.number}`]] : [...start, [speaker && type === 'character' ? speaker : element]]}>
+      {item && !person && <ItemSection key={`item ${item.id}`} {...shared} item={item} />}
+      {person && person !== speaker && <CharacterSection key={person} {...shared} name={person} scene={scene} tagged={item} />}
       {isHeading && sceneSection}
       {lineSection}
       {shot && <ShotSection key={`shot ${shot.id}`} {...shared} shot={shot} />}
-      {name && <CharacterSection key={name} {...shared} name={name} scene={scene} />}
+      {speaker && <CharacterSection key={speaker} {...shared} name={speaker} scene={scene} />}
       {!isHeading && sceneSection}
       <AutoTagSection {...shared} />
     </Parts>

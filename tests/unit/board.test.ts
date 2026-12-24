@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Board, boardOrder, connect, emptyBoard, fillBoard, firstBoards, frameAround, moveItems, removeItems } from '../../src/shared/script/board';
+import { type Board, boardOrder, connect, emptyBoard, fillBoard, firstBoards, frameAround, freeSpot, moveItems, removeItems } from '../../src/shared/script/board';
 
 const scenes = ['a', 'b', 'c', 'd', 'e'];
 /** Scenes a to e, joined as in "a>b b>c". */
@@ -22,6 +22,15 @@ test('every scene gets its own free space, and stays there as more are added', (
   const moved = fillBoard(moveItems(two, new Set(['scene-a']), 240, 0), ['a', 'b', 'c']);
   expect(moved.nodes[2]).toMatchObject({ x: 0, y: 0 });
   expect(fillBoard(emptyBoard('x', 'Mine'), scenes).nodes).toEqual([]);
+});
+
+test('something new goes in the first gap', () => {
+  const { nodes } = fillBoard(firstBoards[0]!, ['a', 'b', 'c']);
+  const [, second, third] = nodes;
+  expect(freeSpot(nodes).spot).toBe(3);
+  expect(freeSpot(nodes.filter((node) => node !== second))).toMatchObject({ x: second!.x, y: second!.y, spot: 1 });
+  expect(freeSpot(nodes, 5).spot).toBe(5);
+  expect(freeSpot([third!])).toEqual({ x: 0, y: 0, spot: 0 });
 });
 
 test('a removed scene stays off the board, and its connections go too', () => {

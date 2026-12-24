@@ -10,6 +10,7 @@ import { keepFocus } from './controls';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
 import { ShotMarks } from './ShotMarks';
+import { ToneBox } from './ToneBox';
 
 /** Everything on a page is sized from these, so zooming never changes where its lines break. */
 export function sizePages({ style }: HTMLElement, paper: PaperSize, zoom: number, emptyRowsAtEnd: number): void {
@@ -27,11 +28,14 @@ export function sizePages({ style }: HTMLElement, paper: PaperSize, zoom: number
 export const pagesClass = ({ pageView, darkPage }: { pageView: boolean; darkPage: boolean }, boldHeadings: boolean) =>
   ['pages', pageView ? 'paged' : 'continuous', darkPage && 'dark', !boldHeadings && 'plain-headings'].filter(Boolean).join(' ');
 
+/** Keys that don't do anything until another one's pressed with them. */
+const holding = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
+
 /** Where the script page sits. */
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots, offerTones } = useStore(app.preferences);
   const isFocused = useStore(app.isFocused);
   const isFinding = useStore(app.isFinding);
   const page = useRef<HTMLDivElement>(null);
@@ -78,13 +82,26 @@ export function Desk({ app, session }: { app: App; session: Session }) {
           <div
             ref={page}
             className="page"
-            onKeyDown={() => session.inspect({ kind: 'cursor' })}
-            onMouseDown={(event) => {
+            onKeyDown={({ key }) => {
               session.inspect({ kind: 'cursor' });
+              if (!holding.has(key)) session.toneBox.set(null);
+            }}
+            onMouseDown={(event) => {
+              const { target, currentTarget, button } = event;
+              session.inspect({ kind: 'cursor' });
+              if (button !== 0) session.toneBox.set(null);
+              const note = (target as Element).closest<HTMLElement>('.tone-note');
               // A click in the empty space under the script puts the cursor at the end.
-              if (event.target !== event.currentTarget) return;
+              if (target !== currentTarget && !note) return;
               event.preventDefault();
+              if (note && button === 0) editor.goToTone(note.dataset.note!);
               editor.focus();
+            }}
+            onClick={({ target }) => {
+              const note = (target as Element).closest<HTMLElement>('.tone-note');
+              if (note) session.toneBox.set({ reach: { note: note.dataset.note! }, writeIn: note.dataset.side as 'above' | 'below' });
+              // Whatever you click or select in a speech can be given a tone. Anywhere else, nothing shows.
+              else session.toneBox.set(offerTones && !isFocused ? { reach: 'here' } : null);
             }}
           >
             {showShots && <ShotMarks app={app} session={session} />}
@@ -93,6 +110,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
       </div>
       <SuggestionList session={session} />
       <OfferBox session={session} />
+      <ToneBox app={app} session={session} />
     </div>
   );
 }

@@ -1,9 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import type { Node } from 'prosemirror-model';
 import { elementLayouts, elementTypes, voiceoverMark } from '../../src/shared/script/elements';
-import { continued, layOut, margins, more, rowHeight } from '../../src/shared/script/layout';
+import { characterWidth, continued, layOut, margins, more, rowHeight } from '../../src/shared/script/layout';
 import type { ScriptSettings } from '../../src/shared/script/schema';
-import { characterWidth } from '../../src/shared/script/sheets';
 import { makeProject, type OpenApp, type OpenOptions, test } from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 

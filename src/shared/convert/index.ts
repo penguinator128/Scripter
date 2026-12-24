@@ -1,11 +1,15 @@
 import type { Node } from 'prosemirror-model';
+import { writeTonesOut } from '../script/tones';
 import { fromFinalDraft, toFinalDraft } from './final-draft';
 import { fromFountain, toFountain } from './fountain';
 
 export type ScriptFormat = 'fdx' | 'fountain';
 
-export const exportScript = (doc: Node, format: ScriptFormat): string =>
-  format === 'fdx' ? toFinalDraft(doc) : toFountain(doc);
+/** The script for another app. None of them have tiny grey notes, so tone notes become parentheticals. */
+export function exportScript(script: Node, format: ScriptFormat): string {
+  const doc = writeTonesOut(script);
+  return format === 'fdx' ? toFinalDraft(doc) : toFountain(doc);
+}
 
 /** Reads a script from another app. Null means it isn't what its name says. */
 export function importScript(text: string, format: ScriptFormat): Node | null {

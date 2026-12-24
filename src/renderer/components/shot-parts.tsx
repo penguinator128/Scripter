@@ -123,6 +123,7 @@ export function ShotBox(props: BoxProps) {
         <>
           {heading}
           <PictureBox
+            app={app}
             picture={value}
             alt={`${name} for shot ${number}`}
             isFine={key === 'frame'}

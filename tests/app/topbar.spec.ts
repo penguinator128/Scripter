@@ -101,7 +101,8 @@ test('text size changes the screen but never the page breaks', async ({ openFile
   await page.locator('.text-size .size').click();
   await page.getByRole('menuitem', { name: 'Fit Page Width' }).click();
   const desk = (await page.locator('.desk').boundingBox())!;
-  expect(await width()).toBeGreaterThan(desk.width - 60);
+  // There's room left on both sides, for a scrollbar, and for rounding down to a whole percentage.
+  expect(await width()).toBeGreaterThan(desk.width - 40 - 17 - 9);
   expect(await width()).toBeLessThanOrEqual(desk.width);
   await press(opened, 'Mod+0');
   await expect.poll(width).toBeCloseTo(before, 0);

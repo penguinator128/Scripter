@@ -19,6 +19,7 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { BesidePanel } from './BesidePanel';
 import { BoardPanel } from './BoardPanel';
+import { CharactersPanel } from './CharactersPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { Desk } from './Desk';
 import { ElementsPanel } from './ElementsPanel';
@@ -41,6 +42,7 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   revisions: RevisionsPanel,
   shots: ShotsPanel,
   storyboard: StoryboardPanel,
+  characters: CharactersPanel,
   elements: ElementsPanel,
   board: BoardPanel,
   beside: BesidePanel,

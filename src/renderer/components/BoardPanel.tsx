@@ -1,8 +1,10 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import type { Point } from '../../shared/film/people';
 import {
   type Board, type BoardFrame, type BoardLink, type BoardNode, connect, emptyBoard, fillBoard, frameAround, grid, heightOf, moveItems, type NodeKind, nodeKinds, nodeWidth, removeItems, snap,
 } from '../../shared/script/board';
-import type { Scene } from '../../shared/script/scenes';
+import { gatherCast } from '../../shared/script/cast';
+import { characterName, type Scene } from '../../shared/script/scenes';
 import { type LabelColour, emptySceneInfo, labelColours, newId, newLine } from '../../shared/script/schema';
 import { shotLines } from '../../shared/script/shots';
 import type { App } from '../app';
@@ -13,17 +15,13 @@ import { useStore } from '../store';
 import { pictureUrl } from '../pictures';
 import { readPicture } from '../title-art';
 import { BoardOrderDialog } from './BoardOrderDialog';
+import { areaAround, dotsFor, spaceFor, useCanvas, type View, ZoomButtons } from './canvas';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
+import { shortDetails } from './people-parts';
+import { Portrait } from './Portrait';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 
-interface Point {
-  x: number;
-  y: number;
-}
-interface View extends Point {
-  zoom: number;
-}
 type Drag = { start: Point; now: Point } & (
   | { kind: 'pan'; view: View }
   | { kind: 'select' }
@@ -32,26 +30,17 @@ type Drag = { start: Point; now: Point } & (
   | { kind: 'size'; frame: BoardFrame }
 );
 
-const furthest = { out: 0.2, in: 2 };
-const limit = (zoom: number) => Math.min(furthest.in, Math.max(furthest.out, zoom));
 const capitalise = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
-/** Everything around the nodes and frames, or a small space when there's nothing. */
-function boundsOf({ nodes, frames }: Board) {
-  const boxes = [...nodes.map((node) => ({ x: node.x, y: node.y, width: nodeWidth, height: heightOf(node) })), ...frames];
-  if (boxes.length === 0) return { x: 0, y: 0, width: 400, height: 300 };
-  const x = Math.min(...boxes.map((box) => box.x));
-  const y = Math.min(...boxes.map((box) => box.y));
-  const width = Math.max(...boxes.map((box) => box.x + box.width)) - x;
-  return { x, y, width, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
-}
+const boundsOf = ({ nodes, frames }: Board) =>
+  areaAround([...nodes.map((node) => ({ x: node.x, y: node.y, width: nodeWidth, height: heightOf(node) })), ...frames]);
 
 /** Scenes, ideas and anything else as nodes you can move around and connect. */
 export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { doc, scenes, scene: current, settings } = useStore(editor.snapshot);
-  const [boardId, setBoardId] = useState(settings.boards[0]?.id ?? '');
-  const [view, setView] = useState<View>({ x: 20, y: 20, zoom: 1 });
+  const boardId = useStore(session.board);
+  const nodeToShow = useStore(session.nodeToShow);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [drag, setDrag] = useState<Drag | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -60,17 +49,20 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const [menu, setMenu] = useState<{ x: number; y: number; choices: MenuChoice[] } | null>(null);
   const [naming, setNaming] = useState<'new' | 'rename' | null>(null);
   const [isOrdering, setIsOrdering] = useState(false);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const canvas = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLInputElement>(null);
   const pictureAt = useRef<Point>({ x: 0, y: 0 });
   const isSpaceDown = useRef(false);
-  const fitted = useRef('');
 
   const saved = settings.boards.find(({ id }) => id === boardId) ?? settings.boards[0] ?? emptyBoard('scenes', 'Scenes', true);
+  const cast = useMemo(() => new Map(gatherCast(doc, scenes).map((one) => [one.name, one])), [doc, scenes]);
+  const personIn = (node: BoardNode) => (node.kind === 'character' ? cast.get(characterName(node.text)) : undefined);
   const sceneById = useMemo(() => new Map(scenes.map((scene) => [scene.id, scene])), [scenes]);
   const shots = useMemo(() => new Map(shotLines(doc, scenes).map((shot) => [shot.id, shot])), [doc, scenes]);
   const filled = useMemo(() => fillBoard(saved, scenes.map(({ id }) => id)), [saved, scenes]);
+  // A node whose scene has been deleted waits out of sight, in case Undo brings the scene back.
+  const isHere = ({ kind, link }: BoardNode) => !link || (kind === 'shot' ? shots.has(link) : sceneById.has(link));
+  const canvas = useCanvas(saved.id, () => boundsOf({ ...board, nodes }));
+  const { view, setView, size, pointIn, onCanvas, centreOn } = canvas;
   // While something is being dragged, it's only drawn in its new place. Letting go is one change.
   const step = drag ? { x: (drag.now.x - drag.start.x) / view.zoom, y: (drag.now.y - drag.start.y) / view.zoom } : { x: 0, y: 0 };
   const snapped = isSnapping ? { x: snap(step.x), y: snap(step.y) } : { x: Math.round(step.x), y: Math.round(step.y) };
@@ -85,8 +77,6 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
       : drag?.kind === 'size'
         ? { ...filled, frames: filled.frames.map((frame) => (frame.id === drag.frame.id ? sized(frame) : frame)) }
         : filled;
-  // A node whose scene has been deleted waits out of sight, in case Undo brings the scene back.
-  const isHere = ({ kind, link }: BoardNode) => !link || (kind === 'shot' ? shots.has(link) : sceneById.has(link));
   const nodes = board.nodes.filter(isHere);
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const links = board.links.filter(({ from, to }) => nodeById.has(from) && nodeById.has(to));
@@ -104,58 +94,10 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const wanted = search.trim().toLowerCase();
   const isMatch = (node: BoardNode) => {
     const scene = node.kind === 'scene' && node.link ? sceneById.get(node.link) : undefined;
-    return [textOf(node), scene?.info.synopsis, scene?.number, ...(scene?.characters ?? [])].join('\n').toLowerCase().includes(wanted);
+    return [textOf(node), personIn(node)?.about.actor, scene?.info.synopsis, scene?.number, ...(scene?.characters ?? [])].join('\n').toLowerCase().includes(wanted);
   };
 
-  const pointIn = (event: { clientX: number; clientY: number }): Point => {
-    const { left, top } = canvas.current!.getBoundingClientRect();
-    return { x: event.clientX - left, y: event.clientY - top };
-  };
-  const onBoard = ({ x, y }: Point): Point => ({ x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom });
-  const middle = () => onBoard({ x: size.width / 2 - (nodeWidth / 2) * view.zoom, y: size.height / 2 - 40 * view.zoom });
-
-  const zoomTo = (zoom: number, at: Point = { x: size.width / 2, y: size.height / 2 }) =>
-    setView((now) => {
-      const next = limit(zoom);
-      const scale = next / now.zoom;
-      return { zoom: next, x: at.x - (at.x - now.x) * scale, y: at.y - (at.y - now.y) * scale };
-    });
-  const fit = () => {
-    const { x, y, width, height } = boundsOf({ ...board, nodes });
-    const zoom = limit(Math.min(1, (size.width - 40) / width, (size.height - 60) / height));
-    setView({ zoom, x: (size.width - width * zoom) / 2 - x * zoom, y: (size.height - height * zoom) / 2 - y * zoom });
-  };
-  const centreOn = (point: Point) =>
-    setView((now) => ({ ...now, x: size.width / 2 - point.x * now.zoom, y: size.height / 2 - point.y * now.zoom }));
-
-  useEffect(() => {
-    const element = canvas.current!;
-    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }));
-    observer.observe(element);
-    // React's own wheel events can't stop the window from zooming.
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const { left, top } = element.getBoundingClientRect();
-      const at = { x: event.clientX - left, y: event.clientY - top };
-      setView((now) => {
-        if (!event.ctrlKey && !event.metaKey) return { ...now, x: now.x - event.deltaX, y: now.y - event.deltaY };
-        const zoom = limit(now.zoom * Math.exp(-event.deltaY / 200));
-        const scale = zoom / now.zoom;
-        return { zoom, x: at.x - (at.x - now.x) * scale, y: at.y - (at.y - now.y) * scale };
-      });
-    };
-    element.addEventListener('wheel', wheel, { passive: false });
-    return () => {
-      observer.disconnect();
-      element.removeEventListener('wheel', wheel);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (size.width < 100 || fitted.current === saved.id) return;
-    fitted.current = saved.id;
-    fit();
-  });
+  const middle = () => onCanvas({ x: size.width / 2 - (nodeWidth / 2) * view.zoom, y: size.height / 2 - 40 * view.zoom });
 
   const add = (kind: NodeKind, at: Point, part: Partial<BoardNode> = {}) => {
     const id = newId();
@@ -190,13 +132,21 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
     // Only when something else is picked, and not every time the board is drawn.
   }, [picked, saved.id]);
 
+  useEffect(() => {
+    const node = nodes.find(({ id }) => id === nodeToShow);
+    if (!node || size.width < 100) return;
+    session.nodeToShow.set(null);
+    setSelected(new Set([node.id]));
+    centreOn({ x: node.x + nodeWidth / 2, y: node.y + heightOf(node) / 2 });
+  }, [nodeToShow, size]);
+
   const jump = (node: BoardNode) => {
     if (!node.link) return;
     if (node.kind === 'shot') app.goToLine(node.link);
     else app.goToScene(node.link);
     inspect(node.id);
     // The keys stay with the board, so Delete can't reach the script by surprise.
-    canvas.current?.focus({ preventScroll: true });
+    canvas.element.current?.focus({ preventScroll: true });
   };
 
   /** Adds a scene to the script from an idea. The words are the idea's own. */
@@ -236,7 +186,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const addChoices = (at: Point, open: Point): MenuChoice[] => {
     const offBoard = scenes.filter(({ id }) => !nodes.some(({ kind, link }) => kind === 'scene' && link === id));
     const newShots = [...shots.values()].filter(({ id }) => !nodes.some(({ link }) => link === id));
-    const people = [...new Set(scenes.flatMap(({ characters }) => characters))].sort();
+    const people = [...cast.keys()].sort();
     const more = (name: string, choices: MenuChoice[], separate = false): MenuChoice[] =>
       choices.length > 0 ? [{ name, separate, run: () => setMenu({ ...open, choices }) }] : [];
     return [
@@ -250,7 +200,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
       },
       ...more('Scene from the Script…', offBoard.map((scene) => ({ name: sceneName(scene), run: () => addScene(scene.id, at) })), true),
       ...more('Shot from the Script…', newShots.map((shot) => ({ name: shot.text, run: () => add('shot', at, { link: shot.id }) }))),
-      ...more('Character from the Script…', people.map((text) => ({ name: text, run: () => add('character', at, { text }) }))),
+      ...more('Character from Your Film…', people.map((text) => ({ name: text, run: () => add('character', at, { text }) }))),
     ];
   };
   const nodeChoices = (node: BoardNode): MenuChoice[] => [
@@ -281,7 +231,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
             run: () => {
               const boards = settings.boards.filter(({ id }) => id !== saved.id);
               editor.changeSettings({ boards });
-              setBoardId(boards[0]!.id);
+              session.board.set(boards[0]!.id);
               app.say(`Deleted the “${saved.name}” board. Undo brings it back.`);
             },
           },
@@ -296,12 +246,12 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
     if ((event.target as Element).closest('input, textarea, button, select, .board-tools, .mini-map')) return;
     const start = pointIn(event);
     const begin = (drag: Drag) => {
-      canvas.current!.setPointerCapture(event.pointerId);
+      canvas.element.current!.setPointerCapture(event.pointerId);
       setDrag(drag);
     };
     if (event.button === 1 || (event.button === 0 && isSpaceDown.current)) return begin({ kind: 'pan', view, start, now: start });
     if (event.button !== 0) return;
-    canvas.current!.focus({ preventScroll: true });
+    canvas.element.current!.focus({ preventScroll: true });
     const from = idAt(event, 'port');
     if (from) return begin({ kind: 'link', from, start, now: start });
     const resizing = board.frames.find(({ id }) => id === idAt(event, 'size'));
@@ -337,8 +287,8 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
       const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-item]')?.getAttribute('data-item');
       if (under && nodeById.has(under)) change((now) => connect(now, drag.from, under, newId()));
     } else if (drag.kind === 'select' && hasMoved) {
-      const a = onBoard(drag.start);
-      const b = onBoard(drag.now);
+      const a = onCanvas(drag.start);
+      const b = onCanvas(drag.now);
       const [left, right] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
       const [top, bottom] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
       const caught = nodes.filter((node) => node.x < right && node.x + nodeWidth > left && node.y < bottom && node.y + heightOf(node) > top);
@@ -383,7 +333,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
   return (
     <div className="board">
       <header>
-        <select aria-label="Board" value={saved.id} onChange={(event) => { setBoardId(event.target.value); setSelected(new Set()); }}>
+        <select aria-label="Board" value={saved.id} onChange={(event) => { session.board.set(event.target.value); setSelected(new Set()); }}>
           {settings.boards.map(({ id, name }) => (
             <option key={id} value={id}>{name}</option>
           ))}
@@ -399,21 +349,15 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
         <input type="search" placeholder="Search" aria-label="Search the board" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && showNextMatch()} />
         <span className="space" />
         <button className="tool with-text" aria-pressed={isSnapping} data-tip="Line nodes up with the dots" onClick={() => setIsSnapping(!isSnapping)}>Snap</button>
-        <button className="tool" aria-label="Zoom out" onClick={() => zoomTo(view.zoom / 1.25)}>−</button>
-        <button className="tool with-text" data-tip="Back to 100%" onClick={() => zoomTo(1)}>{Math.round(view.zoom * 100)}%</button>
-        <button className="tool" aria-label="Zoom in" onClick={() => zoomTo(view.zoom * 1.25)}>+</button>
-        <button className="tool with-text" data-tip="Show the whole board" onClick={fit}>Fit</button>
+        <ZoomButtons canvas={canvas} all="Show the whole board" />
       </header>
       <div
-        ref={canvas}
+        ref={canvas.element}
         className={`board-canvas${drag?.kind === 'pan' ? ' panning' : ''}`}
         role="application"
         aria-label="Node board"
         tabIndex={0}
-        style={{
-          backgroundPosition: `${view.x}px ${view.y}px`,
-          backgroundSize: `${grid * view.zoom * (view.zoom < 0.5 ? 4 : 1)}px ${grid * view.zoom * (view.zoom < 0.5 ? 4 : 1)}px`,
-        }}
+        style={dotsFor(view)}
         onPointerDown={press}
         onPointerMove={(event) => {
           if (!drag) return;
@@ -432,27 +376,31 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
           if ((event.target as Element).closest('input, textarea, button, select, .board-tools, .mini-map, [data-link]')) return;
           const item = idAt(event, 'item');
           if (item) return setEditing(item);
-          const { x, y } = onBoard(pointIn(event));
+          const { x, y } = onCanvas(pointIn(event));
           add('idea', { x: x - nodeWidth / 2, y: y - 2 * grid });
         }}
         onContextMenu={(event) => {
           event.preventDefault();
           const open = { x: event.clientX, y: event.clientY };
           const node = nodeById.get(idAt(event, 'item') ?? '');
-          setMenu({ ...open, choices: node ? nodeChoices(node) : addChoices(onBoard(pointIn(event)), open) });
+          setMenu({ ...open, choices: node ? nodeChoices(node) : addChoices(onCanvas(pointIn(event)), open) });
         }}
         onDragOver={(event) => {
-          if (event.dataTransfer.types.includes('text/x-scene')) event.preventDefault();
+          const { types } = event.dataTransfer;
+          if (types.includes('text/x-scene') || types.includes('text/x-character')) event.preventDefault();
         }}
         onDrop={(event) => {
           const id = event.dataTransfer.getData('text/x-scene');
-          if (!id) return;
+          const text = event.dataTransfer.getData('text/x-character');
+          if (!id && !text) return;
           event.preventDefault();
-          const { x, y } = onBoard(pointIn(event));
-          addScene(id, { x: x - nodeWidth / 2, y: y - 2 * grid });
+          const { x, y } = onCanvas(pointIn(event));
+          const at = { x: x - nodeWidth / 2, y: y - 2 * grid };
+          if (id) addScene(id, at);
+          else add('character', at, { text });
         }}
       >
-        <div className="board-space" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+        <div className="board-space" style={spaceFor(view)}>
           {board.frames.map((frame) => (
             <div
               key={frame.id}
@@ -487,12 +435,13 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
               <LinkLine key={link.id} link={link} from={nodeById.get(link.from)!} to={nodeById.get(link.to)!} isSelected={selected.has(link.id)} />
             ))}
             {drawing && drag && (
-              <path className="link-line" d={curve({ x: drawing.x + nodeWidth, y: drawing.y + heightOf(drawing) / 2 }, onBoard(drag.now))} />
+              <path className="link-line" d={curve({ x: drawing.x + nodeWidth, y: drawing.y + heightOf(drawing) / 2 }, onCanvas(drag.now))} />
             )}
           </svg>
           {nodes.map((node) => {
             const scene = node.kind === 'scene' && node.link ? sceneById.get(node.link) : undefined;
             const text = textOf(node);
+            const person = editing === node.id ? undefined : personIn(node);
             return (
               <div
                 key={node.id}
@@ -504,6 +453,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
                 style={{ left: node.x, top: node.y, width: nodeWidth, height: heightOf(node) }}
               >
                 <small>{scene ? `Scene ${scene.number}` : nodeKinds[node.kind]}</small>
+                {person && <Portrait picture={person.about.picture} />}
                 {node.image && <img src={pictureUrl(node.image)} alt="" draggable={false} />}
                 {editing === node.id && !scene?.omitted ? (
                   <NodeText label={`${nodeKinds[node.kind]} text`} text={text} onDone={(value) => finishEditing(node, value)} />
@@ -511,6 +461,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
                   <p className="node-text">{text || (scene ? 'Untitled scene' : '')}</p>
                 )}
                 {scene?.info.synopsis && <p className="node-synopsis">{scene.info.synopsis}</p>}
+                {person && <p className="node-synopsis">{shortDetails(person)}</p>}
                 <span className="port" data-port={node.id} data-tip="Drag to another node to connect them" />
               </div>
             );
@@ -592,7 +543,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
             if (naming === 'rename') return change((now) => ({ ...now, name }));
             const id = newId();
             editor.changeSettings({ boards: [...settings.boards, emptyBoard(id, name)] });
-            setBoardId(id);
+            session.board.set(id);
             setSelected(new Set());
           }}
         />

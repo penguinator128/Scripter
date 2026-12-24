@@ -8,7 +8,7 @@ import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { addShotHere, fillIn, shotMenu } from '../shots';
 import { useStore } from '../store';
-import { readPicture } from '../title-art';
+import { readPicture, unreadable } from '../title-art';
 import { tip } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
@@ -167,7 +167,7 @@ const Card = memo(
           const file = [...event.dataTransfer.files].find(({ type }) => type.startsWith('image/'));
           const name = file && (await readPicture(file, 1280));
           if (name) setPicture(name);
-          else app.say('That isn’t a picture Scripter can read. Try a JPG or a PNG.');
+          else app.say(unreadable);
         }}
       >
         <header>
@@ -186,7 +186,7 @@ const Card = memo(
               </button>
               <div className="story-tools">
                 <button onClick={sketch}>Draw</button>
-                <PicturePicker label={`Change the picture for shot ${number}`} className="button" isFine onChange={setPicture}>
+                <PicturePicker app={app} label={`Change the picture for shot ${number}`} className="button" isFine onChange={setPicture}>
                   Change
                 </PicturePicker>
                 <button onClick={() => setPicture('')}>Remove</button>
@@ -194,7 +194,7 @@ const Card = memo(
             </>
           ) : (
             <div className="story-tools">
-              <PicturePicker label={`Add a picture to shot ${number}`} className="button" isFine onChange={setPicture}>
+              <PicturePicker app={app} label={`Add a picture to shot ${number}`} className="button" isFine onChange={setPicture}>
                 Picture
               </PicturePicker>
               <button aria-label={`Sketch shot ${number}`} onClick={sketch}>

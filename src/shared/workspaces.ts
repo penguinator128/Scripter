@@ -21,7 +21,7 @@ export const builtInWorkspaces: Workspace[] = [
     dock: split(
       'row',
       [split('column', [group('left', 'scenes'), 0.6], [group('left-2', 'details', 'tracker'), 0.4]), 0.27],
-      [split('column', [group('main', 'script'), 0.5], [group('bottom', 'board', 'shots', 'storyboard'), 0.5]), 0.53],
+      [split('column', [group('main', 'script'), 0.5], [group('bottom', 'board', 'shots', 'storyboard', 'characters', 'elements'), 0.5]), 0.53],
       [group('right', 'notes'), 0.2],
     ),
   },

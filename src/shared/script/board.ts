@@ -86,18 +86,24 @@ export function fillBoard(board: Board, sceneIds: string[]): Board {
   const missing = sceneIds.filter((id) => !placed.has(id));
   if (missing.length === 0) return board;
   const nodes = [...board.nodes];
-  let spot = 0;
+  let from = 0;
   for (const link of missing) {
-    let x: number;
-    let y: number;
-    do {
-      x = (spot % perRow) * spaceX;
-      y = Math.floor(spot / perRow) * spaceY;
-      spot++;
-    } while (nodes.some((node) => Math.abs(node.x - x) < spaceX - grid && y < node.y + heightOf(node) + grid && node.y < y + nodeHeight + grid));
-    nodes.push({ id: `scene-${link}`, kind: 'scene', x, y, text: '', link, colour: null, image: '' });
+    const { spot, ...place } = freeSpot(nodes, from);
+    from = spot + 1;
+    nodes.push({ id: `scene-${link}`, kind: 'scene', ...place, text: '', link, colour: null, image: '' });
   }
   return { ...board, nodes };
+}
+
+/** The first empty place on a board, going across and then down. */
+export function freeSpot(nodes: BoardNode[], from = 0): { x: number; y: number; spot: number } {
+  for (let spot = from; ; spot++) {
+    const [x, y] = [(spot % perRow) * spaceX, Math.floor(spot / perRow) * spaceY];
+    const isTaken = nodes.some(
+      (node) => Math.abs(node.x - x) < spaceX - grid && y < node.y + heightOf(node) + grid && node.y < y + nodeHeight + grid,
+    );
+    if (!isTaken) return { x, y, spot };
+  }
 }
 
 const isInside = (node: BoardNode, frame: BoardFrame) => {

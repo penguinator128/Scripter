@@ -1,8 +1,8 @@
 import fontkit from '@pdf-lib/fontkit';
 import { degrees, PDFDocument, type PDFFont, type PDFImage, rgb } from 'pdf-lib';
 import { paperColours } from '../../shared/script/paper-colours';
-import type { Span } from '../../shared/script/layout';
-import { boxLine, characterWidth, type Sheets, watermarkOpacity } from '../../shared/script/sheets';
+import { characterWidth, type Span } from '../../shared/script/layout';
+import { boxLine, type Sheets, watermarkOpacity } from '../../shared/script/sheets';
 import { columns } from '../../shared/script/wrap';
 
 export type FontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic' | 'sans' | 'sansBold';
