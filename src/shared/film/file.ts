@@ -3,7 +3,7 @@ import { productName } from '../../../package.json';
 import { newId } from '../id';
 import type { Revision } from '../script/schema';
 import { upgradeTitlePage } from '../script/title-page';
-import { fileFormat, fileVersion, newFilm, newScriptEntry, writeIndex } from './film';
+import { fileFormat, fileVersion, type FilmIndex, newFilm, newScriptEntry, readIndex, writeIndex } from './film';
 import { indexPart, isBig, type Parts, pictureName, readDataAddress, readJson, scriptPart, writeJson } from './parts';
 
 /** A problem worth showing, in plain English. */
@@ -16,12 +16,12 @@ export function packFilm(parts: Parts): Uint8Array {
   return zipSync(files);
 }
 
-/** Opens a .scripter file from any version. The file itself isn't changed. */
-export function unpackFilm(bytes: Uint8Array): Parts {
+/** Takes a .scripter file out of its zip, or only its list of what's in it, and checks this version of the app can read it. */
+function unzip(bytes: Uint8Array, onlyIndex: boolean): { parts: Parts; data: Record<string, unknown> } {
   let parts: Parts;
   let data: Record<string, unknown>;
   try {
-    parts = unzipSync(bytes);
+    parts = unzipSync(bytes, onlyIndex ? { filter: ({ name }) => name === indexPart } : undefined);
     data = readJson(parts[indexPart]!) as Record<string, unknown>;
   } catch {
     throw new FilmFileError(`This file is damaged, or it isn't a ${productName} project.`);
@@ -34,7 +34,25 @@ export function unpackFilm(bytes: Uint8Array): Parts {
       'This project was saved by a newer version of the app. Update the app, then open it again.',
     );
   }
-  return data.version < 3 ? fromOneScript(data, `old${summaryOf(parts[indexPart]!)}`) : parts;
+  return { parts, data };
+}
+
+/** Films from before 0.3 don't have versions, so theirs goes by what's in the file. */
+const isOld = ({ version }: Record<string, unknown>) => (version as number) < 3;
+const oldRevision = (parts: Parts) => `old${summaryOf(parts[indexPart]!)}`;
+
+/** Opens a .scripter file from any version. The file itself isn't changed. */
+export function unpackFilm(bytes: Uint8Array): Parts {
+  const { parts, data } = unzip(bytes, false);
+  return isOld(data) ? fromOneScript(data, oldRevision(parts)) : parts;
+}
+
+/** Which film is in a file, and which version of it, without reading the rest. */
+export function lookInside(bytes: Uint8Array): Pick<FilmIndex, 'id' | 'revision' | 'editedAt'> {
+  const { parts, data } = unzip(bytes, true);
+  if (isOld(data)) return { id: data.id as string, revision: oldRevision(parts), editedAt: 0 };
+  const { id, revision, editedAt } = readIndex(parts);
+  return { id, revision: revision || oldRevision(parts), editedAt };
 }
 
 /** A short number that's different for different files, and the same each time for the same one. */

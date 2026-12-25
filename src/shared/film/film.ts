@@ -111,6 +111,12 @@ export function readIndex(parts: Parts): FilmIndex {
   return { ...newFilm(), editedAt: 0, revision: '', ...saved, scripts, references, open };
 }
 
+/** The same film with an ID of its own, so it never shares backups with the one it came from, or gets in its way. */
+export const separateFilm = (parts: Parts, title?: string): Parts => {
+  const index = readIndex(parts);
+  return { ...parts, [indexPart]: writeIndex({ ...index, id: newId(), title: title ?? index.title }) };
+};
+
 /** The settings that belong to the whole film. */
 export function readFilmSettings(parts: Parts): FilmSettings {
   const saved = parts[filmPart] ? (readJson(parts[filmPart]) as Partial<FilmSettings>) : {};
