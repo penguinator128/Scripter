@@ -800,8 +800,16 @@ export function BoardCanvas(props: {
             }}
           />
         )}
-        {isBlank && !shapeNow && <EmptyBoard tool={tool} isForBeats={Boolean(saved.hasAllBeats)} onTool={setTool} />}
-        {!isBlank && !drag && writing === null && <ToolHint tool={tool} isReshaping={reshaping !== null} />}
+        {isBlank && !drag && tool === 'select' && (
+          <EmptyBoard
+            isForBeats={Boolean(saved.hasAllBeats)}
+            onTool={(chosen) => {
+              setTool(chosen);
+              takeKeys();
+            }}
+          />
+        )}
+        {!drag && writing === null && <ToolHint tool={tool} isReshaping={reshaping !== null} />}
         {selected.size > 0 && !drag && writing === null && tool === 'select' && (
           <SelectionTools
             session={session}

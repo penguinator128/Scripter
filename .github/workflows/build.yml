@@ -57,7 +57,7 @@ jobs:
       - run: npx playwright test --config playwright.website.config.ts --project=${{ matrix.project }}
       - name: Show what was on the screen when something went wrong
         if: failure()
-        run: tail -n 200 test-results/website/*/error-context.md
+        run: awk 'FNR == 1 { on = 1 } /^# Test source/ { on = 0 } on' test-results/website/*/error-context.md
       - name: Keep the details of anything that failed
         if: failure()
         uses: actions/upload-artifact@v7
@@ -160,7 +160,7 @@ jobs:
       - name: Show what was on the screen when something went wrong
         if: failure()
         shell: bash
-        run: tail -n 200 test-results/details/*/error-context.md
+        run: awk 'FNR == 1 { on = 1 } /^# Test source/ { on = 0 } on' test-results/details/*/error-context.md
       - name: Keep a picture of the window
         if: always()
         uses: actions/upload-artifact@v7

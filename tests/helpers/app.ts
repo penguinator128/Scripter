@@ -82,13 +82,23 @@ export async function start({ folder = newFolder(), args = [], preferences, goog
   return { isWebsite: false, app, page, folder };
 }
 
+/** Presses a button on the pretend Google's page. When it's in a window of its own, that closes at once. */
+export async function answerGoogle(window: Page, button: 'Continue' | 'Cancel'): Promise<void> {
+  await window.getByRole('button', { name: button }).click().catch((error) => {
+    if (!window.isClosed()) throw error;
+  });
+}
+
+/** Comes back to the window or the tab from somewhere else. */
+export const comeBack = (page: Page): Promise<boolean> => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
 /** Signs in to the pretend Google: in a window of its own on the website, and in your web browser from the desktop app. */
 export async function signIn(opened: OpenApp, act = () => opened.page.getByRole('button', { name: 'Sign in with Google' }).click()): Promise<void> {
   const { isWebsite, page } = opened;
   if (isWebsite) {
     const opening = page.waitForEvent('popup');
     await act();
-    await (await opening).getByRole('button', { name: 'Continue' }).click();
+    await answerGoogle(await opening, 'Continue');
   } else {
     const { app } = opened;
     await app.evaluate(() => Object.assign(globalThis, { signInPage: '' }));

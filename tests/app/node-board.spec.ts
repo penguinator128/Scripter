@@ -40,10 +40,14 @@ const card = (page: Page, name: string) => page.getByRole('group', { name, exact
 test('adding several cards in a row, with a button or without leaving the keys', async ({ openFile }) => {
   const opened = await openFile(film());
   const { page, at } = await blankBoard(opened);
-  await expect(page.getByText('What would you like to start with?')).toBeVisible();
+  // What to start with gets out of the way once you've chosen, so you can click anywhere.
+  const start = page.locator('.board-empty');
+  await expect(start).toContainText('What would you like to start with?');
+  await start.getByRole('button', { name: 'Idea' }).click();
+  await expect(start).toHaveCount(0);
 
-  // The button stays on until you're done.
-  await page.getByRole('toolbar', { name: 'Add to the board' }).getByRole('button', { name: 'Idea' }).click();
+  // It stays on until you're done.
+  await expect(page.getByRole('toolbar', { name: 'Add to the board' }).getByRole('button', { name: 'Idea' })).toHaveAttribute('aria-pressed', 'true');
   for (const [index, words] of ['A bell', 'A boat', 'A storm'].entries()) {
     const { x, y } = at(200, 100 + index * 120);
     await page.mouse.click(x, y);

@@ -41,7 +41,7 @@ export class Computer {
   keepsNew = true;
   memory: DriveMemory = noMemory();
   token: string;
-  readonly sync: DriveSync;
+  sync: DriveSync;
   #clock = 1;
 
   constructor(
@@ -83,6 +83,16 @@ export class Computer {
     await this.sync.signedIn(this.google.account, () => {});
     await this.sync.sync();
     return this;
+  }
+
+  /** Closes the app, opens it again, and waits for the first look at both places. */
+  async restart(): Promise<void> {
+    const { memory } = this;
+    this.sync.signOut();
+    this.memory = memory;
+    this.sync = this.#start();
+    this.sync.start();
+    await this.sync.sync();
   }
 
   /** What each film here is called, with the words in it. */

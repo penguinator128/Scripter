@@ -538,6 +538,33 @@ describe('keeping films the same in both places', () => {
       if (inDrive()['Boat.scripter'] !== (sent.at(-1) ?? 'S')) sent.push(inDrive()['Boat.scripter']!);
     }
     expect(sent.map((words) => words.length)).toEqual([19]);
+    // A new film says it's on its way at once, and waits in the same way.
+    mac.close();
+    await pass(1);
+    mac.open = mac.write('Harbour', 'F');
+    mac.type('Fog.');
+    await pass(1);
+    expect([mac.film('Harbour')?.status, google.films.length]).toEqual(['syncing', 1]);
+    await pass(9.5);
+    expect([mac.film('Harbour')?.status, google.films.length]).toEqual(['synced', 2]);
+  });
+
+  test('until Google Drive’s been reached, each film says how it was doing last time', async () => {
+    await shared();
+    mac.write('Attic', 'Dust.');
+    mac.write('Drone', 'Up high.', { isInFolder: false });
+    await mac.sync.sync();
+    mac.isOnline = false;
+    mac.write('Boat', 'Written on the train.');
+    mac.write('Harbour', 'New on the train.');
+    await mac.restart();
+    expect(mac.sync.state.status).toBe('offline');
+    const known = ['Attic', 'Boat', 'Harbour', 'Drone'].map((name) => [name, mac.film(name)?.status, mac.film(name)?.isThere]);
+    expect(known).toEqual([['Attic', 'synced', true], ['Boat', 'syncing', true], ['Harbour', 'syncing', false], ['Drone', 'off', false]]);
+    mac.isOnline = true;
+    await mac.sync.sync();
+    expect(inDrive()).toEqual({ 'Boat.scripter': 'Written on the train.', 'Attic.scripter': 'Dust.', 'Harbour.scripter': 'New on the train.' });
+    expect(mac.film('Harbour')).toMatchObject({ status: 'synced', isThere: true });
   });
 
   test('a save that only reached the safety copy isn’t called synced', async () => {
@@ -588,7 +615,8 @@ describe('keeping films the same in both places', () => {
 
   test('another copy of a film’s file isn’t mixed up with it', async () => {
     await shared();
-    mac.files.set('Films/Boat copy', { name: 'Boat copy', isInFolder: true, bytes: [...mac.files.values()][0]!.bytes });
+    const copy = () => mac.files.set('Films/Boat copy', { name: 'Boat copy', isInFolder: true, bytes: mac.files.get('Films/Boat')!.bytes });
+    copy();
     mac.write('Boat copy', 'Changed in the copy.');
     await mac.sync.sync();
     expect([mac.film('Boat')?.status, mac.film('Boat copy')?.status]).toEqual(['synced', 'copy']);
@@ -603,6 +631,19 @@ describe('keeping films the same in both places', () => {
     await mac.sync.sync();
     expect([mac.film('Boat')?.status, mac.film('Boat copy')?.status]).toEqual(['synced', 'copy']);
     expect(inDrive()).toEqual({ 'Boat.scripter': 'Rain.' });
+
+    // Deleting the copy has nothing to do with the film itself, which carries on in the same file.
+    const [file] = google.films;
+    mac.delete('Boat copy', false);
+    mac.write('Boat', 'Rain, then sun.');
+    await mac.sync.sync();
+    expect([mac.film('Boat')?.status, inDrive()]).toEqual(['synced', { 'Boat.scripter': 'Rain, then sun.' }]);
+    copy();
+    await mac.sync.sync();
+    mac.delete('Boat copy', true);
+    await mac.sync.sync();
+    expect(google.films).toEqual([file]);
+    expect(mac.film('Boat')?.status).toBe('synced');
   });
 
   test('a version with something wrong inside it never takes the place of a good one', async () => {

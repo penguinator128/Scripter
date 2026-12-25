@@ -205,6 +205,8 @@ export class App {
       queueMicrotask(() => void session.save());
       return { film: session.film, change };
     });
+    // Films can change while you're somewhere else, such as in another tab or in the folder itself.
+    window.addEventListener('focus', () => !this.session.value && !this.#isOpening && void this.refreshHome());
     watchFields();
     // The browser's own menu has an Undo too, and it doesn't know what belongs to what.
     document.addEventListener('beforeinput', (event) => {

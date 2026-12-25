@@ -84,9 +84,12 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
 
   // Room and size
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = scroller.current!;
-    const observer = new ResizeObserver(() => setRoom(element.clientWidth - (element.querySelector<HTMLElement>('.row-name')?.offsetWidth ?? 0) - 24));
+    const measure = () => setRoom(element.clientWidth - (element.querySelector<HTMLElement>('.row-name')?.offsetWidth ?? 0) - 24);
+    // Straight away too, so it's never drawn at one size and then another.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);

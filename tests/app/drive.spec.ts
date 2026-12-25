@@ -1,32 +1,9 @@
 import { expect } from '@playwright/test';
-import { chooseFile, closeApp, filmCard, goHome, goToRowEnd, linesOnPage, makeProject, newFolder, newScript, type OpenApp, openFromHome, press, signIn, test } from '../helpers/app';
-import { Computer, wordsIn } from '../helpers/computer';
-import type { PretendGoogle } from '../helpers/google';
+import { chooseFile, closeApp, filmCard, goHome, goToRowEnd, linesOnPage, makeProject, newFolder, newScript, openFromHome, press, signIn, test } from '../helpers/app';
+import { badge, choose, inDrive, otherComputer, syncNow, writeThere } from '../helpers/drive';
 import { script, type TestLine } from '../helpers/script';
 
 // Google Drive, with a pretend Google that's as fussy as the real one. The other computer is pretend too.
-
-/** How it's going, in the top bar or on the first screen. */
-const badge = ({ page }: OpenApp, says = '') => page.locator('.title-row, .home-page > header').getByRole('button', { name: `Google Drive: ${says}` });
-async function choose(opened: OpenApp, choice: string): Promise<void> {
-  await badge(opened).click();
-  await opened.page.getByRole('menu', { name: 'Google Drive' }).getByRole('menuitem', { name: choice }).or(opened.page.getByRole('menuitemradio', { name: choice })).click();
-}
-const syncNow = (opened: OpenApp) => choose(opened, 'Sync Now');
-/** What's in Google Drive, by the name of each file. */
-const inDrive = (google: PretendGoogle) => Object.fromEntries(google.films.map((file) => [file.name, wordsIn(google.latest(file))]));
-
-/** Another computer that's signed in already, with some films. */
-async function otherComputer(google: PretendGoogle, films: Record<string, string>): Promise<Computer> {
-  const computer = new Computer(google, 'Windows PC');
-  for (const [name, words] of Object.entries(films)) computer.write(name, words, { id: name.toLowerCase().replaceAll(' ', ''), editedAt: Date.now() - 60_000 });
-  return computer.signIn();
-}
-/** Writes in a film there, and sends it to Google Drive. */
-async function writeThere(computer: Computer, name: string, before: string, after: string): Promise<void> {
-  computer.rewrite(name, before, after);
-  await computer.sync.sync();
-}
 
 test('films go to Google Drive once you’ve signed in, and signing out leaves them all where they are', async ({ openApp, google }) => {
   const folder = newFolder();

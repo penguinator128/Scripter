@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
-import { filmCard, goHome, linesOnPage, makeProject, newFolder, projectsFolder, startWriting, test } from '../helpers/app';
+import { comeBack, filmCard, goHome, linesOnPage, makeProject, newFolder, projectsFolder, startWriting, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () => script([['scene', 'INT. ROOM - DAY'], ['action', 'Rain.']]);
@@ -35,6 +35,11 @@ test('lists every film in your folder, from any version, and says which files it
   await goHome(opened);
   const untouched = readFileSync(join(projects, 'Uni', 'Newer Boat.scripter'));
   expect(untouched.equals(readFileSync('tests/files/made-in-0.2.scripter'))).toBe(true);
+
+  // One you put in the folder yourself is there when you come back to the window.
+  cpSync(makeProject('Cellar', film()), join(projects, 'Cellar.scripter'));
+  await comeBack(page);
+  await expect(filmCard(opened, 'Cellar')).toBeVisible();
 });
 
 test('deleting a film moves its file to the Bin, after asking', async ({ openApp }) => {

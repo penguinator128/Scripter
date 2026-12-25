@@ -92,6 +92,8 @@ export class DriveSync {
   readonly #unreadable = new Map<string, { head: string; message: string }>();
   /** The newest version of each film that's open, by its key. It might not have reached its file. */
   readonly #newest = new Map<string, string>();
+  /** New films, by their keys, that have been looked for once already. */
+  readonly #sought = new Set<string>();
   /** Films deleted from both places since the last look began. */
   readonly #deleted = new Set<string>();
   /** A newer version of the film that's open, ready to swap in. */
@@ -181,6 +183,10 @@ export class DriveSync {
     this.#changedAt ||= now;
     this.#dueAt = Math.min(now + pause, this.#changedAt + longest);
     this.#syncIn(this.#dueAt - now);
+    // A new film's shown as on its way at once, though it still waits for you to pause before it goes up.
+    if (status || this.#sought.has(key)) return;
+    this.#sought.add(key);
+    void this.#lookSoon();
   }
 
   /** The film with that key has been closed, or something's changed on the first screen, so there's nothing to wait for. */

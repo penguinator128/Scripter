@@ -3347,11 +3347,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   gap: 0.6rem;
   padding: 0.6rem 1rem;
 }
-.board-empty button[aria-pressed='true'] {
-  border-color: var(--button);
-  background: var(--button);
-  color: var(--button-text);
-}
 
 /* Beats as a list */
 

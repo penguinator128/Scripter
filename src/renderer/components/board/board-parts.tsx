@@ -78,15 +78,15 @@ export function ToolHint({ tool, isReshaping }: { tool: ToolChoice; isReshaping:
   return hint && <p className="board-hint">{hint}</p>;
 }
 
-/** What to do with a board that's got nothing on it yet. */
-export function EmptyBoard({ tool, isForBeats, onTool }: { tool: ToolChoice; isForBeats: boolean; onTool: (tool: ToolChoice) => void }) {
+/** What to do with a board that's got nothing on it yet. It goes as soon as you've chosen, so you can click anywhere. */
+export function EmptyBoard({ isForBeats, onTool }: { isForBeats: boolean; onTool: (tool: AddKind) => void }) {
   const kinds: AddKind[] = isForBeats ? ['beat', 'idea', 'note'] : ['idea', 'beat', 'shot', 'character', 'note'];
   return (
     <div className="board-empty">
-      <p>{isAddTool(tool) ? 'Now click anywhere, as many times as you like.' : isForBeats ? 'Plan your story here, one beat at a time.' : 'What would you like to start with?'}</p>
+      <p>{isForBeats ? 'Plan your story here, one beat at a time.' : 'What would you like to start with?'}</p>
       <div>
         {kinds.map((kind) => (
-          <button key={kind} aria-pressed={tool === kind} onClick={() => onTool(kind)}>
+          <button key={kind} onClick={() => onTool(kind)}>
             <Icon name={addTools[kind].icon} />
             {addTools[kind].name}
             <kbd>{addTools[kind].key}</kbd>

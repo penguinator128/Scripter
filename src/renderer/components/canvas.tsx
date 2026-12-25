@@ -1,4 +1,4 @@
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useRef, useState } from 'react';
+import { type Dispatch, type RefObject, type SetStateAction, useLayoutEffect, useRef, useState } from 'react';
 import type { Point } from '../../shared/film/people';
 import { grid } from '../../shared/script/board';
 
@@ -60,18 +60,21 @@ export function useCanvas(showing: string, everything: () => Area): Canvas {
     setView({ zoom, x: from(size.width, width) - x * zoom, y: from(size.height, height) - y * zoom });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = element.current!;
     let before = { width: 0, height: 0 };
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const now = { width: canvas.clientWidth, height: canvas.clientHeight };
-      setSize(now);
+      setSize((size) => (size.width === now.width && size.height === now.height ? size : now));
       if (now.width === 0 || now.height === 0) return;
       // What's in the middle stays there, so filling the window or putting it back doesn't lose your place.
       const by = { x: (now.width - before.width) / 2, y: (now.height - before.height) / 2 };
-      if (before.width > 0) setView((view) => ({ ...view, x: view.x + by.x, y: view.y + by.y }));
+      if (before.width > 0 && (by.x || by.y)) setView((view) => ({ ...view, x: view.x + by.x, y: view.y + by.y }));
       before = now;
-    });
+    };
+    // Straight away too, so everything's drawn where it belongs from the start.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(canvas);
     // React's own wheel events can't stop the window from zooming.
     const wheel = (event: WheelEvent) => {
@@ -89,7 +92,7 @@ export function useCanvas(showing: string, everything: () => Area): Canvas {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (size.width < 100 || fitted.current === showing) return;
     fitted.current = showing;
     // It's always big enough to read to start with.
