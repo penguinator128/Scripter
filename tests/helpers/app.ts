@@ -14,6 +14,8 @@ import type { Parts } from '../../src/shared/film/parts';
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
 export const installedCopy = process.env.APP_PATH;
+/** How long to wait for something. GitHub's computers can be slow. */
+const patience = process.env.CI ? 15_000 : 5000;
 const isMac = process.platform === 'darwin';
 
 export const newFolder = () => mkdtempSync(join(tmpdir(), 'app-test-'));
@@ -64,14 +66,14 @@ export async function start({ folder = newFolder(), args = [], preferences }: Op
   if (process.platform === 'linux') all.push('--no-sandbox');
   const app = await _electron.launch({ executablePath: installedCopy, args: all });
   const page = await app.firstWindow();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(patience);
   return { isWebsite: false, app, page, folder };
 }
 
 /** Opens the website in a new tab. */
 async function visit(context: BrowserContext, folder: string, preferences?: Partial<Preferences>): Promise<OpenApp> {
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(patience);
   await page.goto('/');
   await page.locator('.home').waitFor();
   if (preferences) {

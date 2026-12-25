@@ -21,10 +21,9 @@ export async function openPicture(png: Uint8Array): Promise<Canvas> {
 }
 
 /** How dark each small square of a picture is, from 0 to 255. */
-function shades(canvas: Canvas, across: number): number[][] {
+function shades(canvas: Canvas, across: number, down: number): number[][] {
   const { width, height } = canvas;
   const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
-  const down = Math.round((across * height) / width);
   const sums = Array.from({ length: down }, () => Array.from({ length: across }, () => ({ total: 0, count: 0 })));
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -42,9 +41,13 @@ function shades(canvas: Canvas, across: number): number[][] {
  * the edges of its letters. 0 is the same, and 255 is black on one and white on the other. The very
  * edge of the paper is left out, because a page is never exactly so many dots high.
  */
-export function difference(one: Canvas, other: Canvas, across = 60): { most: number; usual: number } {
-  const [a, b] = [shades(one, across), shades(other, across)];
-  if (a.length !== b.length) throw new Error(`One page is taller than the other: ${a.length} and ${b.length}`);
+export function difference(one: Canvas, other: Canvas): { most: number; usual: number } {
+  if (Math.abs(one.width - other.width) > 1 || Math.abs(one.height - other.height) > 2) {
+    throw new Error(`The pages aren't the same size: ${one.width} × ${one.height} and ${other.width} × ${other.height}`);
+  }
+  // Squares of about eight dots, which is a couple of letters, however small the page is.
+  const [across, down] = [Math.round(one.width / 8), Math.round(one.height / 8)];
+  const [a, b] = [shades(one, across, down), shades(other, across, down)];
   const inside = <T>(list: T[]) => list.slice(1, -1);
   const all = inside(a).flatMap((row, y) => inside(row).map((shade, x) => Math.abs(shade - b[y + 1]![x + 1]!)));
   return { most: Math.max(...all), usual: all.reduce((sum, one) => sum + one, 0) / all.length };

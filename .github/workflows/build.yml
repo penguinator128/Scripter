@@ -53,6 +53,9 @@ jobs:
       - run: npm ci
       - run: npm run build:website
       - run: npx playwright test --config playwright.website.config.ts --project=${{ matrix.project }}
+      - name: Show what was on the screen when something went wrong
+        if: failure()
+        run: tail -n 200 test-results/website/*/error-context.md
       - name: Keep the details of anything that failed
         if: failure()
         uses: actions/upload-artifact@v7
@@ -152,6 +155,10 @@ jobs:
           if (-not $opensWith.Contains($app.FullName)) { throw "Projects open with $opensWith" }
       - name: Open it and check it works
         run: npx playwright test
+      - name: Show what was on the screen when something went wrong
+        if: failure()
+        shell: bash
+        run: tail -n 200 test-results/details/*/error-context.md
       - name: Keep a picture of the window
         if: always()
         uses: actions/upload-artifact@v7

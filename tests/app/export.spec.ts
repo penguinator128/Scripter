@@ -275,7 +275,7 @@ test('the PDF looks just like the preview', async ({ openFile }) => {
     const printed = await drawPage(pdf, index + 1, picture.width);
     const { most, usual } = difference(picture, printed);
     expect.soft(usual, `page ${index + 1}, all over`).toBeLessThan(1);
-    expect.soft(most, `page ${index + 1}, at its most different`).toBeLessThan(35);
+    expect.soft(most, `page ${index + 1}, at its most different`).toBeLessThan(40);
     expect.soft(linesUp(picture, printed), `page ${index + 1}, in the same place`).toBe(true);
   }
 });
