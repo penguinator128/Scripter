@@ -239,7 +239,7 @@ test('makes a PDF for each person, with their name on it', async ({ openFile }) 
   const [bram, oda] = names.map((name) => readFileSync(join(folder, name)));
   const [one, other] = await Promise.all([bram!, oda!].map((pdf) => drawPage(pdf, 2, 400)));
   expect(difference(one!, other!).most).toBeGreaterThan(5);
-  expect(settingsOf(await savedScript(opened)).copyNames).toContain('Oda Marsh');
+  await expect.poll(async () => settingsOf(await savedScript(opened)).copyNames).toContain('Oda Marsh');
 });
 
 test('the PDF looks just like the preview', async ({ openFile }) => {

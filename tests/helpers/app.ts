@@ -338,7 +338,9 @@ export async function press({ isWebsite, page }: OpenApp, keys: string): Promise
 /** Pastes straight into the page, so tests running side by side don't share one clipboard. */
 export const paste = ({ page }: OpenApp, text: string, html = '') =>
   page.locator('.ProseMirror').evaluate(
-    (script, [text, html]) => {
+    async (script, [text, html]) => {
+      // The script hears where the cursor is a moment after it's moved, and this can be quicker than any person.
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', text!);
       if (html) clipboardData.setData('text/html', html);

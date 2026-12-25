@@ -31,8 +31,9 @@ const middle = async (thing: Locator): Promise<Spot> => {
   const { x, y, width, height } = await rect(thing);
   return { x: x + width / 2, y: y + height / 2 };
 };
-/** Presses on the empty bottom corner of a note, where there are no words or handles. */
+/** Presses on the empty bottom corner of a note, where there are no words or handles. In a narrow window it can be behind a panel until you scroll. */
 const holdOf = async (thing: Locator): Promise<Spot> => {
+  await thing.scrollIntoViewIfNeeded();
   const { x, y, width, height } = await rect(thing);
   return { x: x + width / 2, y: y + height - 8 };
 };
