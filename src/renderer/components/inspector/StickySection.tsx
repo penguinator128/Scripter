@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import type { ListedSticky } from '../../../shared/script/stickies';
+import { type ListedSticky, pointsAt } from '../../../shared/script/stickies';
 import { everyRow, rowsOfArrow, setArrowLines } from '../../editor/sticky-commands';
 import { changeNote, colourNote, deleteNote, foldNote, removeArrowFrom } from '../../stickies';
 import { useStore } from '../../store';
 import { tip } from '../controls';
 import { formatCount } from '../format';
 import { Icon } from '../Icon';
-import { pointsAt, StickySwatches } from '../sticky-parts';
+import { StickySwatches } from '../sticky-parts';
 import { TextBox } from '../TextBox';
 import type { PartProps } from './Inspector';
 import { Section } from './Section';

@@ -187,7 +187,7 @@ const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value 
 const fromLinear = (value: number) => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 
 /** One colour over another. An amount of 1 is all of it, and 0 is none. */
-function mix(top: string, behind: string, amount: number): string {
+export function mix(top: string, behind: string, amount: number): string {
   const back = toRgb(behind);
   return toHex(toRgb(top).map((value, index) => value * amount + back[index]! * (1 - amount)));
 }
@@ -196,7 +196,8 @@ const toRgb = (colour: string) => [1, 3, 5].map((start) => parseInt(colour.slice
 const toHex = (rgb: number[]) =>
   `#${rgb.map((value) => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, '0')).join('')}`;
 
-function brightness(colour: string): number {
+/** From 0 for black to 1 for white, going by how bright it looks. */
+export function brightness(colour: string): number {
   const [red, green, blue] = toRgb(colour).map(toLinear) as [number, number, number];
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }

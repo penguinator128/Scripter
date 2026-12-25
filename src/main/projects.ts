@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, shell } from 'electron';
 import type {
   CopyInfo,
+  ExportFile,
   ExportFormat,
   FilmAction,
   FolderName,
@@ -22,7 +23,7 @@ import { readIndex, writeIndex } from '../shared/film/film';
 import { extension, safeFileName, titleFor } from '../shared/film/names';
 import { type FilmChange, indexPart, type Parts } from '../shared/film/parts';
 import { newId } from '../shared/id';
-import { explain, FilmStore, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
+import { explain, FilmStore, freePath, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
 import type { PreferenceFile } from './storage/preferences';
 import { safeWrite } from './storage/safe-write';
 import { folderText, Shelf } from './storage/shelf';
@@ -137,6 +138,7 @@ export class Projects {
     answer('save-export', (contents: Uint8Array, name: string, format: ExportFormat, film: number | null) =>
       this.#saveExport(contents, name, format, film),
     );
+    answer('save-exports', (files: ExportFile[], format: ExportFormat, film: number | null) => this.#saveExports(files, format, film));
     answer('change-preferences', async (change: Partial<Preferences>) => {
       // Paths are only ever changed here, so the window can't point the app at anything it likes.
       const { recent: _recent, projectsFolder: _projects, exportFolder: _exports, ...allowed } = change;
@@ -412,9 +414,7 @@ export class Projects {
   ): Promise<SaveResult | null> {
     const filter = exportFilters[format];
     if (!filter) throw new Error('Unknown format');
-    const current = film === null ? null : this.#store.pathOf(film);
-    const folder = this.#folders.exports ?? (current ? dirname(current) : app.getPath('documents'));
-    const path = await this.#askWhere(join(folder, `${safeFileName(suggestedName)}.${filter.extensions[0]}`), filter);
+    const path = await this.#askWhere(join(this.#exportsFor(film), `${safeFileName(suggestedName)}.${filter.extensions[0]}`), filter);
     if (!path) return null;
     try {
       await safeWrite(path, contents);
@@ -423,6 +423,32 @@ export class Projects {
       const message = "The file couldn't be saved there. If it's open in another app, close it first.";
       return { kind: 'problem', reason: 'failed', message, isSafe: true };
     }
+  }
+
+  /** Puts several files in a folder you choose. Any name that's taken gets a number, so nothing's ever replaced. */
+  async #saveExports(files: ExportFile[], format: ExportFormat, film: number | null): Promise<SaveResult | null> {
+    const ending = exportFilters[format]?.extensions[0];
+    if (!ending) throw new Error('Unknown format');
+    const { filePaths } = await dialog.showOpenDialog(this.getWindow()!, {
+      defaultPath: this.#exportsFor(film),
+      buttonLabel: 'Save Here',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    const folder = filePaths[0];
+    if (!folder) return null;
+    try {
+      for (const { name, contents } of files) await safeWrite(await freePath(folder, safeFileName(name), ending), contents);
+      return { kind: 'saved', at: Date.now(), name: basename(folder), changedElsewhere: false };
+    } catch {
+      const message = 'Some of the files couldn’t be saved there. Check there’s enough space, or try another folder.';
+      return { kind: 'problem', reason: 'failed', message, isSafe: true };
+    }
+  }
+
+  /** Where exports go: the folder you've chosen in Settings, or beside the film. */
+  #exportsFor(film: number | null): string {
+    const current = film === null ? null : this.#store.pathOf(film);
+    return this.#folders.exports ?? (current ? dirname(current) : app.getPath('documents'));
   }
 
   async #remember(path: string, before: string | null = null): Promise<void> {

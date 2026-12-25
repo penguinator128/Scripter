@@ -1,13 +1,14 @@
+import { zipSync } from 'fflate';
 import { homepage, productName, version } from '../../package.json';
 import type {
-  Bridge, CopyInfo, ExportFormat, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
+  Bridge, CopyInfo, ExportFile, ExportFormat, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
   UpdateAnswer,
 } from '../shared/bridge';
 import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../shared/film/file';
 import { readIndex, writeIndex } from '../shared/film/film';
-import { extension, filmName, safeFileName, titleFor } from '../shared/film/names';
+import { differentNames, extension, filmName, safeFileName, titleFor } from '../shared/film/names';
 import { applyChange, type FilmChange, indexPart, isBig, type Parts } from '../shared/film/parts';
 import { summaryOf } from '../shared/film/summary';
 import { newId } from '../shared/id';
@@ -272,6 +273,16 @@ export class BrowserBridge implements Bridge {
   async saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat): Promise<SaveResult> {
     const name = `${safeFileName(suggestedName)}.${format}`;
     download(contents, name, exportTypes[format]);
+    return { kind: 'saved', at: Date.now(), name, changedElsewhere: false };
+  }
+
+  /** Browsers don't like several downloads at once, so they come in one zip file. */
+  async saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat): Promise<SaveResult> {
+    const names = differentNames(files.map(({ name }) => safeFileName(name)));
+    // PDFs are already as small as they'll go.
+    const packed = zipSync(Object.fromEntries(files.map(({ contents }, index) => [`${names[index]}.${format}`, contents])), { level: 0 });
+    const name = `${safeFileName(suggestedName)}.zip`;
+    download(packed, name, 'application/zip');
     return { kind: 'saved', at: Date.now(), name, changedElsewhere: false };
   }
 

@@ -4807,6 +4807,217 @@ legend {
 .options input[type='file'] {
   padding: 0.2rem;
 }
+.tick small {
+  display: block;
+}
+
+/* Exporting */
+
+.export .with-preview {
+  grid-template-columns: 29rem 1fr;
+}
+.export .options {
+  /* Keeps the choices off the scroll bar. */
+  padding-right: 0.8rem;
+}
+.export .options .segments button {
+  flex: 1;
+  padding-inline: 0.4rem;
+}
+.export .options label.colour {
+  flex-direction: row;
+  gap: 0.6rem;
+}
+.export .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.export-parts {
+  display: flex;
+  flex-direction: column;
+}
+.export-parts li {
+  border-top: 1px solid var(--divider);
+}
+.export-parts li:last-child {
+  border-bottom: 1px solid var(--divider);
+}
+.export-part {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.export-part button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  height: 3.2rem;
+  padding: 0 0.6rem;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+.export-part button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.export-part small {
+  flex: 1;
+  color: var(--quiet-text);
+  font-size: var(--small);
+  text-align: right;
+}
+.export-part .icon {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.export-part small + .icon {
+  color: var(--quiet-text);
+}
+.export-part button[aria-expanded='true'] {
+  font-weight: 600;
+}
+.export-part button[aria-expanded='true'] small + .icon {
+  rotate: 180deg;
+}
+.export-part button[aria-expanded='true'] small {
+  font-weight: 400;
+}
+.part-options {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.6rem 0.4rem 1.4rem 2.2rem;
+}
+.tick-list > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 24rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.two-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.slide {
+  display: grid !important;
+  grid-template-columns: 1fr auto;
+}
+.slide output {
+  color: var(--quiet-text);
+  font-variant-numeric: tabular-nums;
+}
+.slide input {
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.mark-looks > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+.mark-looks > div button {
+  height: auto;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.4rem;
+  white-space: normal;
+}
+.mark-looks li {
+  display: flex;
+  gap: 0.4rem;
+}
+.mark-looks li button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mark-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.mark-save input {
+  flex: 1 1 100%;
+}
+.mark-lines,
+.mark-looks,
+.mark-looks ul,
+.mark-logo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.mark-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mark-line > input[type='text'],
+.mark-line > span {
+  flex: 1;
+  min-width: 0;
+}
+.mark-lettering {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 0.6rem;
+}
+.mark-line > .mark-lettering {
+  flex: 1 1 100%;
+  padding: 0.2rem 0 0.8rem 1.2rem;
+}
+.mark-lettering select {
+  min-width: 0;
+}
+.mark-lettering .slide {
+  grid-column: 1 / -1;
+}
+.mark-logo > div:first-of-type {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.mark-logo img {
+  max-width: 12rem;
+  max-height: 6rem;
+  padding: 0.4rem;
+  border-radius: 0.3rem;
+  background: #fff;
+}
+/* A small page with nine places on it. */
+.mark-places {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+  width: 8.4rem;
+  height: 11rem;
+  padding: 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  background: var(--field);
+}
+.mark-places button {
+  height: auto;
+  padding: 0;
+  border-color: transparent;
+  background: var(--hover);
+}
+.mark-places button[aria-pressed='true'] {
+  background: var(--button);
+}
 /* Just the calendar button. The words go in the box beside it. */
 .picker {
   width: 2.6rem;
@@ -4886,9 +5097,34 @@ legend {
 .preview .empty {
   color: var(--desk-text);
 }
-.preview .sheet {
+.preview section {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+.preview h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  width: 100%;
   max-width: 60rem;
+  margin: 0 auto;
+  color: var(--desk-text);
+}
+.preview section:not(:first-child) h3 {
+  margin-top: 1.4rem;
+}
+.preview h3 small {
+  font-size: var(--small);
+  font-weight: 400;
+}
+/* In the colours it's printed in. A sideways page is as much bigger here as it'll be on paper. */
+.preview .sheet {
+  --page: #fff;
+  --ink: #000;
+  flex: none;
+  max-width: calc(60rem * var(--sheet-width, 595) / 595);
   margin: 0 auto;
 }
 .preview.whole {

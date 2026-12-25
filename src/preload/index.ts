@@ -23,6 +23,7 @@ const bridge: Bridge = {
   readImport: () => ipcRenderer.invoke('read-import'),
   saveExport: (contents, suggestedName, format, film) =>
     ipcRenderer.invoke('save-export', contents, suggestedName, format, film),
+  saveExports: (files, _suggestedName, format, film) => ipcRenderer.invoke('save-exports', files, format, film),
   changePreferences: (change) => ipcRenderer.invoke('change-preferences', change),
   getPlaces: () => ipcRenderer.invoke('get-places'),
   chooseFolder: (name) => ipcRenderer.invoke('choose-folder', name),

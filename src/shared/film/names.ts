@@ -31,14 +31,31 @@ export function exportNameFor(pattern: string, { title, part = '', draft = '' }:
     // Whatever joined a blank part to its neighbour goes with it.
     .replace(new RegExp(`^(?:${gap}[\\s_-]*)+|(?:[\\s_-]*${gap})+`, 'g'), '')
     .trim();
-  const name = filled || title;
-  return safeFileName(part ? `${name} - ${part}` : name);
+  const name = safeFileName(filled || title);
+  if (!part) return name;
+  // A long title gives way, so what's different about each file can always be seen.
+  const end = ` - ${safeFileName(part)}`;
+  return safeFileName(`${name.slice(0, Math.max(20, mostLetters - end.length)).trim()}${end}`);
 }
+
+const mostLetters = 100;
 
 /** A name every kind of computer accepts for a file. */
 export function safeFileName(name: string): string {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
   // Windows keeps these names for itself.
   const isReserved = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe);
-  return (isReserved ? `${safe} film` : safe).slice(0, 100) || 'Untitled';
+  return (isReserved ? `${safe} film` : safe).slice(0, mostLetters) || 'Untitled';
+}
+
+/** Numbers any names that are the same, so several files can go in one place: Shot List, then Shot List 2. */
+export function differentNames(names: string[]): string[] {
+  const taken = new Set<string>();
+  return names.map((name) => {
+    let different = name;
+    // Some computers can't tell capitals apart in a file's name.
+    for (let number = 2; taken.has(different.toLowerCase()); number++) different = `${name} ${number}`;
+    taken.add(different.toLowerCase());
+    return different;
+  });
 }

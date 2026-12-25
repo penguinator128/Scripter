@@ -19,7 +19,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 9: Node board, beats and outline | 27 of 27 | Nothing |
 | Stage 10: Side by side, comparing and PDF import | 16 of 16 | Nothing |
 | Stage 11: Notes and markup around the page | 13 of 13 | Nothing |
-| Stage 12: Exporting and watermarks | 0 of 20 | 20 not started |
+| Stage 12: Exporting and watermarks | 20 of 20 | Nothing |
 | Stage 13: Google Drive | 0 of 14 | 14 not started |
 | Stage 14: Finish the website | 0 of 12 | 12 not started |
 | Stage 15: Updates | 0 of 9 | 9 not started |
@@ -160,7 +160,6 @@ Things I chose while you were asleep. Any of them can be changed.
 - In the sketch pad, Escape keeps your drawing. **Cancel** is the way to throw it away.
 - One frame shape is used for the whole film.
 - Shots in scenes you've omitted stay on the list, but aren't counted in the total time.
-- Printing the shot list and storyboard comes with the other exports, in Stage 12.
 - **Continue Writing** goes back to the exact line you were on, even if you've only clicked somewhere since your last change.
 
 **Node board, beats and outline**
@@ -191,6 +190,21 @@ Things I chose while you were asleep. Any of them can be changed.
 - **Notes and Highlights** in the View menu hides both. Focus hides the notes, and leaves the highlights.
 - Notes and highlights never change your words, so **Mark What I Change** ignores them.
 - In a text box, Undo now takes back what you typed there first, and then whatever you did before that. Searches have steps of their own.
+
+**Exporting and watermarks**
+
+- One window makes every PDF. **Export Elements**, and the Export button at the top right of each panel, open it ready for that part.
+- It starts with only the script ticked, and without your notes. After that it opens the way you left it, until you close the film.
+- With notes, the script's page prints at about three quarters of its size. Your notes beside it are always 8 pt. Ones you've marked as done are left out unless you tick them.
+- Notes that don't fit go on a page straight after, with a number where each one belongs. The script's own page numbers don't change.
+- A big node board uses the fewest pages that keep its words readable. Each page has a tiny map showing which part it is, so you can lay them out side by side.
+- A watermark always goes behind the words. There's a limit on how strong it can be, which depends on its colour, so the script stays easy to read.
+- It's on the script's pages. There's a tick for the title page, and one for everything else you export.
+- The six looks (**Diagonal**, **Typewriter** and so on) only change how your words are set out. Until you write some or add a logo, there's nothing to print.
+- Watermarks you save are kept on your computer for every film. The one a script is using is saved with the film.
+- Everyone's name goes on a line of its own under your watermark, and you choose its size.
+- On the website, several PDFs arrive as one zip, because browsers ask before each extra file.
+- **Fixed along the way:** a few letters could go missing from lists saved as PDFs, because of a fault in a library Scripter uses. Scripts were fine. In 0.2.1 it could only have touched a title in one of your computer's own fonts. Every letter of every font is now checked by a test.
 
 ## Checklist for 0.3
 
@@ -620,33 +634,41 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **One export window**
 
-- [ ] Not started · Choose any of these, together or as separate files:
+- [x] **Done** · Choose any of these, together or as separate files:
   - script, shot list, storyboard, characters, locations, elements, node board, outline and notes
-- [ ] Not started · Everything is made to print: A4 or US Letter, with a live preview
-- [ ] Not started · The node board prints on white, without the solid black background, and splits across pages if it's big
-- [ ] Not started · Shot list tables stay readable, with repeated headings and nothing cut off
-- [ ] Not started · Keep Final Draft and Fountain export
+  - _They're all in **File → Export**, and each panel has an Export button of its own._
+- [x] **Done** · Everything is made to print: A4 or US Letter, with a live preview
+- [x] **Done** · The node board prints on white, without the solid black background, and splits across pages if it's big
+  - _Each page has a tiny map showing which part of the board it is._
+- [x] **Done** · Shot list tables stay readable, with repeated headings and nothing cut off
+  - _You choose the columns. With a lot of them, the page turns sideways by itself._
+- [x] **Done** · Keep Final Draft and Fountain export
 
 **With or without notes**
 
-- [ ] Not started · Choose to include notes or leave them out
-- [ ] Not started · With notes, shrink the script page slightly to make space around it
-- [ ] Not started · Fit each note to **its words, not its size on screen**. A giant note that only says "fix spelling" becomes a small one.
-- [ ] Not started · Arrows still point to the same words, lines or brackets
-- [ ] Not started · If the notes don't fit, continue them on an extra page with matching numbers
-- [ ] Not started · Never cut a note off, or make it too small to read
+- [x] **Done** · Choose to include notes or leave them out
+- [x] **Done** · With notes, shrink the script page slightly to make space around it
+- [x] **Done** · Fit each note to **its words, not its size on screen**. A giant note with only a couple of words in it becomes a small one.
+- [x] **Done** · Arrows still point to the same words, lines or brackets
+- [x] **Done** · If the notes don't fit, continue them on an extra page with matching numbers
+- [x] **Done** · Never cut a note off, or make it too small to read
 
 **Watermarks**
 
-- [ ] Not started · Several lines, such as a company name with one word above the other
-- [ ] Not started · A different size for each line, so the first word can be bigger than the second
-- [ ] Not started · Font, weight, colour, opacity, angle, spacing and position
-- [ ] Not started · Single or repeated across the page
-- [ ] Not started · Use my logo **(extra)**
-- [ ] Not started · One PDF per person, with their name on it
-- [ ] Not started · Save presets
-- [ ] Not started · The script underneath always stays easy to read
-- [ ] Not started · What I see in the preview is exactly what I get
+- [x] **Done** · Several lines, such as a company name with one word above the other
+- [x] **Done** · A different size for each line, so the first word can be bigger than the second
+  - _Each line can have its own font too._
+- [x] **Done** · Font, weight, colour, opacity, angle, spacing and position
+  - _Five fonts, which look the same on every computer._
+- [x] **Done** · Single or repeated across the page
+- [x] **Done** · Use my logo **(extra)**
+  - _A PNG or an SVG, or the one from your title page._
+- [x] **Done** · One PDF per person, with their name on it
+- [x] **Done** · Save presets
+- [x] **Done** · The script underneath always stays easy to read
+  - _Whatever colour you choose, it can't get too strong._
+- [x] **Done** · What I see in the preview is exactly what I get
+  - _A test draws the finished PDF and compares every page with the preview._
 
 ### Stage 13: Google Drive
 

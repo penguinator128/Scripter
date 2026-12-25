@@ -1,8 +1,11 @@
 import type { Node } from 'prosemirror-model';
+import { highlightsOn, notesBeside } from '../print/notes-beside';
+import type { PrintTools } from '../print/printer';
+import { blankSheet, plainSpan, type Sheet, type Sheets, typedWidth } from '../print/sheet';
 import { characterName, eachLine, listScenes, type Scene } from './scenes';
-import { baseline, characterWidth, layOut, margins, papers, type PaperSize, rowHeight, type Span } from './layout';
+import { baseline, characterWidth, layOut, margins, papers, type PaperSize, rowHeight } from './layout';
 import { capitals } from './elements';
-import { lineOf, type RevisionColour, schema, settingsOf, textOf } from './schema';
+import { lineOf, schema, settingsOf, textOf } from './schema';
 import { artOf, creditLinesOf, type TitlePage } from './title-page';
 import { placeTones, tickSize, toneColour, toneSize, writeTonesOut } from './tones';
 import { columns, wrap } from './wrap';
@@ -11,67 +14,8 @@ const headerY = 36;
 const footerFromBottom = 36;
 const footerSize = 9;
 
-/** Some text at an exact place on the paper, in points from the top left. */
-export interface PlacedText {
-  x: number;
-  y: number;
-  spans: Span[];
-  /** In points. Usually 12. */
-  size?: number;
-  /** Everything from the script is in Courier Prime. Lists and tables are easier to read in Inter. */
-  font?: 'sans';
-  /** Black unless it says so. */
-  colour?: string;
-}
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** One finished page. The preview and the PDF both draw these, so they can't differ. */
-export interface Sheet {
-  texts: PlacedText[];
-  /** An outline, unless it's filled with a colour. */
-  boxes: (Box & { fill?: string; stroke?: string })[];
-  images: (Box & { data: string })[];
-  watermark?: Watermark;
-  /** The colour of the paper, for a page with revisions on it. */
-  colour?: RevisionColour;
-}
-
-/** Large, pale words across the middle of a page, behind everything else. */
-export interface Watermark {
-  text: string;
-  size: number;
-  /** How far it turns up to the right, in degrees. */
-  angle: number;
-}
-
-export const watermarkOpacity = 0.13;
-
-function watermarkFor(text: string, paper: PaperSize): Watermark | undefined {
-  const words = text.trim();
-  if (!words) return undefined;
-  const angle = (Math.atan2(paper.height, paper.width) * 180) / Math.PI;
-  const room = Math.hypot(paper.width, paper.height) * 0.72;
-  const size = Math.min(130, (room / columns(words)) * (12 / characterWidth));
-  return { text: words, size, angle };
-}
-
-export const boxLine = 0.75;
 /** How far inside its first and last row a box is drawn. */
 const boxInset = 0.35 * rowHeight;
-
-export const textsOn = (sheets: Sheet[]): string =>
-  sheets
-    .flatMap(({ texts, watermark }) => [
-      watermark?.text ?? '',
-      ...texts.flatMap(({ spans }) => spans.map(({ text }) => text)),
-    ])
-    .join('');
 
 export interface ExportOptions {
   titlePage: boolean;
@@ -79,36 +23,46 @@ export interface ExportOptions {
   sceneIds: string[] | null;
   /** How tone notes are printed. Tiny ones never move a page break, and ordinary lines can. */
   tones?: ToneStyle;
+  notes?: NoteChoices;
+  /** Only needed for sticky notes, which are fitted to their words. */
+  tools?: PrintTools | null;
+}
+
+/** Which of your notes go with the script. */
+export interface NoteChoices {
+  /** Sticky notes and their arrows, beside the page. That gets a little smaller to make room. */
+  stickies: boolean;
+  /** The ones you've marked as done, too. */
+  done: boolean;
+  highlights: boolean;
+  /** Note lines. They're part of the script, so they take up rows and pages can break in other places. */
+  lines: boolean;
 }
 
 export const toneStyles = { tiny: 'Tiny and grey', lines: 'As parentheticals', none: 'Left out' } as const;
 export type ToneStyle = keyof typeof toneStyles;
 
-export interface Sheets {
-  paper: PaperSize;
-  sheets: Sheet[];
-}
-
 export function makeSheets(script: Node, options: ExportOptions): Sheets {
-  const { tones = 'tiny' } = options;
-  const doc = tones === 'lines' ? writeTonesOut(script) : script;
+  const { tones = 'tiny', notes, tools } = options;
+  const doc = withNoteLines(tones === 'lines' ? writeTonesOut(script) : script, notes?.lines);
   const settings = settingsOf(doc);
   const paper = papers[settings.paper];
   const sheets: Sheet[] = [];
-  if (options.titlePage) sheets.push(titleSheet(settings.titlePage, paper));
+  if (options.titlePage) sheets.push({ ...titleSheet(settings.titlePage, paper), from: 'title page' });
 
   // Chosen scenes keep the numbers they have in the full script.
   const numbers = new Map(listScenes(doc).map(({ id, number }) => [id, number]));
   const printed = options.sceneIds ? onlyScenes(doc, options.sceneIds) : doc;
   const layout = layOut(printed, { numbers });
-  const notes = tones === 'tiny' ? placeTones(printed, layout) : [];
+  const placedTones = tones === 'tiny' ? placeTones(printed, layout) : [];
+  const highlights = notes?.highlights ? highlightsOn(printed, layout) : null;
+  const addNotes =
+    notes?.stickies && tools ? notesBeside({ script: doc, printed, layout, tones: placedTones, hasDone: notes.done, tools }) : null;
   const right = paper.width - margins.right;
-  const plain = (text: string): Span[] => [{ text, bold: false, italic: false, underline: false }];
-
-  const watermark = watermarkFor(settings.watermark, paper);
+  const plain = (text: string) => [plainSpan(text)];
 
   for (let page = 1; page <= layout.pageCount; page++) {
-    const sheet: Sheet = { texts: [], boxes: [], images: [], watermark };
+    const sheet: Sheet = { ...blankSheet(), boxes: highlights?.get(page) ?? [], from: 'script' };
     let newest = -1;
     for (const { y, column, spans, sceneNumber, box, revision } of layout.rowsOn(page)) {
       if (box) {
@@ -130,7 +84,7 @@ export function makeSheets(script: Node, options: ExportOptions): Sheets {
         sheet.texts.push({ x: right + 18, y: top, spans: plain(sceneNumber) });
       }
     }
-    for (const { page: on, rows, tick } of notes) {
+    for (const { page: on, rows, tick } of placedTones) {
       if (on !== page) continue;
       for (const { text, x, y } of rows) sheet.texts.push({ x, y, spans: plain(text), size: toneSize, colour: toneColour });
       if (tick) sheet.boxes.push({ ...tick, ...tickSize, fill: toneColour });
@@ -145,16 +99,21 @@ export function makeSheets(script: Node, options: ExportOptions): Sheets {
     const revisionText = revision ? [revision.name, revision.date].filter(Boolean).join(' ') : '';
     const header = [settings.header.trim(), revisionText].filter(Boolean).join('   ');
     add(shorten(header, room - 6), margins.left, headerY);
-    add(pageNumber, right - pageNumber.length * characterWidth, headerY);
+    add(pageNumber, right - typedWidth(pageNumber), headerY);
     add(
       shorten(settings.footer, Math.floor((room * 12) / footerSize)),
       margins.left,
       paper.height - footerFromBottom - rowHeight,
       footerSize,
     );
-    sheets.push(sheet);
+    sheets.push(...(addNotes?.(page, sheet) ?? [sheet]));
   }
   return { paper, sheets };
+}
+
+/** The same script, with its note lines or without them, whatever it says on the page you write on. */
+function withNoteLines(doc: Node, printNotes = settingsOf(doc).printNotes): Node {
+  return printNotes === settingsOf(doc).printNotes ? doc : schema.nodes.doc.create({ ...doc.attrs, printNotes }, doc.content);
 }
 
 const shorten = (text: string, room: number) =>
@@ -185,7 +144,7 @@ export function charactersIn(doc: Node): string[] {
 
 /** Title a third of the way down, with the credits under it. Everything else is at the bottom. */
 export function titleSheet(titlePage: TitlePage, paper: PaperSize): Sheet {
-  const sheet: Sheet = { texts: [], boxes: [], images: [] };
+  const sheet = blankSheet();
   const middle = paper.width / 2;
   const lines = (text: string, width: number) =>
     text.trim()
@@ -201,9 +160,9 @@ export function titleSheet(titlePage: TitlePage, paper: PaperSize): Sheet {
     sheet.texts.push({
       x,
       y: margins.top + row * rowHeight + baseline,
-      spans: [{ text, bold: false, italic: false, underline: false }],
+      spans: [plainSpan(text)],
     });
-  const centred = (text: string) => middle - (columns(text) * characterWidth) / 2;
+  const centred = (text: string) => middle - typedWidth(text) / 2;
 
   let row = Math.round((paper.height / 3 - margins.top) / rowHeight);
   const centre = (text: string, gap: number) => {
@@ -250,7 +209,7 @@ export function titleSheet(titlePage: TitlePage, paper: PaperSize): Sheet {
   const bottom = Math.max(paper.rows, row + 1 + below.length + lift, row + 1 + corner);
   left.forEach((line, index) => place(line, margins.left, bottom - left.length + index));
   right.forEach((line, index) => {
-    const x = paper.width - margins.right - columns(line) * characterWidth;
+    const x = paper.width - margins.right - typedWidth(line);
     place(line, x, bottom - right.length + index);
   });
   below.forEach((line, index) => {

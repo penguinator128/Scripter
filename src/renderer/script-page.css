@@ -461,10 +461,10 @@
   display: block;
   width: 100%;
   background: var(--page);
+  color: var(--ink);
   fill: var(--ink);
   font: 12px 'Courier Prime', monospace;
   font-kerning: none;
-  white-space: pre;
   font-variant-ligatures: none;
   text-rendering: geometricPrecision;
   white-space: pre;

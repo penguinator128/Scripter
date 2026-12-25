@@ -29,7 +29,7 @@ const simple = {
   'save-as': { group: 'Film', name: 'Save As', hint: 'Choose another place or name for this project', shortcut: 'CmdOrCtrl+Shift+S' },
   'restore-backup': { group: 'Film', name: 'Restore Backup', hint: 'Bring back an earlier version' },
   'title-page': { group: 'Film', name: 'Title Page', hint: 'Title, credits and contact details' },
-  'export-pdf': { group: 'Film', name: 'Export PDF', hint: 'Preview and save a PDF', shortcut: 'CmdOrCtrl+E' },
+  'export-pdf': { group: 'Film', name: 'Export', hint: 'The script, shot list, storyboard and everything else, as PDFs', shortcut: 'CmdOrCtrl+E' },
   'export-fdx': { group: 'Film', name: 'Export Final Draft', hint: 'Save a copy that Final Draft can open' },
   'export-fountain': { group: 'Film', name: 'Export Fountain', hint: 'Save a copy as Fountain, a plain text format' },
   settings: { group: 'Film', name: 'Settings', hint: 'Change how Scripter looks and works', shortcut: 'CmdOrCtrl+,' },

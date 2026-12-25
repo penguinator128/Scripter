@@ -87,6 +87,12 @@ export type ImportResult =
 
 export type ExportFormat = 'pdf' | 'csv' | ScriptFormat;
 
+/** One of several files being saved together. */
+export interface ExportFile {
+  name: string;
+  contents: Uint8Array;
+}
+
 export type SaveResult =
   | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean }
   /** Only the safety copy was written. The file itself comes a little later. */
@@ -131,6 +137,8 @@ export interface Bridge {
   readImport(): Promise<ImportResult>;
   /** Asks where to put a copy in another format. Null means you changed your mind. */
   saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat, film: number | null): Promise<SaveResult | null>;
+  /** Puts several in a folder you choose, without replacing anything that's there. The website downloads them together. */
+  saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat, film: number | null): Promise<SaveResult | null>;
   changePreferences(change: Partial<Preferences>): Promise<void>;
   getPlaces(): Promise<Places>;
   /** Asks which folder to use from now on. The answer is false if you changed your mind. */

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { afterPress } from '../press';
 import type { Session } from '../session';
 
@@ -68,4 +68,46 @@ export function usePassedOn<Box extends HTMLInputElement | HTMLTextAreaElement>(
   }, [session]);
 
   return box;
+}
+
+/**
+ * The same for something with several parts, such as a watermark. You see each change straight away, and
+ * they're passed on together once you pause.
+ */
+export function useDraft<Value>(value: Value, onChange: (value: Value) => void, session: Session): [Value, (value: Value) => void] {
+  const [draft, setDraft] = useState(value);
+  const [now] = useState(() => ({ draft: value, passedOn: value, timer: undefined as ReturnType<typeof setTimeout> | undefined }));
+  const change = useRef(onChange);
+  change.current = onChange;
+
+  // Follows changes made elsewhere, such as Undo.
+  useLayoutEffect(() => {
+    if (value === now.passedOn) return;
+    clearTimeout(now.timer);
+    [now.draft, now.passedOn] = [value, value];
+    setDraft(value);
+  }, [now, value]);
+
+  useEffect(() => {
+    const { unfinished } = session;
+    const finish = () => {
+      clearTimeout(now.timer);
+      if (now.draft === now.passedOn) return;
+      now.passedOn = now.draft;
+      change.current(now.draft);
+    };
+    unfinished.add(finish);
+    return () => {
+      unfinished.delete(finish);
+      finish();
+    };
+  }, [now, session]);
+
+  const set = (next: Value) => {
+    now.draft = next;
+    setDraft(next);
+    clearTimeout(now.timer);
+    now.timer = setTimeout(() => session.finishTyping(), 700);
+  };
+  return [draft, set];
 }

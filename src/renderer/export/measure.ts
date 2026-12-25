@@ -1,5 +1,5 @@
 import fontkit from '@pdf-lib/fontkit';
-import type { Measure } from '../../shared/print/paperwork';
+import type { Measure } from '../../shared/print/printer';
 import type { FontFiles } from './pdf';
 
 /** Measures words exactly as they're printed, so the preview and the PDF break them in the same places. */

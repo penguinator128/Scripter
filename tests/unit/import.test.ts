@@ -6,6 +6,7 @@ import { readWord } from '../../src/shared/convert/word';
 import { compareScripts } from '../../src/shared/script/compare';
 import { lineOf, newLine, schema, settingsOf } from '../../src/shared/script/schema';
 import { makeSheets } from '../../src/shared/script/sheets';
+import { markFromWords } from '../../src/shared/script/watermark';
 import { emptyTitlePage } from '../../src/shared/script/title-page';
 import { fonts } from '../helpers/fonts';
 import { importPdf, linesRead, printFlow, printGrid, wordsRead } from '../helpers/import-pdf';
@@ -30,7 +31,7 @@ describe('PDFs', () => {
       ['subheader', 'LATER'],
       ['transition', 'CUT TO:'],
     ]).flat();
-    const doc = script(lines, { sceneNumbers: true, watermark: 'DRAFT', titlePage: { ...emptyTitlePage, title: 'The Long Wait', contact: 'me@example.com' } });
+    const doc = script(lines, { sceneNumbers: true, watermark: markFromWords('DRAFT'), titlePage: { ...emptyTitlePage, title: 'The Long Wait', contact: 'me@example.com' } });
     const { dual, dualSide } = schema.nodes;
     const both = dual.create(null, [
       dualSide.create(null, [newLine('character', 'MAYA'), newLine('dialogue', 'You first.')]),

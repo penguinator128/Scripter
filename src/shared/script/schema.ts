@@ -9,6 +9,7 @@ import type { Plan, Storyline } from './plan';
 import { emptyShotList, type ShotList, usualFrame } from './shot-list';
 import type { Sticky } from './stickies';
 import { emptyTitlePage, type TitlePage } from './title-page';
+import { readMark, type Watermark } from './watermark';
 
 export { newId };
 
@@ -64,10 +65,13 @@ export interface ScriptSettings {
   sceneNumbers: boolean;
   /** Whether scene headings and subheaders are bold. Scripts are printed both ways. */
   boldHeadings: boolean;
-  /** Printed at the top and bottom of every script page, and across it. Never on the title page. */
+  /** Printed at the top and bottom of every script page. Never on the title page. */
   header: string;
   footer: string;
-  watermark: string;
+  /** Pale words or a logo behind the script. */
+  watermark: Watermark | null;
+  /** Everybody who gets a copy of their own, with their name on it. */
+  copyNames: string[];
   revisions: Revision[];
   /** Whether anything you change is marked with the newest revision. */
   markChanges: boolean;
@@ -135,7 +139,8 @@ export const schema = new Schema({
         boldHeadings: { default: true, validate: 'boolean' },
         header: { default: '', validate: 'string' },
         footer: { default: '', validate: 'string' },
-        watermark: { default: '', validate: 'string' },
+        watermark: { default: null },
+        copyNames: { default: [] },
         revisions: { default: [] },
         markChanges: { default: false, validate: 'boolean' },
         colourPages: { default: true, validate: 'boolean' },
@@ -328,7 +333,9 @@ export function newScript(settings: Partial<ScriptSettings> = {}): Node {
 export function readScript(json: unknown): Node {
   const doc = schema.nodeFromJSON(json);
   doc.check();
-  return doc;
+  // Before 0.3, a watermark was only some words.
+  const { watermark } = doc.attrs;
+  return typeof watermark === 'string' ? doc.type.create({ ...doc.attrs, watermark: readMark(watermark) }, doc.content) : doc;
 }
 
 export function settingsOf(doc: Node): ScriptSettings {

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { markFromWords } from '../../src/shared/script/watermark';
 import {
   clickMenu, closeApp, goHome, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press, savedScript, test,
 } from '../helpers/app';
@@ -69,7 +70,8 @@ test('looks change straight away, can be put back, and are still there next time
 });
 
 test('a script’s own page settings stay with it, and new scripts start with your usual ones', async ({ openFile }) => {
-  const opened = await openFile(film());
+  const watermarks = [{ name: 'Draft', design: markFromWords('DRAFT')! }];
+  const opened = await openFile(film(), { preferences: { watermarks } });
   const { page } = opened;
   const dialog = await open(opened, 'Page & Writing');
   const [here, next] = ['The script that’s open', 'Scripts you start from now on'];
@@ -78,13 +80,13 @@ test('a script’s own page settings stay with it, and new scripts start with yo
 
   await dialog.getByRole('button', { name: 'US Letter' }).first().click();
   await dialog.getByLabel('Bold scene headings').first().click();
-  await dialog.getByLabel('Watermark').last().fill('DRAFT');
+  await dialog.getByLabel('Watermark').last().selectOption('Draft');
   await dialog.getByLabel('Scene numbers').last().click();
   await dialog.getByLabel('Bold scene headings').last().click();
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.line').first()).toHaveCSS('font-weight', '400');
   await expect.poll(async () => (await savedScript(opened)).attrs).toMatchObject({
-    paper: 'letter', boldHeadings: false, watermark: '', sceneNumbers: true,
+    paper: 'letter', boldHeadings: false, watermark: null, sceneNumbers: true,
   });
   // A script's settings can be undone like anything else in it.
   await page.locator('.line').last().click();
@@ -95,7 +97,7 @@ test('a script’s own page settings stay with it, and new scripts start with yo
   await newScript(opened);
   await page.keyboard.type('INT. TWO');
   await expect.poll(async () => (await savedScript(opened, 'Untitled')).attrs).toMatchObject({
-    paper: 'a4', boldHeadings: false, watermark: 'DRAFT', sceneNumbers: false,
+    paper: 'a4', boldHeadings: false, watermark: { lines: [{ text: 'DRAFT' }] }, sceneNumbers: false,
   });
 });
 

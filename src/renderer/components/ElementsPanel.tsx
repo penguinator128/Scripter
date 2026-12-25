@@ -119,7 +119,7 @@ function List({ app, session }: Props) {
           <Icon name="palette" />
           Categories…
         </button>
-        <button className="tool with-text" onClick={() => app.dialog.set({ kind: 'export-elements', what: 'list' })}>
+        <button className="tool with-text" onClick={() => app.export('elements', { elements: { what: 'list' } })}>
           <Icon name="export" />
           Export…
         </button>
@@ -363,7 +363,9 @@ function Packing({ app, session }: Props) {
         </div>
         <button
           className="tool with-text"
-          onClick={() => app.dialog.set({ kind: 'export-elements', what: 'packing', sceneIds: packFor && chosen.map(({ id }) => id) })}
+          onClick={() =>
+            app.export('elements', { elements: { what: 'packing', ...(packFor ? { which: 'scenes', scenes: chosen.map(({ id }) => id) } : { which: 'all' }) } })
+          }
         >
           <Icon name="export" />
           Export…

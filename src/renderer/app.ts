@@ -16,12 +16,12 @@ import { newId } from '../shared/id';
 import { type PanelName, panelNames } from '../shared/panels';
 import { isWebsite } from '../shared/platform';
 import { defaultPreferences, type Preferences } from '../shared/preferences';
-import type { ItemDocument } from '../shared/print/items';
 import { likeness } from '../shared/script/compare';
 import type { ElementChoice, Extension } from '../shared/script/elements';
 import type { Storyline } from '../shared/script/plan';
 import { newScript } from '../shared/script/schema';
 import { type Column, defaultColumns, emptyShotList } from '../shared/script/shot-list';
+import { readMark } from '../shared/script/watermark';
 import { type Shortcuts, shortcutsWith } from '../shared/shortcuts';
 import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
@@ -41,6 +41,8 @@ import { canHighlight } from './editor/sticky-commands';
 import { wordsToTag } from './editor/tag-commands';
 import { toneSpot } from './editor/tone-commands';
 import type { Pasted } from './editor/script-editor';
+import { type ElementChoices, type ExportPart, withPart } from './export/contents';
+import type { ExportTab } from './components/export/ExportDialog';
 import { type Brought, chooseImport, type ImportPlace, type ToCheck, turnIntoScript } from './importing';
 import { keepPlaces } from './scroll-together';
 import type { Inspected } from './inspected';
@@ -52,11 +54,11 @@ import { Session } from './session';
 import { addShotFromScript } from './shots';
 import { addNoteHere } from './stickies';
 import { Store } from './store';
+import { intoFilm } from './watermarks';
 
 export type Dialog =
   | { kind: 'title-page' }
-  | { kind: 'export-pdf' }
-  | { kind: 'export-elements'; what?: ItemDocument; sceneIds?: string[] | null }
+  | { kind: 'export'; part?: ExportPart; tab?: ExportTab }
   | { kind: 'categories' }
   | { kind: 'column'; column?: Column }
   | { kind: 'sketch'; shot: string }
@@ -242,7 +244,7 @@ export class App {
 
   /** A script with nothing in it, set up the way you've chosen in Settings. */
   #blankScript(): Node {
-    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark, newCategories, newFrame, newShotLayout, shotLayouts } =
+    const { newPaper, newSceneNumbers, newBoldHeadings, newHeader, newFooter, newWatermark, watermarks, newCategories, newFrame, newShotLayout, shotLayouts } =
       this.preferences.value;
     return newScript({
       paper: newPaper,
@@ -250,7 +252,7 @@ export class App {
       boldHeadings: newBoldHeadings,
       header: newHeader,
       footer: newFooter,
-      watermark: newWatermark,
+      watermark: intoFilm(readMark(watermarks.find(({ name }) => name === newWatermark)?.design)),
       itemCategories: newCategories,
       frameShape: newFrame,
       shotList: { ...emptyShotList, columns: shotLayouts.find(({ name }) => name === newShotLayout)?.columns ?? defaultColumns },
@@ -335,6 +337,20 @@ export class App {
       name: 'Compare Changes',
       run: () => this.compare(...byAge(session.index.value, sight, { kind: 'script', id: closest.id })),
     });
+  }
+
+  /** Opens the one window that everything's exported from. */
+  export(part?: ExportPart, start: { tab?: ExportTab; elements?: Partial<ElementChoices> } = {}): void {
+    const session = this.session.value;
+    if (!session) return;
+    session.finishTyping();
+    const { exporting, itemView } = session;
+    if (part) exporting.set(withPart(exporting.value, part));
+    // They're listed the way the panel lists them.
+    if (part === 'elements') {
+      exporting.set({ ...exporting.value, elements: { ...exporting.value.elements, order: itemView.value.order, ...start.elements } });
+    }
+    this.dialog.set({ kind: 'export', part, tab: start.tab });
   }
 
   async exportScript(format: ScriptFormat): Promise<void> {
@@ -1191,10 +1207,12 @@ export class App {
         session.finishTyping();
         return this.dialog.set({ kind: command });
       case 'title-page':
-      case 'export-pdf':
-      case 'export-elements':
         session.finishTyping();
         return this.dialog.set({ kind: command });
+      case 'export-pdf':
+        return this.export('script');
+      case 'export-elements':
+        return this.export('elements');
       case 'export-fdx':
         return void this.exportScript('fdx');
       case 'export-fountain':

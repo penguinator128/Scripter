@@ -1,6 +1,9 @@
+import fontkit from '@pdf-lib/fontkit';
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { expect, test } from 'vitest';
-import { makePdf } from '../../src/renderer/export/pdf';
-import { layOut } from '../../src/shared/script/layout';
+import { type FontStyle, makePdf } from '../../src/renderer/export/pdf';
+import { blankSheet } from '../../src/shared/print/sheet';
+import { layOut, papers } from '../../src/shared/script/layout';
 import { schema } from '../../src/shared/script/schema';
 import { emptyTitlePage } from '../../src/shared/script/title-page';
 import { makeSheets, scenesWith } from '../../src/shared/script/sheets';
@@ -11,6 +14,7 @@ import { pageText, script } from '../helpers/script';
 const details = { title: 'My Film', author: 'Someone', app: 'Test' };
 const wholeScript = { titlePage: false, sceneIds: null };
 const inch = 72;
+type Font = ReturnType<typeof fontkit.create>;
 
 test('the PDF has the same words, in the same rows, on the same pages', async () => {
   const doc = script(
@@ -101,4 +105,30 @@ test("prints chosen scenes, or one character's scenes, with their original numbe
     await makePdf(makeSheets(doc, { titlePage: false, sceneIds }), details, fonts),
   );
   expect(pages[0]!.rows).toEqual(['1 INT. ONE 1', 'SAM', 'Hi.', '3 INT. THREE 3', 'SAM (V.O.)', 'Bye.']);
+});
+
+test('every letter in the file has the same shape as in its font', async () => {
+  const styles = Object.keys(fonts) as FontStyle[];
+  for (const style of styles) {
+    const font = fontkit.create(fonts[style]) as Font;
+    // A soft hyphen isn't one, because it's never seen.
+    const letters = String.fromCodePoint(...font.characterSet.filter((code) => code > 32 && code < 0x250 && code !== 0xad));
+    const isSans = style.startsWith('sans');
+    const span = { text: letters, bold: /bold/i.test(style), italic: /italic/i.test(style), underline: false };
+    const text = { x: 0, y: 100, spans: [span], ...(isSans && { font: 'sans' as const }) };
+    const bytes = await makePdf({ paper: papers.a4, sheets: [{ ...blankSheet(), texts: [text] }] }, details, fonts);
+
+    const pdf = await PDFDocument.load(bytes);
+    const file = pdf.context.enumerateIndirectObjects().flatMap(([, object]) => {
+      const inside = object instanceof PDFDict ? object.lookup(PDFName.of('FontFile2')) : undefined;
+      return inside instanceof PDFRawStream ? [decodePDFRawStream(inside).decode()] : [];
+    });
+    expect(file).toHaveLength(1);
+    const printed = fontkit.create(file[0]!) as Font;
+    // They're in the order they're first used, after the empty box for anything that's missing.
+    const used = [...new Set([0, ...[...letters].map((letter) => font.glyphForCodePoint(letter.codePointAt(0)!).id)])];
+    expect(used.length).toBeGreaterThan(180);
+    const wrong = used.filter((id, index) => printed.getGlyph(index).path.toSVG() !== font.getGlyph(id).path.toSVG());
+    expect({ style, wrong }).toEqual({ style, wrong: [] });
+  }
 });

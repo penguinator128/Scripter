@@ -1,7 +1,7 @@
 import { type MouseEvent, useMemo, useState } from 'react';
 import { eachLine } from '../../shared/script/scenes';
 import { lineOf, textOf } from '../../shared/script/schema';
-import { type ListedSticky, listStickies, stickyName } from '../../shared/script/stickies';
+import { type ListedSticky, listStickies, pointsAt, stickyName } from '../../shared/script/stickies';
 import { stickyPalette } from '../../shared/script/sticky-colours';
 import type { App } from '../app';
 import { changeSceneInfo } from '../editor/scene-commands';
@@ -12,7 +12,6 @@ import { CommandButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
-import { pointsAt } from './sticky-parts';
 import { TextBox } from './TextBox';
 
 /** Your notes: a box for the scene you're in, every sticky note, and every note line in the script. */

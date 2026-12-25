@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { checkKinds, checkOrder } from '../../../shared/checks';
 import { frameShapes } from '../../../shared/script/shot-list';
+import { isMark, markWords } from '../../../shared/script/watermark';
 import type { App } from '../../app';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
@@ -31,7 +32,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
         name: 'The script that’s open',
         scope: 'script',
         note: session ? undefined : 'Open a film to change its own page settings here.',
-        rows: session ? scriptRows(session) : [],
+        rows: session ? scriptRows(app, session) : [],
       },
       {
         name: 'Scripts you start from now on',
@@ -64,8 +65,13 @@ export function writingSection({ app, session, preferences, change }: Details): 
           },
           {
             name: 'Watermark',
-            words: 'default across the page draft',
-            control: textFor(preferences.newWatermark, (newWatermark) => change({ newWatermark }), 'Such as DRAFT'),
+            hint: preferences.watermarks.length > 0 ? undefined : 'Design one while you’re exporting, and save it there to choose it here.',
+            words: 'default across the page draft logo',
+            control: choiceOf(
+              preferences.watermarks.some(({ name }) => name === preferences.newWatermark) ? preferences.newWatermark : '',
+              [['', 'None'], ...preferences.watermarks.map(({ name }) => [name, name] as const)],
+              (newWatermark) => change({ newWatermark }),
+            ),
           },
           {
             name: 'Shot list columns',
@@ -268,7 +274,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
 const withCheck = (off: string[], kind: string, isOn: boolean) =>
   isOn ? off.filter((one) => one !== kind) : [...off, kind];
 
-function scriptRows(session: Session): Row[] {
+function scriptRows(app: App, session: Session): Row[] {
   const { editor } = session;
   const { settings } = editor.snapshot.value;
   return [
@@ -292,11 +298,21 @@ function scriptRows(session: Session): Row[] {
       words: 'export',
       control: (id) => <ScriptSwitch id={id} editor={editor} setting="printNotes" />,
     },
-    ...(['header', 'footer', 'watermark'] as const).map((setting) => ({
-      name: { header: 'Header', footer: 'Footer', watermark: 'Watermark' }[setting],
+    ...(['header', 'footer'] as const).map((setting) => ({
+      name: { header: 'Header', footer: 'Footer' }[setting],
       words: settings[setting],
       control: (id: string) => <ScriptText id={id} session={session} setting={setting} />,
     })),
+    {
+      name: 'Watermark',
+      hint: isMark(settings.watermark) ? markWords(settings.watermark) || 'Your logo' : 'None yet.',
+      words: 'across the page draft logo',
+      control: (id: string) => (
+        <button id={id} onClick={() => app.export(undefined, { tab: 'watermark' })}>
+          {isMark(settings.watermark) ? 'Change…' : 'Add…'}
+        </button>
+      ),
+    },
     {
       name: 'Element categories',
       hint: 'Every script in this film shares them.',
@@ -320,7 +336,7 @@ function ScriptSwitch(props: { id: string; editor: Editor; setting: 'sceneNumber
   return switchFor(settings[setting], (isOn) => editor.changeSettings({ [setting]: isOn }))(id);
 }
 
-function ScriptText(props: { id: string; session: Session; setting: 'header' | 'footer' | 'watermark' }) {
+function ScriptText(props: { id: string; session: Session; setting: 'header' | 'footer' }) {
   const { id, session, setting } = props;
   const { editor } = session;
   const { settings } = useStore(editor.snapshot);

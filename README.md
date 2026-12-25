@@ -75,7 +75,7 @@ You need Windows 10 or 11.
    - The icons along the top do the same. The lit one shows what your line is now.
 2. It saves by itself, a moment after you stop typing
    - Your films are kept in **Documents → Scripter**, and **File → Save As** puts one somewhere else
-3. Choose **Export PDF** to see the finished pages, then save them
+3. Choose **Export** to see the finished pages, then **Save PDF**
 
 | To do this | Mac | Windows |
 |---|---|---|
@@ -91,6 +91,7 @@ You need Windows 10 or 11.
 | New row in the same line | Shift+Enter | Shift+Enter |
 | Two people speaking at once | ⌘D | Ctrl+D |
 | Cleanup | ⇧⌘L | Ctrl+Shift+L |
+| Export and print | ⌘E | Ctrl+E |
 | Move a scene | ⌥⌘↑ or ⌥⌘↓, or drag it | Ctrl+Alt+↑ or Ctrl+Alt+↓, or drag it |
 | Move between the script and the panels | F6 | F6 |
 
@@ -190,7 +191,7 @@ Hover over any icon to see its shortcut.
    - They turn up tiny, grey and in brackets, in space that's already empty, so your pages never move
 3. Click a note to change it or take it out
    - **Tone Through the Script**, on a character's page, shows how they change from start to finish
-   - **Export PDF** can print them tiny, print them as ordinary parentheticals, or leave them out
+   - **Export** can print them tiny, print them as ordinary parentheticals, or leave them out
    - If you'd rather the box didn't open by itself, turn it off in **Settings → Writing**
 
 ### Mark up your script
@@ -226,10 +227,9 @@ Hover over any icon to see its shortcut.
 - **Packing**, inside Elements, is a checklist for the scenes you're filming
 - **File → Export Elements** makes a list, a packing checklist, or a breakdown sheet for each scene, as a PDF or a spreadsheet
 
-### Title page, watermark and revisions
+### Title page and revisions
 
 - **Title Page** has the title, credits, contact details, date and draft note, with a live preview. Anything blank stays hidden.
-- **Export PDF** has the paper size, watermark, header and footer. The watermark never goes on the title page.
 - **Revisions** marks what you change with a colour, a date and a star in the margin
   - Starting a new one keeps the draft you had, so you can read it again or compare the two
 
@@ -253,6 +253,22 @@ Hover over any icon to see its shortcut.
 
 You can compare anything you can read: two drafts from another app, or a PDF with your own script.
 
+### Export and print
+
+1. Choose **File → Export** (⌘E, or Ctrl+E on Windows)
+2. Tick what you'd like: the script, shot list, storyboard, characters, locations, elements, node board, outline or notes
+   - Open one with its arrow to choose what's in it
+   - The pages beside them are exactly what you'll get, on A4 or US Letter
+3. Click **Save PDF**. If you'd rather have separate files, choose **A PDF for Each** first.
+
+- **Sticky notes and arrows**, in the script's choices, prints your notes beside a slightly smaller page
+  - If there isn't room for them all, the rest go on a page straight after it, with matching numbers
+- **Watermark**, at the top of the window, puts your own words or logo behind the script
+  - Write as many lines as you like, each its own size, then choose the font, colour, strength, angle and position
+  - **Save This One to Use Again** keeps it for other films, and **Settings → Writing** can put it on every new script
+  - **A PDF for each person** makes a copy for every name you write, with their name on it
+- Each panel has an Export button at its top right, which opens the same window ready for that part
+
 ### Moving scripts between apps
 
 - **File → Import** opens a PDF, a Word document, plain text, Final Draft (`.fdx`) or Fountain. The original file is never touched.
@@ -260,7 +276,7 @@ You can compare anything you can read: two drafts from another app, or a PDF wit
   - **Turn into a Script** works out what every line is, and shows you before anything's made
   - A PDF that's only pictures of pages can be read, but there are no words in it to turn into a script
   - Rough notes open in Cleanup, ready to sort
-- Save one with **File → Export**
+- Save one with **File → Export Final Draft** or **Export Fountain**
 - These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board, outline and shot list stay in your `.scripter` file.
 
 ### Where your work is kept
@@ -338,11 +354,13 @@ If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 
 | nspell | Checks spelling, on your computer | MIT |
 | dictionary-en-au, dictionary-en-gb, dictionary-en | The Australian, British and American word lists | MIT and BSD |
 | Courier Prime | The script font | SIL Open Font License |
+| Inter, Oswald, EB Garamond and Cinzel | The other fonts in your PDFs | SIL Open Font License |
 | TypeScript | Catches mistakes in the code | Apache 2.0 |
 | Vite and electron-vite | Turn the code into a working app | MIT |
 | electron-builder | Makes the Mac and Windows downloads | MIT |
 | Vitest | Tests the logic | MIT |
 | Playwright | Tests the real app | Apache 2.0 |
-| PDF.js | Reads the exported PDFs back, to check them | Apache 2.0 |
+| PDF.js | Shows the PDFs you bring in, and checks the ones Scripter makes | Apache 2.0 |
+| @napi-rs/canvas | Draws those pages in the tests, to compare them with the preview | MIT |
 
 **Help → Open-Source Licences** shows the full licence of everything inside the app. The build collects them by itself.

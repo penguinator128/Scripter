@@ -2,9 +2,10 @@ import {
   type CSSProperties, type KeyboardEvent, memo, type PointerEvent as ReactPointerEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo,
   useRef, useState,
 } from 'react';
-import { type Box, drawRoute, headAt } from '../../shared/board/routes';
+import type { Box } from '../../shared/board/routes';
 import type { Point } from '../../shared/film/people';
 import { type DrawnArrow, type PlacedNote, routeArrows, settle, spreadOut } from '../../shared/script/arrow-routes';
+import { arrowShapes } from '../../shared/script/arrow-shapes';
 import {
   type Arrow, leastSticky, leftGap, type ListedSticky, listStickies, overlap, type Sticky, stickyName,
 } from '../../shared/script/stickies';
@@ -82,22 +83,6 @@ export function useStickies(app: App, session: Session): ListedSticky[] {
 export function roomForNotes(stickies: Pick<Sticky, 'side' | 'away' | 'width'>[]): { left: number; right: number } {
   const room = (side: Sticky['side']) => Math.max(0, ...stickies.filter((one) => one.side === side).map(({ away, width }) => away + width + 6));
   return { left: room('left'), right: room('right') };
-}
-
-const boxPath = ({ x, y, width, height }: Box) => {
-  const corner = 1.5;
-  const [across, down] = [width - 2 * corner, height - 2 * corner];
-  return `M${x + corner} ${y}h${across}q${corner} 0 ${corner} ${corner}v${down}q0 ${corner} ${-corner} ${corner}h${-across}q${-corner} 0 ${-corner} ${-corner}v${-down}q0 ${-corner} ${corner} ${-corner}z`;
-};
-const linePath = (points: Point[]) => points.map(({ x, y }, index) => `${index ? 'L' : 'M'}${x} ${y}`).join('');
-const headSize = 6;
-
-/** A line that stops inside its arrowhead, so the point stays sharp. */
-function shaft(points: Point[]): string {
-  const [from, to] = [points.at(-2)!, points.at(-1)!];
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  const short = Math.max(0, length - headSize / 2) / (length || 1);
-  return drawRoute([...points.slice(0, -1), { x: from.x + (to.x - from.x) * short, y: from.y + (to.y - from.y) * short }], [], 5);
 }
 
 /**
@@ -520,13 +505,9 @@ const ArrowParts = () => (
 function drawArrow(group: SVGGElement, arrow: Pick<DrawnArrow, 'points' | 'boxes' | 'brackets'> | undefined): void {
   group.style.display = arrow ? '' : 'none';
   if (!arrow) return;
-  const { points, boxes, brackets } = arrow;
-  const hasShaft = points.length > 1;
-  const [round, bracket, line, head] = group.querySelectorAll('path');
-  round!.setAttribute('d', boxes.map(boxPath).join(''));
-  bracket!.setAttribute('d', brackets.map(linePath).join(''));
-  line!.setAttribute('d', hasShaft ? shaft(points) : '');
-  head!.setAttribute('d', hasShaft ? headAt(points, false, headSize) : '');
+  const { points, brackets } = arrow;
+  const { round, bracket, line, head } = arrowShapes(arrow);
+  group.querySelectorAll('path').forEach((path, index) => path.setAttribute('d', [round, bracket, line, head][index]!));
   const tip = points.at(-1);
   const handle = group.querySelector('.arrow-tip');
   if (tip && handle) {

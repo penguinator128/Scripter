@@ -5,7 +5,8 @@ import { permanentIds } from '../../src/renderer/editor/plugins/ids';
 import { moveScene, removeRevision } from '../../src/renderer/editor/scene-commands';
 import { listScenes } from '../../src/shared/script/scenes';
 import { lineOf } from '../../src/shared/script/schema';
-import { makeSheets, textsOn } from '../../src/shared/script/sheets';
+import { textsOn } from '../../src/shared/print/sheet';
+import { makeSheets } from '../../src/shared/script/sheets';
 import { script } from '../helpers/script';
 
 const blue = { id: 'r1', name: 'Blue Revision', colour: 'blue' as const, date: '1 May' };

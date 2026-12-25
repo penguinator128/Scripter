@@ -1,6 +1,6 @@
 import { readDataAddress } from '../shared/film/parts';
 import type { Art, TitleFont } from '../shared/script/title-page';
-import { keepPicture } from './pictures';
+import { keepPicture, pictureUrl } from './pictures';
 
 interface LocalFont {
   family: string;
@@ -123,5 +123,20 @@ export async function readLogo(file: File, startingWidth: number): Promise<Art |
     return null;
   } finally {
     URL.revokeObjectURL(address);
+  }
+}
+
+/** A smaller copy of a logo, written out as text so it can be kept with your settings instead of in a film. */
+export async function logoAsText(picture: string, widest = 700): Promise<string | null> {
+  try {
+    const image = new Image();
+    image.src = pictureUrl(picture);
+    await image.decode();
+    const scale = Math.min(1, widest / image.naturalWidth);
+    const { canvas, pen } = canvasOf(image.naturalWidth * scale, image.naturalHeight * scale);
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
   }
 }

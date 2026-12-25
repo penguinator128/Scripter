@@ -6,6 +6,7 @@ import { isPicture, type Parts } from '../../src/shared/film/parts';
 import { listScenes } from '../../src/shared/script/scenes';
 import { settingsOf } from '../../src/shared/script/schema';
 import { gatherShots } from '../../src/shared/script/shots';
+import { markWords } from '../../src/shared/script/watermark';
 import { lineTexts } from '../helpers/script';
 
 // These two were written by the real 0.1 and 0.2, with something in every part of them.
@@ -88,7 +89,10 @@ test('a project from 0.2 keeps its revisions, shots, boards, watermark and pictu
   const parts = open('0.2');
   const doc = scriptOf(parts);
   const settings = settingsOf(doc);
-  expect(settings).toMatchObject({ watermark: 'TEST COPY', markChanges: true, colourPages: false });
+  expect(settings).toMatchObject({ markChanges: true, colourPages: false });
+  // A watermark was only words then. It's a design now, and still looks the way it did.
+  expect(markWords(settings.watermark!)).toBe('TEST COPY');
+  expect(settings.watermark).toMatchObject({ lines: [{ font: 'courier', weight: 'bold' }], colour: '#000000', opacity: 0.13, isRepeated: false });
   expect(settings.revisions.map(({ name }) => name)).toEqual(['Blue Revision', 'Pink Revision']);
   expect(settings.lockedPages).not.toBeNull();
   expect(settings.titlePage).toMatchObject({ draftNote: 'Second draft', copyright: '© 2026', style: 'logo' });

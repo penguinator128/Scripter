@@ -44,7 +44,7 @@ describe.each([
   });
 
   test('greys out script actions when no script is open', () => {
-    const item = items(isMac).find(({ label }) => label === 'Export PDF…');
+    const item = items(isMac).find(({ label }) => label === 'Export…');
     expect(item!.enabled).toBe(false);
   });
 

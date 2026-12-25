@@ -82,6 +82,7 @@ test('keeps the window locked down', async () => {
     'save',
     'saveAs',
     'saveExport',
+    'saveExports',
     'setLook',
     'setMenu',
     'setTitle',
@@ -150,7 +151,7 @@ test('never tries to contact the internet, even while writing and exporting', as
   await page.keyboard.press('Enter');
   await page.keyboard.type('A mispeled word.');
   await expect(page.locator('.misspelled')).toBeVisible();
-  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.locator('.sheet')).toBeVisible();
   // Anything Electron does in the background happens just after it opens, so give it time to try.
   await page.waitForTimeout(5000);

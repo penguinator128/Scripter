@@ -1,5 +1,5 @@
 import { type CSSProperties, type DragEvent, memo, useRef, useState } from 'react';
-import type { Scene } from '../../shared/script/scenes';
+import { shotsByScene } from '../../shared/print/shots';
 import type { Column, ShotField } from '../../shared/script/shot-list';
 import { readFrame, usualFrame } from '../../shared/script/shot-list';
 import type { Shot } from '../../shared/script/shots';
@@ -30,15 +30,6 @@ export function StoryboardPanel({ app, session }: Props) {
   const [target, setTarget] = useState<DropTarget | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   useShotToShow(session, 'storyboard', holder);
-
-  // Shots from the same scene share a heading. One that's been moved away from the rest gets its own.
-  const parts: { name: string; shots: Shot[] }[] = [];
-  for (const shot of shots) {
-    const name = nameOfScene(shot, scenes);
-    const last = parts.at(-1);
-    if (last?.name === name) last.shots.push(shot);
-    else parts.push({ name, shots: [shot] });
-  }
 
   return (
     <div className="storyboard">
@@ -71,7 +62,7 @@ export function StoryboardPanel({ app, session }: Props) {
           style={{ '--shape': shape, '--card': `${storyWidth(shape)}rem` } as CSSProperties}
           onDragLeave={(event) => event.currentTarget.contains(event.relatedTarget as Element) || setTarget(null)}
         >
-          {parts.map(({ name, shots }) => (
+          {shotsByScene(shots, scenes).map(({ name, shots }) => (
             <section key={shots[0]!.id} aria-label={name}>
               <h4>{name}</h4>
               <ol>
@@ -107,13 +98,6 @@ export function StoryboardPanel({ app, session }: Props) {
       )}
     </div>
   );
-}
-
-function nameOfScene({ sceneId, cells, edits, place, isOmitted }: Shot, scenes: Scene[]): string {
-  const scene = scenes.find(({ id }) => id === sceneId);
-  if (edits.scene === undefined && scene) return `${scene.number}. ${scene.heading || 'Untitled scene'}`;
-  if (cells.scene) return cells.scene;
-  return isOmitted ? 'In an omitted scene' : place ? 'Before the first scene' : 'Not placed yet';
 }
 
 interface CardProps extends Props {

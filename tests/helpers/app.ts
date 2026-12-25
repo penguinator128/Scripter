@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { unzipSync } from 'fflate';
 import { _electron, type Browser, type BrowserContext, type ElectronApplication, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
 import type { Node } from 'prosemirror-model';
@@ -227,6 +228,26 @@ export async function saveTo(opened: OpenApp, path: string, act: () => Promise<v
   const download = opened.page.waitForEvent('download');
   await act();
   await (await download).saveAs(path);
+}
+
+/** The same for several files at once, and gives back what each one's called. The website puts them in one zip. */
+export async function saveSeveral(opened: OpenApp, act: () => Promise<void>): Promise<{ folder: string; names: string[] }> {
+  const folder = join(newFolder(), 'Exports');
+  mkdirSync(folder);
+  if (opened.isWebsite) {
+    const download = opened.page.waitForEvent('download');
+    await act();
+    const zip = join(newFolder(), 'all.zip');
+    await (await download).saveAs(zip);
+    for (const [name, contents] of Object.entries(unzipSync(readFileSync(zip)))) writeFileSync(join(folder, name), contents);
+  } else {
+    await opened.app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }) as never;
+    }, folder);
+    await act();
+    await opened.page.getByRole('dialog').waitFor({ state: 'hidden' });
+  }
+  return { folder, names: readdirSync(folder).sort() };
 }
 
 /** Does something that asks for a file, and chooses the one at `path`. */

@@ -158,7 +158,7 @@ for (const { zoom, pageView } of [{ zoom: 1, pageView: true }, { zoom: 1.25, pag
 
 test('the preview has every space the script does', async ({ openFile }) => {
   const opened = await openFile(makeProject('Spaces', script([['scene', 'INT. HALL - DAY'], ['voiceover', 'NARRATOR'], ['dialogue', 'It rained.']])));
-  await clickMenu(opened, 'File > Export PDF…');
+  await clickMenu(opened, 'File > Export…');
   const cue = opened.page.locator('.preview .sheet text', { hasText: '(V.O.)' });
   await expect(cue).toBeVisible();
   // Every letter is the same width, and so are the spaces.
@@ -174,7 +174,7 @@ test('prints tone notes tiny, as parentheticals, or not at all', async ({ openFi
   const { page } = opened;
   /** The rows of the script, and how far down each one is. */
   const print = async (choice: string) => {
-    await clickMenu(opened, 'File > Export PDF…');
+    await clickMenu(opened, 'File > Export…');
     await page.getByLabel('Tone notes').selectOption(choice);
     const path = join(newFolder(), `${choice}.pdf`);
     await saveTo(opened, path, () => page.getByRole('button', { name: 'Save PDF…' }).click());

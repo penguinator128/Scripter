@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { accents, coloursFor, contrast, desks, type Look, lookOf, palettes } from '../../src/shared/appearance';
 import { defaultPreferences } from '../../src/shared/preferences';
+import { labelShades } from '../../src/shared/script/label-colours';
 import { stickyInk, stickyPalette } from '../../src/shared/script/sticky-colours';
 
 const usual = lookOf(defaultPreferences, true);
@@ -100,4 +102,10 @@ test('matching the computer follows it', () => {
   expect(lookOf(preferences, true).isLight).toBe(false);
   expect(lookOf(preferences, false).isLight).toBe(true);
   expect(lookOf({ ...preferences, theme: 'light' }, true).isLight).toBe(true);
+});
+
+test('labels are the same colours on paper as they are on screen', () => {
+  const styles = readFileSync('src/renderer/styles.css', 'utf8');
+  const onScreen = [...styles.matchAll(/^\[data-label='(\w+)'\] \{\s+--label: (#\w+);/gm)].map(([, name, colour]) => [name, colour]);
+  expect(Object.fromEntries(onScreen)).toEqual(labelShades);
 });

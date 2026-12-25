@@ -270,7 +270,7 @@ function Scripts({ app, session }: Props) {
       { name: 'Rename…', separate: true, run: () => void app.renameScript(id) },
       { name: 'Duplicate', run: () => session.duplicateScript(id) },
       beside(app, { kind: 'script', id }),
-      { name: 'Export PDF…', run: () => app.showScript(id) && app.run('export-pdf', 'button') },
+      { name: 'Export…', run: () => app.showScript(id) && app.run('export-pdf', 'button') },
       ...(scripts.length > 1 ? [{ name: 'Delete', separate: true, run: () => void app.deleteScript(id) }] : []),
     ];
     return (

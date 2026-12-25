@@ -15,6 +15,7 @@ import {
 import { type PanelName, panels } from '../../shared/panels';
 import { newId } from '../../shared/script/schema';
 import type { App } from '../app';
+import type { ExportPart } from '../export/contents';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { BesidePanel } from './BesidePanel';
@@ -50,6 +51,11 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   outline: OutlinePanel,
   beside: BesidePanel,
   compare: ComparePanel,
+};
+
+/** What each panel's own Export button opens. The Elements panel has one beside each of its lists instead. */
+const printed: Partial<Record<PanelName, ExportPart>> = {
+  shots: 'shots', storyboard: 'storyboard', characters: 'characters', board: 'board', outline: 'outline', notes: 'notes',
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });
@@ -172,6 +178,16 @@ function GroupView(props: {
               </button>
             ))}
           </div>
+          {printed[active] && !isCollapsed && (
+            <button
+              className="tiny"
+              aria-label={`Export ${panels[active].title}…`}
+              data-tip="Export…"
+              onClick={() => app.export(active === 'characters' && session.castView.value === 'locations' ? 'locations' : printed[active])}
+            >
+              <Icon name="export" />
+            </button>
+          )}
           {canFill && (
             <button
               className="tiny"

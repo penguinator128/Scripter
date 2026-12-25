@@ -13,8 +13,7 @@ import { CheckImportDialog } from './CheckImportDialog';
 import { CleanupDialog } from './CleanupDialog';
 import { ColumnDialog } from './ColumnDialog';
 import { ChoiceQuestionDialog, MessageDialog, ProgressDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
-import { ExportDialog } from './ExportDialog';
-import { ExportElementsDialog } from './ExportElementsDialog';
+import { ExportDialog } from './export/ExportDialog';
 import { DockView } from './DockView';
 import { FilmPage } from './FilmPage';
 import { formatDay } from './format';
@@ -173,10 +172,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <SideBySideDialog app={app} session={session} {...dialog} onClose={close} />;
     case 'title-page':
       return session && <TitlePageDialog session={session} onClose={close} />;
-    case 'export-pdf':
-      return session && <ExportDialog app={app} session={session} onClose={close} />;
-    case 'export-elements':
-      return session && <ExportElementsDialog app={app} session={session} {...dialog} onClose={close} />;
+    case 'export':
+      return session && <ExportDialog app={app} session={session} part={dialog.part} tab={dialog.tab} onClose={close} />;
     case 'categories':
       return session && <CategoriesDialog session={session} onClose={close} />;
     case 'column':

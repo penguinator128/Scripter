@@ -5,6 +5,7 @@ import { type FilmOrder, filmOrders } from './film/summary';
 import type { Paper } from './script/schema';
 import { readFrame, type ShotField, type ShotLayout, usualFrame } from './script/shot-list';
 import { type StickyColour, stickyColours } from './script/stickies';
+import type { SavedMark } from './script/watermark';
 import { builtInWorkspaces, type Workspace } from './workspaces';
 
 /** What the bar at the bottom of the window can show. */
@@ -95,6 +96,7 @@ export interface Preferences {
   newBoldHeadings: boolean;
   newHeader: string;
   newFooter: string;
+  /** The name of a watermark you've saved. Blank means none. */
   newWatermark: string;
   /** The kinds of element a new film starts with. */
   newCategories: ItemCategory[];
@@ -108,6 +110,10 @@ export interface Preferences {
   shotLayouts: ShotLayout[];
   /** What you've added to each drop-down. */
   shotChoices: Partial<Record<ShotField, string[]>>;
+
+  // Exporting
+  /** Watermarks you've kept to use in any script. */
+  watermarks: SavedMark[];
 
   // Files
   /** Where new films are kept. Blank means the usual place, a folder in Documents. */
@@ -218,6 +224,8 @@ export const defaultPreferences: Preferences = {
   shotLayouts: [],
   shotChoices: {},
 
+  watermarks: [],
+
   projectsFolder: '',
   openLast: false,
   openAtPlace: true,
@@ -277,6 +285,8 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
     )) as Check,
   shotChoices: ((value: object) =>
     Object.values(value).every((one) => Array.isArray(one) && one.every((choice) => typeof choice === 'string'))) as Check,
+  watermarks: ((value: SavedMark[]) =>
+    value.every((one) => typeof one?.name === 'string' && typeof one.design === 'object' && one.design !== null)) as Check,
   autosave: between(0, 600),
   backupEvery: between(1, 1440),
   backupCount: between(1, 1000),

@@ -2,6 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getDocument, PDFWorker } from 'pdfjs-dist/legacy/build/pdf.min.mjs';
 import ReaderWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 import type { ReadScript } from '../../shared/convert/read-lines';
+import { decode } from '../decode';
 import { readPdf } from './read-pdf';
 
 // Everything here is only loaded once there's a PDF to open.
@@ -19,7 +20,7 @@ class Extras {
     const load = extras[filename];
     if (!load) throw new Error(`${filename} isn't in the app.`);
     const { default: address } = await load();
-    return Uint8Array.from(atob(address.slice(address.indexOf(',') + 1)), (letter) => letter.charCodeAt(0));
+    return decode(address);
   }
 }
 

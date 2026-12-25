@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { type Command, commandList } from '../../src/shared/commands';
-import { exportNameFor } from '../../src/shared/film/names';
+import { differentNames, exportNameFor } from '../../src/shared/film/names';
 import { defaultPreferences, readPreferences } from '../../src/shared/preferences';
+import { markFromWords } from '../../src/shared/script/watermark';
 import { clashWith, keysFrom, reasonNot, shortcutsWith, usualShortcut } from '../../src/shared/shortcuts';
 
 describe('reading saved settings', () => {
@@ -17,6 +18,11 @@ describe('reading saved settings', () => {
   });
   test('copes with nothing, or with something else entirely', () => {
     for (const saved of [undefined, null, 'dark', [], 4]) expect(readPreferences(saved)).toEqual(defaultPreferences);
+  });
+  test('a watermark that’s been saved is still there', () => {
+    const watermarks = [{ name: 'Draft', design: markFromWords('DRAFT')! }];
+    expect(readPreferences({ watermarks, newWatermark: 'Draft' })).toMatchObject({ watermarks, newWatermark: 'Draft' });
+    expect(readPreferences({ watermarks: [{ name: 'Odd', design: null }] }).watermarks).toEqual([]);
   });
   test('keeps the settings from 0.2', () => {
     const saved = { theme: 'light', zoom: 1.25, typewriter: true, backupLimitMB: 500, projectsFolder: '/films' };
@@ -37,6 +43,16 @@ describe('names for exports', () => {
     expect(name('[title] - [draft] - [date]')).toBe('The Paper Boat - 2027-03-05');
     expect(name('[draft] - [title]')).toBe('The Paper Boat');
     expect(name('[title] - [draft]')).toBe('The Paper Boat');
+  });
+  test('a long title gives way, so you can always tell the files apart', () => {
+    const title = 'The Extraordinarily Long and Winding Story of a Paper Boat That Would Not Sink No Matter How Hard It Rained';
+    const [one, other] = ['Shot List - Ana Ferreira', 'Shot List - Sam Okafor'].map((part) => name('[title]', { title, part }));
+    expect(one).toMatch(/^The Extraordinarily Long .* - Shot List - Ana Ferreira$/);
+    expect(one).not.toBe(other);
+    expect(one!.length).toBeLessThanOrEqual(100);
+  });
+  test('files going in the same place never share a name', () => {
+    expect(differentNames(['Boat', 'boat', 'Oar', 'Boat', 'Boat 2'])).toEqual(['Boat', 'boat 2', 'Oar', 'Boat 3', 'Boat 2 2']);
   });
   test('always gives a name every computer accepts', () => {
     expect(name('')).toBe('The Paper Boat');

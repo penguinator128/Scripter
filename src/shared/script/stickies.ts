@@ -160,6 +160,13 @@ export function listStickies(doc: Node, scenes: Scene[], stickies: Sticky[]): Li
     }));
 }
 
+/** What an arrow points at, in a few words. */
+export function pointsAt({ arrow, place, isOmitted }: ListedSticky['arrows'][number], most?: number): string {
+  if (place) return `“${shorten(place.text, most)}”`;
+  if (isOmitted) return 'In a scene you’ve omitted';
+  return arrow.lost ? `Not attached. It was “${shorten(arrow.lost, most)}”` : 'Not attached';
+}
+
 const letter = /[\p{L}\p{N}]/u;
 const word = /[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}]+/gu;
 

@@ -4,7 +4,8 @@ import { formatEighths, type Layout } from '../script/layout';
 import { parseHeading, type Scene } from '../script/scenes';
 import type { ScriptSettings } from '../script/schema';
 import { type GatheredItem, groupItems, isNeededIn, itemOrders, type ItemOrder } from '../script/tags';
-import type { Block, Cell, Paperwork, PrintColumn } from './paperwork';
+import type { Block, Paperwork } from './paperwork';
+import type { Cell, PrintColumn } from './table';
 
 /** Everything about the script that these lists need. */
 export interface ItemSource {
@@ -73,7 +74,7 @@ function makeTable(fields: Field[], groups: { title?: string; colour?: string; i
     groups: groups.map(({ title, colour, items }) => ({
       title,
       colour,
-      rows: items.map((item) => used.map(({ words, cell }) => cell?.(item) ?? words(item))),
+      rows: items.map((item) => ({ cells: used.map(({ words, cell }) => cell?.(item) ?? words(item)) })),
     })),
   };
 }

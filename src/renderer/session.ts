@@ -21,6 +21,7 @@ import type { BoardView } from './board-view';
 import type { CastView } from './cast-view';
 import { type Pasted, ScriptEditor, type ScriptMenu } from './editor/script-editor';
 import type { ToneReach } from './editor/tone-commands';
+import { type ExportChoices, startingChoices } from './export/contents';
 import type { Inspected } from './inspected';
 import { type ItemView, startingItemView } from './item-view';
 import type { OutlineZoom } from './outline-zoom';
@@ -50,6 +51,8 @@ export class Session {
   readonly shotToShow = new Store<{ id: string; writeIn?: PanelName } | null>(null);
   /** How the Elements panel is showing things. It's kept here while another tab's in front. */
   readonly itemView = new Store<ItemView>(startingItemView);
+  /** What you last chose in the export window, kept while the film's open. */
+  readonly exporting = new Store<ExportChoices>(startingChoices);
   /** Which part of the Characters panel is showing. */
   readonly castView = new Store<CastView>('characters');
   /** The node board that's open, by its ID. */

@@ -44,7 +44,7 @@ test('says so when a file isn’t a script', async ({ openFile }) => {
   expect(await linesOnPage(opened)).toEqual(['Mine.']);
 });
 
-test('prints the watermark, header, footer and revision on script pages only', async ({ openFile }) => {
+test('prints the header, footer and revision on script pages only', async ({ openFile }) => {
   const opened = await openFile(makeProject('Marked', script([['scene', 'INT. HALL - DAY'], ['action', 'Rain.']])));
   const { page } = opened;
   await clickMenu(opened, 'View > Panels > Revisions');
@@ -58,8 +58,7 @@ test('prints the watermark, header, footer and revision on script pages only', a
   await clickMenu(opened, 'File > Title Page…');
   await page.getByLabel('Title', { exact: true }).fill('Hall');
   await page.getByRole('button', { name: 'Done' }).click();
-  await clickMenu(opened, 'File > Export PDF…');
-  await page.getByLabel('Watermark').fill('SECRET');
+  await clickMenu(opened, 'File > Export…');
   await page.getByLabel('Header').fill('Top words');
   await page.getByLabel('Footer').fill('Bottom words');
   const path = join(newFolder(), 'Hall.pdf');
@@ -68,5 +67,5 @@ test('prints the watermark, header, footer and revision on script pages only', a
   const { pages } = await readPdf(readFileSync(path));
   expect(pages[0]!.rows).toEqual(['HALL']);
   const words = pages[1]!.rows.join('\n');
-  for (const part of ['SECRET', 'Top words', 'Blue Revision', 'Bottom words', 'Rain. Wind.', '*']) expect(words).toContain(part);
+  for (const part of ['Top words', 'Blue Revision', 'Bottom words', 'Rain. Wind.', '*']) expect(words).toContain(part);
 });

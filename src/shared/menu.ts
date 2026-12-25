@@ -68,7 +68,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
       submenu: [tick('A4', 'paper-a4', 'choice'), tick('US Letter', 'paper-letter', 'choice')],
     },
     separator,
-    item('Export PDF…', 'export-pdf'),
+    item('Export…', 'export-pdf'),
     item('Export Final Draft…', 'export-fdx'),
     item('Export Fountain…', 'export-fountain'),
     item('Export Elements…', 'export-elements'),
