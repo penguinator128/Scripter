@@ -5,9 +5,11 @@ import {
 } from '../../../shared/script/plan';
 import type { Scene } from '../../../shared/script/scenes';
 import type { App } from '../../app';
+import { steady } from '../../device';
 import { changeBeat, removeAct } from '../../editor/plan-commands';
 import { knownIn } from '../../known';
 import { type OutlineZoom, rulerStep, sizeOf } from '../../outline-zoom';
+import { usePinch } from '../../pinch';
 import {
   actChoices, addBeat, beatMenu, colourChoices, deleteBeats, follow, goToStep, makeStoryline, moveInStory, nameIt, setStorylines, startAct, stepAfterScene,
   storylineChoices, storylineMenu, storyNow,
@@ -122,6 +124,12 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
   }, []);
+
+  const pinched = useRef(size);
+  usePinch(scroller, {
+    start: () => (pinched.current = size),
+    move: ({ scale, x }) => zoomTo(pinched.current * scale, x),
+  });
 
   /** Where the cursor is in the story. */
   const here = current && steps.get(current.id);
@@ -278,7 +286,7 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
       return setSlot((now) => (now?.id === next?.id && now?.row === next?.row ? now : next));
     }
     const { clientX: x, clientY: y } = event;
-    if (!drag.hasMoved && Math.hypot(x - drag.startX, y - drag.startY) < 4) return;
+    if (!drag.hasMoved && Math.hypot(x - drag.startX, y - drag.startY) <= steady()) return;
     const now = { x, hasMoved: true };
     if (drag.kind === 'space') return setDrag({ ...drag, ...now });
     if (drag.kind === 'goal') return setDrag({ ...drag, ...now, goal: Math.max(1, Math.round(drag.was + (x - drag.startX) / size)) });

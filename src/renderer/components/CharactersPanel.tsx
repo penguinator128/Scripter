@@ -9,6 +9,7 @@ import type { Session } from '../session';
 import { pictureUrl } from '../pictures';
 import { useStore } from '../store';
 import { CharacterMap } from './CharacterMap';
+import { MoreButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { AddByName, addToBoard, Segments, tidyName, useCast } from './people-parts';
@@ -83,26 +84,25 @@ function People({ app, session }: Props) {
       {people.map((character) => {
         const { name, about, scenes, speeches } = character;
         return (
-          <li key={name}>
-            <Card
-              app={app}
-              session={session}
-              what={{ kind: 'character', name }}
-              onMenu={(at) => setMenu({ ...at, choices: choicesFor(character) })}
-              onDrag={(data) => data.setData('text/x-character', name)}
-            >
-              <Portrait picture={about.picture} />
-              <span className="card-words">
-                <b>{name}</b>
-                <small>{shortDetails(character)}</small>
-                <small>
-                  {[scenes.length > 0 && formatCount(scenes.length, 'scene'), speeches.length > 0 && formatCount(speeches.length, 'speech', 'speeches')]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </span>
-            </Card>
-          </li>
+          <Card
+            key={name}
+            app={app}
+            session={session}
+            what={{ kind: 'character', name }}
+            onMenu={(at) => setMenu({ ...at, choices: choicesFor(character) })}
+            onDrag={(data) => data.setData('text/x-character', name)}
+          >
+            <Portrait picture={about.picture} />
+            <span className="card-words">
+              <b>{name}</b>
+              <small>{shortDetails(character)}</small>
+              <small>
+                {[scenes.length > 0 && formatCount(scenes.length, 'scene'), speeches.length > 0 && formatCount(speeches.length, 'speech', 'speeches')]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </span>
+          </Card>
         );
       })}
     </ul>
@@ -162,20 +162,18 @@ function Places({ app, session }: Props) {
         const { name, about, scenes, setting } = location;
         const [photo] = about.pictures;
         return (
-          <li key={name}>
-            <Card app={app} session={session} what={{ kind: 'location', name }} onMenu={(at) => setMenu({ ...at, choices: choicesFor(location) })}>
-              <span className="photo">{photo ? <img src={pictureUrl(photo)} alt="" draggable={false} /> : <Icon name="place" />}</span>
-              <span className="card-words">
-                <b>{name}</b>
-                <small>
-                  {[setting && settingChoices[setting].replace('Both', 'Interior and exterior'), scenes.length > 0 && formatCount(scenes.length, 'scene')]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-                <small>{about.address.trim().split('\n')[0]}</small>
-              </span>
-            </Card>
-          </li>
+          <Card key={name} app={app} session={session} what={{ kind: 'location', name }} onMenu={(at) => setMenu({ ...at, choices: choicesFor(location) })}>
+            <span className="photo">{photo ? <img src={pictureUrl(photo)} alt="" draggable={false} /> : <Icon name="place" />}</span>
+            <span className="card-words">
+              <b>{name}</b>
+              <small>
+                {[setting && settingChoices[setting].replace('Both', 'Interior and exterior'), scenes.length > 0 && formatCount(scenes.length, 'scene')]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+              <small>{about.address.trim().split('\n')[0]}</small>
+            </span>
+          </Card>
         );
       })}
     </ul>
@@ -218,21 +216,25 @@ function Card(props: {
   const inspected = useStore(session.inspected);
   const isOpen = inspected.kind === what.kind && 'name' in inspected && inspected.name === what.name;
   return (
-    <button
-      className="card"
-      aria-current={isOpen || undefined}
-      draggable={onDrag !== undefined}
-      onDragStart={({ dataTransfer }) => {
-        onDrag?.(dataTransfer);
-        dataTransfer.effectAllowed = 'copy';
-      }}
-      onClick={() => app.inspect(what)}
+    <li
       onContextMenu={(event) => {
         event.preventDefault();
         onMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      {children}
-    </button>
+      <button
+        className="card"
+        aria-current={isOpen || undefined}
+        draggable={onDrag !== undefined}
+        onDragStart={({ dataTransfer }) => {
+          onDrag?.(dataTransfer);
+          dataTransfer.effectAllowed = 'copy';
+        }}
+        onClick={() => app.inspect(what)}
+      >
+        {children}
+      </button>
+      <MoreButton label={what.name} />
+    </li>
   );
 }

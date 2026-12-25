@@ -6,12 +6,15 @@ import {
 import { cellOf, deleteColumn, lockShots, type Shot, tickShot, totalTime, useScriptOrder } from '../../shared/script/shots';
 import { addTimes, readTime, timeText } from '../../shared/time';
 import type { App } from '../app';
+import { device } from '../device';
 import type { Session } from '../session';
+import { useStore } from '../store';
 import { addShotBy, addShotHere, changeColumns, changeShotList, placeHere, shotMenu, shotName } from '../shots';
 import { tip } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
+import { ShotTicks } from './ShotTicks';
 import {
   type Choices, dropOn, type DropTarget, isSameShot, ShotBox, ShotHandle, ShotLink, startShotDrag, useShots, useShotToShow,
 } from './shot-parts';
@@ -22,6 +25,7 @@ type Menu = { x: number; y: number } & ({ shot: string } | { column: ShotColumn 
 /** Every shot, as a table you can fill in and arrange however you like. */
 export function ShotsPanel({ app, session }: Props) {
   const { list, shots, scenes, columns: all, choices, chosen } = useShots({ app, session });
+  const { isPhone } = useStore(device);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
@@ -44,7 +48,7 @@ export function ShotsPanel({ app, session }: Props) {
         <button
           className="tool with-text"
           {...tip('Add Shot', 'Starts beside the line you last clicked in the script')}
-          onClick={() => addShotHere(session, 'shots')}
+          onClick={() => (isPhone ? app.inspect({ kind: 'shot', id: addShotHere(session) }) : addShotHere(session, 'shots'))}
         >
           <Icon name="add" />
           Add Shot
@@ -99,6 +103,8 @@ export function ShotsPanel({ app, session }: Props) {
         <p className="empty">
           Shots you write in the script are listed here by themselves. You can also add one, and it starts beside the line you’re on.
         </p>
+      ) : isPhone ? (
+        <ShotTicks app={app} session={session} shots={shots} scenes={scenes} columns={columns} onMenu={setMenu} />
       ) : (
         <div className="shot-table" ref={holder}>
           <table style={{ width: `${(columns.reduce((total, { width }) => total + width, 0) + 84 + 32) / 10}rem` }}>

@@ -59,7 +59,7 @@ export function SketchDialog({ app, session, id, onClose }: { app: App; session:
   const [ink] = useState(() => canvasOf(1, 1));
   const steps = useRef<{ done: Step[]; undone: Step[] }>({ done: [], undone: [] });
   const [, refresh] = useReducer((count: number) => count + 1, 0);
-  const drawing = useRef<{ line: Line; pointer: number; drawn: number } | null>(null);
+  const drawing = useRef<{ line: Line; pointer: number; isPen: boolean; drawn: number } | null>(null);
   const hasPen = useRef(false);
 
   useEffect(() => {
@@ -131,17 +131,32 @@ export function SketchDialog({ app, session, id, onClose }: { app: App; session:
     return () => void (app.sketchPad = null);
   }, [app, undo, redo]);
 
+  useEffect(() => {
+    // An iPad is always ready to turn what a Pencil writes into typing, and would miss quick strokes while it makes up its mind.
+    const isDrawing = (event: Event) => event.preventDefault();
+    const canvas = view.current!;
+    canvas.addEventListener('touchmove', isDrawing, { passive: false });
+    return () => canvas.removeEventListener('touchmove', isDrawing);
+  }, []);
+
   const start = (event: PointerEvent<HTMLCanvasElement>) => {
     const { pointerId, pointerType, button, isPrimary, currentTarget } = event;
-    if (drawing.current || !isPrimary || (button !== 0 && button !== 5)) return;
-    hasPen.current ||= pointerType === 'pen';
+    const isPen = pointerType === 'pen';
+    if (!isPrimary || (button !== 0 && button !== 5)) return;
+    if (drawing.current) {
+      if (!isPen || drawing.current.isPen) return;
+      // Your hand touched the screen just before the pen did, so that wasn't meant to be a line.
+      drawing.current = null;
+      redraw();
+    }
+    hasPen.current ||= isPen;
     // Once there's a pen, a finger is most likely your hand resting on the screen.
     if (hasPen.current && pointerType === 'touch') return;
     event.preventDefault();
     currentTarget.setPointerCapture(pointerId);
     // Turning some pens over rubs out.
     const line: Line = { colour: isErasing || button === 5 ? null : colour, points: [] };
-    drawing.current = { line, pointer: pointerId, drawn: 0 };
+    drawing.current = { line, pointer: pointerId, isPen, drawn: 0 };
     draw(event);
   };
   const draw = (event: PointerEvent<HTMLCanvasElement>, isLast = false) => {
@@ -223,21 +238,23 @@ export function SketchDialog({ app, session, id, onClose }: { app: App; session:
             }}
           />
         </div>
-        <button className="tool" aria-label="Undo" {...tip('Undo')} disabled={done.length === 0} onClick={undo}>
-          <Icon name="undo" />
-        </button>
-        <button className="tool" aria-label="Redo" {...tip('Redo')} disabled={undone.length === 0} onClick={redo}>
-          <Icon name="redo" />
-        </button>
-        <button
-          disabled={done.length === 0 && (!base || isPhoto)}
-          onClick={() => {
-            add('clear');
-            redraw();
-          }}
-        >
-          Clear
-        </button>
+        <div className="sketch-steps">
+          <button className="tool" aria-label="Undo" {...tip('Undo')} disabled={done.length === 0} onClick={undo}>
+            <Icon name="undo" />
+          </button>
+          <button className="tool" aria-label="Redo" {...tip('Redo')} disabled={undone.length === 0} onClick={redo}>
+            <Icon name="redo" />
+          </button>
+          <button
+            disabled={done.length === 0 && (!base || isPhoto)}
+            onClick={() => {
+              add('clear');
+              redraw();
+            }}
+          >
+            Clear
+          </button>
+        </div>
         <FrameShape app={app} session={session} />
       </div>
       <div className="sketch-paper">

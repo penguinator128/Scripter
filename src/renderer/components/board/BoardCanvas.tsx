@@ -11,6 +11,7 @@ import {
 import { characterName, sceneName } from '../../../shared/script/scenes';
 import { emptySceneInfo, type LabelColour, newId, newLine } from '../../../shared/script/schema';
 import type { App } from '../../app';
+import { device, steady } from '../../device';
 import { addToPlan, changeBeat, newBeat, removeBeats, toggled } from '../../editor/plan-commands';
 import { changeLineText, changeSceneInfo } from '../../editor/scene-commands';
 import { changeBoard, filledBoard, knownIn } from '../../known';
@@ -31,7 +32,7 @@ import { BoardTools, EmptyBoard, MiniMap, SelectionTools, ToolHint } from './boa
 import { type AddKind, addTools, isAddTool, isAreaTool, pictureKey, type ToolChoice, toolFor } from './tools';
 
 type Drag = { start: Point; now: Point } & (
-  | { kind: 'pan'; view: View }
+  | { kind: 'pan'; view: View; area?: string | null }
   /** Catching everything in a box. A click picks the area it was in. */
   | { kind: 'catch'; area: string | null }
   | { kind: 'place'; add: AddKind }
@@ -500,7 +501,7 @@ export function BoardCanvas(props: {
       setReshaping({ id: area.id, picked: index });
       return begin({ kind: 'point', area, points, index, start, now: start });
     }
-    const isAdding = event.shiftKey || event.metaKey || event.ctrlKey;
+    const isAdding = event.shiftKey || event.metaKey || event.ctrlKey || tool === 'several';
     const link = idAt(event, 'link');
     if (link) return setSelected(new Set([link]));
     const inArea = idAt(event, 'area');
@@ -509,6 +510,8 @@ export function BoardCanvas(props: {
     if (!item) {
       if (isAddTool(tool)) return begin({ kind: 'place', add: tool, start, now: start });
       if (!isAdding) setSelected(new Set());
+      // One finger moves the board around, the way it does everywhere else on a touch screen.
+      if (event.pointerType === 'touch' && !isAdding) return begin({ kind: 'pan', view: canvas.view, area: inArea, start, now: start });
       return begin({ kind: 'catch', area: inArea, start, now: start });
     }
     let ids = selected.has(item) ? selected : new Set([item]);
@@ -539,15 +542,18 @@ export function BoardCanvas(props: {
   const release = () => {
     if (!drag) return;
     setDrag(null);
-    const isClick = Math.hypot(drag.now.x - drag.start.x, drag.now.y - drag.start.y) <= 3;
+    const isClick = Math.hypot(drag.now.x - drag.start.x, drag.now.y - drag.start.y) <= steady();
     const [from, to] = [onCanvas(drag.start), onCanvas(drag.now)];
     const caught: Box = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) };
     switch (drag.kind) {
+      case 'pan':
+        if (isClick && drag.area) setSelected(new Set([drag.area]));
+        return;
       case 'place':
         return add(drag.add, cardAt(to));
       case 'move': {
         const node = nodeById.get(drag.clicked);
-        if (isClick) return node && app.filling.value === null ? goTo(node) : undefined;
+        if (isClick) return node && app.filling.value === null && !device.value.isPhone ? goTo(node) : undefined;
         if (drag.ids.size > 0) change((now) => moveItems(now, drag.ids, snapped.x, snapped.y, heights));
         return;
       }
@@ -810,7 +816,7 @@ export function BoardCanvas(props: {
           />
         )}
         {!drag && writing === null && <ToolHint tool={tool} isReshaping={reshaping !== null} />}
-        {selected.size > 0 && !drag && writing === null && tool === 'select' && (
+        {selected.size > 0 && !drag && writing === null && (tool === 'select' || tool === 'several') && (
           <SelectionTools
             session={session}
             colours={colours}

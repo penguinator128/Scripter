@@ -1,7 +1,9 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { type Command, commandList, isKnownCommand } from '../../shared/commands';
 import type { App } from '../app';
+import { device } from '../device';
+import { openMenuOn } from '../long-press';
 import { useStore } from '../store';
 import { iconFor } from '../tools';
 import { Icon, type IconName } from './Icon';
@@ -67,6 +69,44 @@ export function useOneEnter() {
     }
     isChoosing.current = key === 'ArrowDown' || key === 'ArrowUp';
   };
+}
+
+/**
+ * For a window with choices on one side and a preview on the other. On a phone there's only room for
+ * one of them, and the button goes between the two. Everywhere else you don't see it.
+ */
+export function usePreviewSwitch() {
+  const [isPreview, setIsPreview] = useState(false);
+  return {
+    isPreview,
+    look: isPreview ? 'with-preview showing-preview' : 'with-preview',
+    button: (
+      <button type="button" className="preview-switch" onClick={() => setIsPreview(!isPreview)}>
+        {isPreview ? 'Choices' : 'Preview'}
+      </button>
+    ),
+  };
+}
+
+/** On a touch screen, opens what a right-click would on whatever it's in. With a mouse there's no need for it. */
+export function MoreButton({ label }: { label: string }) {
+  const { isTouch } = useStore(device);
+  if (!isTouch) return null;
+  return (
+    <button
+      className="tiny touch-more"
+      aria-label={`More for ${label}`}
+      aria-haspopup="menu"
+      onClick={(event) => {
+        event.stopPropagation();
+        const { currentTarget } = event;
+        const { left, bottom } = currentTarget.getBoundingClientRect();
+        openMenuOn(currentTarget, left, bottom + 2);
+      }}
+    >
+      <Icon name="more" />
+    </button>
+  );
 }
 
 /** A button that runs a command. Its name, what it does and its shortcut show when you point at it. */

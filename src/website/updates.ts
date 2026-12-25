@@ -15,19 +15,21 @@ const arrived = (worker: ServiceWorker) =>
   });
 
 /**
- * Swaps in a newer version that's all here, and opens the page again as that. False when another tab
- * still has this one open.
+ * Swaps in a newer version that's all here, and opens the page again as that. It can't when another
+ * tab still has this one open.
  */
-async function takeOver(worker: ServiceWorker): Promise<boolean> {
+async function takeOver(worker: ServiceWorker): Promise<'done' | 'busy' | 'slow'> {
   const swapped = new Promise<boolean>((resolve) => {
     navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true });
   });
   const { port1, port2 } = new MessageChannel();
   const isFree = new Promise<boolean>((resolve) => (port1.onmessage = ({ data }) => resolve(data)));
   worker.postMessage('take over', [port2]);
-  if (!(await within(3000, isFree, false)) || !(await within(5000, swapped, false))) return false;
+  if (!(await within(3000, isFree, false))) return 'busy';
+  // It's nearly always there at once, but the browser gives the old one five seconds to finish what it was doing.
+  if (!(await within(15_000, swapped, false))) return 'slow';
   location.reload();
-  return true;
+  return 'done';
 }
 
 /**
@@ -37,7 +39,7 @@ async function takeOver(worker: ServiceWorker): Promise<boolean> {
 export async function startNewest(): Promise<boolean> {
   try {
     const { waiting } = (await navigator.serviceWorker?.getRegistration()) ?? {};
-    return waiting ? await takeOver(waiting) : false;
+    return waiting ? (await takeOver(waiting)) === 'done' : false;
   } catch {
     return false;
   }
@@ -63,10 +65,16 @@ export class Updates {
     else window.addEventListener('load', () => void this.#start(), { once: true });
   }
 
+  /** A newer version that's all here. On the very first visit there's one waiting for a moment too, but it isn't newer than anything. */
+  get #newer(): ServiceWorker | null {
+    const { active, waiting } = this.#registration ?? {};
+    return (active && waiting) || null;
+  }
+
   /** What to do when a newer version is all here and ready to use. */
   onReady(listener: () => void): void {
     this.#onReady = listener;
-    if (this.#registration?.waiting) listener();
+    if (this.#newer) listener();
   }
 
   async #start(): Promise<void> {
@@ -81,8 +89,8 @@ export class Updates {
     if (!registration) return void (this.offline = 'never');
     registration.addEventListener('updatefound', () => void this.#follow());
     void this.#follow();
-    if (registration.waiting) this.#onReady();
-    registration.active?.postMessage('tidy');
+    if (this.#newer) this.#onReady();
+    registration.active?.postMessage({ tidy: __BUILD__ });
     setInterval(() => void this.#lookAgain(), 60 * minute);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && Date.now() - this.#lastLook > 10 * minute) void this.#lookAgain();
@@ -93,7 +101,7 @@ export class Updates {
   /** Waits for a new version to arrive, and says so once it has. */
   async #follow(): Promise<void> {
     const coming = this.#registration?.installing;
-    if (coming && (await arrived(coming)) && this.#registration?.waiting) this.#onReady();
+    if (coming && (await arrived(coming)) && this.#newer) this.#onReady();
   }
 
   async #lookAgain(): Promise<void> {
@@ -104,7 +112,7 @@ export class Updates {
 
   /** Looks right now, and fetches a newer version if there is one. */
   async look(): Promise<UpdateAnswer> {
-    if (this.#registration?.waiting) return { kind: 'ready' };
+    if (this.#newer) return { kind: 'ready' };
     try {
       const { build } = (await (await fetch('version.json', { cache: 'no-store' })).json()) as { build: string };
       if (build === __BUILD__) return { kind: 'newest' };
@@ -113,16 +121,17 @@ export class Updates {
     }
     if (!this.#registration) return { kind: 'ready' };
     await this.#lookAgain();
-    const { installing, waiting } = this.#registration;
-    const isHere = waiting ? true : installing ? await within(minute, arrived(installing), false) : false;
+    const { installing } = this.#registration;
+    const isHere = this.#newer ? true : installing ? await within(minute, arrived(installing), false) : false;
     return isHere ? { kind: 'ready' } : { kind: 'problem', message: 'There’s a newer version, but it hasn’t all arrived yet. Try again in a few minutes.' };
   }
 
   /** Changes to the newest version, once everything's saved. Gives back a message if it can't yet. */
   async use(): Promise<string | null> {
-    const { waiting } = this.#registration ?? {};
-    if (!waiting) location.reload();
-    else if (!(await takeOver(waiting))) return 'It’s open in another tab or window as well. Close that one first, then try again.';
-    return null;
+    const newer = this.#newer;
+    const how = newer ? await takeOver(newer) : 'done';
+    if (!newer) location.reload();
+    if (how === 'busy') return 'It’s open in another tab or window as well. Close that one first, then try again.';
+    return how === 'slow' ? 'It’s taking longer than it should. Try again in a minute.' : null;
   }
 }

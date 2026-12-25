@@ -302,7 +302,7 @@ function ToneThroughScript({ app, session, character: { name } }: Props) {
   return (
     <Section app={app} name="character-tone" title="Tone Through the Script">
       {tones.length === 0 && (
-        <p className="quiet">Click something they say to add a note about how they say it. They’re all listed here in order.</p>
+        <p className="quiet">Pick something they say to add a note about how they say it. They’re all listed here in order.</p>
       )}
       {byScene(scenes, tones, ({ from }) => scenes.findLast((scene) => scene.from <= from)).map(({ scene, here }) => (
         <div key={scene?.id ?? 'start'} className="scene-lines">

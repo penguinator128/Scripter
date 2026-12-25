@@ -6,6 +6,7 @@ import { pinnedFirst } from '../../shared/film/summary';
 import { newId } from '../../shared/id';
 import { paperColours } from '../../shared/script/paper-colours';
 import type { App } from '../app';
+import { device } from '../device';
 import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -14,6 +15,7 @@ import { CommandButton, commandTip, tip } from './controls';
 import { FilmDrive } from './DriveParts';
 import { formatCount, formatDate, formatWhen } from './format';
 import { Icon } from './Icon';
+import { PhoneMenu } from './MenuBar';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 import { TextBox } from './TextBox';
 import { BackButton, SaveState } from './TopBar';
@@ -25,6 +27,7 @@ export function FilmPage({ app, session }: Props) {
   const editor = useStore(session.editing);
   const { settings } = useStore(editor.snapshot);
   const { details } = settings;
+  const { isPhone } = useStore(device);
   const isBlank = editor.doc.textContent === '';
   const text = (label: string, name: 'logline' | 'synopsis' | 'description' | 'notes' | 'genre' | 'length' | 'status') => ({
     label,
@@ -41,6 +44,7 @@ export function FilmPage({ app, session }: Props) {
         <FilmDrive app={app} session={session} />
         <span className="spring" />
         <CommandButton app={app} command="settings" />
+        {isPhone && <PhoneMenu app={app} />}
       </header>
       <main>
         <div className="film-top">

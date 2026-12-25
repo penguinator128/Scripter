@@ -1,5 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { ChoiceQuestion, Question, TextQuestion } from '../app';
+import { useCloseWithBack } from '../back';
+import { opensKeyboard } from '../device';
+import { isTextField } from '../field-history';
 import { type Store, useStore } from '../store';
 import { formatCount } from './format';
 
@@ -13,8 +16,12 @@ interface DialogProps {
 /** The browser's own dialog, which keeps the keyboard inside it and closes with Escape. */
 export function Dialog({ title, className = '', onClose, children }: DialogProps) {
   const element = useRef<HTMLDialogElement>(null);
+  useCloseWithBack(onClose);
   useEffect(() => {
-    if (!element.current?.open) element.current?.showModal();
+    if (element.current!.open) return;
+    element.current!.showModal();
+    // Small windows ask you for something. Everywhere else, the on-screen keyboard would only be in the way.
+    if (opensKeyboard() && className !== 'small' && isTextField(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }, []);
   return (
     <dialog

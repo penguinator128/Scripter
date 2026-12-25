@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  arrange, closePanel, type Dock, foldGroup, group, groupsIn, movePanel, openPanel, readDock, resize, type Side, split, swapPanels,
+  arrange, closePanel, type Dock, foldGroup, foldToFit, group, groupsIn, movePanel, openPanel, readDock, resize, type Side, split, swapPanels,
 } from '../../src/shared/dock';
 import { panelNames } from '../../src/shared/panels';
 import { allWorkspaces, builtInWorkspaces } from '../../src/shared/workspaces';
@@ -109,4 +109,49 @@ test('a saved workspace can replace a built-in one', () => {
   const all = allWorkspaces([mine, { name: 'Mine', dock: writing }]);
   expect(all.map(({ name }) => name)).toEqual(['Writing', 'Planning', 'Outline', 'Review', 'Side by Side', 'Mine']);
   expect(all[3]).toBe(mine);
+});
+
+test('a stack beside the script that’s all folded is one narrow strip', () => {
+  const planning = builtInWorkspaces[1]!.dock;
+  const { groups, handles } = arrange(foldGroup(foldGroup(planning, 'left'), 'left-2'), area);
+  const [scenes, inspector, script] = groups;
+  expect([scenes, inspector].map((placed) => [placed!.x, placed!.width, placed!.isStrip])).toEqual([[0, 26, true], [0, 26, true]]);
+  expect(scenes!.height + 1 + inspector!.height).toBeCloseTo(area.height, 3);
+  expect(inspector!.y).toBeCloseTo(scenes!.height + 1, 3);
+  expect(script!.x).toBe(27);
+  // Only the ones that are open can be resized.
+  expect(handles.map(({ direction }) => direction)).toEqual(['column', 'row']);
+});
+
+test('panels fold away by themselves when there isn’t room, one at a time stays open, and the layout’s never changed', () => {
+  const least = { panel: 220, script: 480, header: 40 };
+  const seen = (dock: Dock, width: number, opened: string | null = null) =>
+    arrange(foldToFit(dock, width, least, opened), { ...area, width }, 40).groups.map(({ group, width, isStrip }) => [group.tabs[0], Math.round(width), isStrip]);
+  expect(foldToFit(writing, 1600, least, null)).toBe(writing);
+  expect(seen(writing, 820)).toEqual([['scenes', 40, true], ['script', 738, false], ['details', 40, true]]);
+  expect(seen(writing, 820, 'left')).toEqual([['scenes', 220, false], ['script', 558, false], ['details', 40, true]]);
+  expect(seen(writing, 820, 'right')).toEqual([['scenes', 40, true], ['script', 558, false], ['details', 220, false]]);
+
+  // What's above or under the script keeps its place, and so does a panel you folded yourself.
+  const planning = foldGroup(builtInWorkspaces[1]!.dock, 'right');
+  expect(foldToFit(planning, 820, least, null)).toBe(planning);
+  expect(seen(planning, 700)).toEqual([
+    ['scenes', 40, true], ['details', 40, true], ['script', 618, false], ['board', 618, false], ['notes', 40, true],
+  ]);
+  expect(seen(planning, 700, 'left-2').slice(0, 3)).toEqual([['scenes', 222, false], ['details', 222, false], ['script', 436, false]]);
+
+  // Two things that aren't the script: one of them's always open.
+  const below = split('column', [group('main', 'script'), 1], [split('row', [group('a', 'board'), 0.8], [group('b', 'shots'), 0.2]), 1]);
+  expect(seen(below, 700)).toEqual([['script', 700, false], ['board', 659, false], ['shots', 40, true]]);
+  expect(seen(below, 700, 'b')).toEqual([['script', 700, false], ['board', 40, true], ['shots', 659, false]]);
+  for (const { dock } of builtInWorkspaces) {
+    for (let width = 640; width < 1500; width += 20) {
+      const { groups, handles } = arrange(foldToFit(dock, width, least, 'right'), { ...area, width }, 40);
+      const size = [...groups, ...handles].reduce((sum, one) => sum + one.width * one.height, 0);
+      // The thin gaps beside strips aren't handles, so they're all that's missing.
+      expect(size).toBeGreaterThan(width * area.height - 5 * area.height);
+      expect(size).toBeLessThanOrEqual(width * area.height + 0.001);
+      expect(groups.find(({ group }) => group.tabs.includes('script'))!.isStrip).toBe(false);
+    }
+  }
 });

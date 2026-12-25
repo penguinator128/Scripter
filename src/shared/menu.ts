@@ -24,8 +24,8 @@ export interface MenuItem {
 const separator: MenuItem = { label: '', kind: 'separator' };
 
 /** The menu bar, without the menus only a Mac has. Only add an item here once it does something. */
-export function menuBar(state: MenuState, where: { appName: string; isMac: boolean; isWebsite?: boolean }): MenuItem[] {
-  const { appName, isMac, isWebsite } = where;
+export function menuBar(state: MenuState, where: { appName: string; isMac: boolean; isWebsite?: boolean; isPhone?: boolean }): MenuItem[] {
+  const { appName, isMac, isWebsite, isPhone } = where;
   const always = (label: string, command: Command): MenuItem => ({ label, command, keys: state.shortcuts[command] });
   /** Only available while you're working on a script. */
   const item = (label: string, command: Command): MenuItem => ({
@@ -86,6 +86,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     { label: 'Paste', system: 'paste' },
     { label: 'Paste Without Formatting', system: 'paste-plain' },
     { label: 'Select All', system: 'select-all' },
+    item('More for This Line…', 'line-menu'),
     separator,
     item('Find and Replace…', 'find'),
     item('Find Next', 'find-next'),
@@ -145,47 +146,52 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
       isEnabled: state.canEdit,
       submenu: panelNames.filter((name) => name !== 'script').map((name) => tick(panels[name].title, `panel-${name}`)),
     },
-    {
-      label: 'Workspace',
-      isEnabled: state.canEdit,
-      submenu: [
-        ...state.workspaces.map((name, index) => tick(name, `workspace-${index}`, 'choice')),
-        separator,
-        item('Save Workspace…', 'save-workspace'),
-        item('Reset Workspace', 'reset-workspace'),
-      ],
-    },
-    item('All Tools…', 'all-tools'),
-    separator,
-    tick('Focus', 'focus'),
-    tick('Fill the Window With This Panel', 'fill-window'),
-    item('Next Panel', 'next-panel'),
-    item('Previous Panel', 'previous-panel'),
-    item('Swap Sides', 'swap-sides'),
-    tick('Scroll Together', 'scroll-together'),
+    // A phone has one panel at a time, so there's nothing to lay out.
+    ...(isPhone
+      ? [tick('Focus', 'focus')]
+      : [
+          {
+            label: 'Workspace',
+            isEnabled: state.canEdit,
+            submenu: [
+              ...state.workspaces.map((name, index) => tick(name, `workspace-${index}`, 'choice')),
+              separator,
+              item('Save Workspace…', 'save-workspace'),
+              item('Reset Workspace', 'reset-workspace'),
+            ],
+          },
+          item('All Tools…', 'all-tools'),
+          separator,
+          tick('Focus', 'focus'),
+          tick('Fill the Window With This Panel', 'fill-window'),
+          item('Next Panel', 'next-panel'),
+          item('Previous Panel', 'previous-panel'),
+          item('Swap Sides', 'swap-sides'),
+          tick('Scroll Together', 'scroll-together'),
+        ]),
     separator,
     tick('Page View', 'page-view'),
     tick('Typewriter Mode', 'typewriter'),
     tick('Dark Page', 'dark-page'),
     tick('Shot Markers', 'show-shots'),
-    tick('Structure Lines', 'show-structure'),
+    ...(isPhone ? [] : [tick('Structure Lines', 'show-structure')]),
     tick('Tag Colours', 'show-tags'),
     tick('Notes and Highlights', 'show-notes'),
     tick('Light Window', 'light-theme'),
     separator,
     item('Bigger Text', 'zoom-in'),
     item('Smaller Text', 'zoom-out'),
-    item('Normal Text Size', 'zoom-reset'),
+    // On a phone they're the same size.
+    ...(isPhone ? [] : [item('Normal Text Size', 'zoom-reset')]),
     item('Fit Page Width', 'zoom-fit'),
-    separator,
-    { label: 'Full Screen', system: 'full-screen' },
+    ...(isPhone ? [] : [separator, { label: 'Full Screen', system: 'full-screen' } as const]),
   ];
 
   const help: MenuItem[] = [
     { label: 'Check for Updates', app: 'check-for-updates', tip: isWebsite ? undefined : 'Opens the Releases page in your browser' },
     { label: 'Open-Source Licences', app: 'licences', tip: 'Shows the licences of the free software this app is built with' },
   ];
-  if (!isMac) help.push(separator, { label: `About ${appName}`, app: 'about' });
+  if (!isMac || isWebsite) help.push(separator, { label: `About ${appName}`, app: 'about' });
 
   return [
     { label: 'File', submenu: file },

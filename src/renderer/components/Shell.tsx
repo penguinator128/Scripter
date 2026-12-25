@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { isWebsite } from '../../shared/platform';
 import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
+import { device } from '../device';
 import type { Session } from '../session';
 import { linkMenu } from '../shots';
 import { highlightMenu } from '../stickies';
@@ -21,6 +22,7 @@ import { formatDay } from './format';
 import { HomeScreen } from './HomeScreen';
 import { MenuBar } from './MenuBar';
 import { sceneMenu } from './people-parts';
+import { PhoneBar, PhoneTabs } from './PhoneBars';
 import { PicturesDialog } from './PicturesDialog';
 import { PopupMenu } from './PopupMenu';
 import { SettingsDialog } from './settings/SettingsDialog';
@@ -37,9 +39,10 @@ import { WorkspaceDialog } from './WorkspaceDialog';
 export function Shell({ app }: { app: App }) {
   const session = useStore(app.session);
   const isFocused = useStore(app.isFocused);
+  const { isPhone } = useStore(device);
   return (
     <>
-      {isWebsite && !isFocused && <MenuBar app={app} />}
+      {isWebsite && !isFocused && !isPhone && <MenuBar app={app} />}
       {session ? <Film key={session.film} app={app} session={session} /> : <HomeScreen app={app} />}
       <OpenDialog app={app} session={session} />
       <SmallMessage app={app} />
@@ -79,13 +82,16 @@ function Film({ app, session }: { app: App; session: Session }) {
 
 function Workspace({ app, session }: { app: App; session: Session }) {
   const isFocused = useStore(app.isFocused);
+  const { isPhone } = useStore(device);
   useEffect(() => session.editor.focus(), [session]);
+  const Bar = isPhone ? PhoneBar : TopBar;
+  const Foot = isPhone && !isFocused ? PhoneTabs : StatusBar;
   return (
     <div className="workspace">
-      {!isFocused && <TopBar app={app} session={session} />}
+      {!isFocused && <Bar app={app} session={session} />}
       {!isFocused && <CopyReminder app={app} session={session} />}
       <DockView app={app} session={session} />
-      <StatusBar app={app} session={session} />
+      <Foot app={app} session={session} />
       <ScriptMenu app={app} session={session} />
       <QuickMenu app={app} session={session} />
     </div>

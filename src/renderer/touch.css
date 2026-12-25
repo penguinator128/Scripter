@@ -1,0 +1,830 @@
+/*
+ * What's different when you use your fingers, and on a phone. src/renderer/device.ts decides which
+ * of these it is. Everything's a fifth bigger on a touch screen already, because the size of a rem is.
+ */
+
+/* Round the edges of the screen: the notch, the rounded corners, the bar along the bottom, and the on-screen keyboard. */
+[data-touch] {
+  --edge-top: env(safe-area-inset-top, 0px);
+  --edge-right: env(safe-area-inset-right, 0px);
+  --edge-bottom: env(safe-area-inset-bottom, 0px);
+  --edge-left: env(safe-area-inset-left, 0px);
+}
+[data-touch][data-covered] {
+  --edge-bottom: 0px;
+}
+[data-touch] body {
+  /* Dragging past the end of a list shouldn't move the whole website. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+[data-touch] #root {
+  box-sizing: border-box;
+  height: calc(100dvh - var(--covered, 0px));
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left);
+}
+
+/* Big enough to press */
+
+[data-touch] :is(button, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])) {
+  min-height: 2.8rem;
+}
+[data-touch] input:where([type='checkbox'], [type='radio']):not(:where(.switch)) {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+[data-touch] label.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.8rem;
+}
+[data-touch] .tick {
+  align-items: center;
+  min-height: 2.8rem;
+}
+[data-touch] :is(.tool, .tiny) {
+  min-width: 3.2rem;
+  height: 3.2rem;
+  justify-content: center;
+}
+[data-touch] .tiny {
+  display: grid;
+  place-items: center;
+  min-width: 2.8rem;
+  height: 2.8rem;
+}
+[data-touch] .tiny .icon {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+[data-touch] :is(.chip, .dot, .swatches button, .sticky-swatch, .link, .film-row button) {
+  min-height: 0;
+}
+[data-touch] .chip {
+  padding: 0.3rem 0.7rem;
+}
+[data-touch] input[type='range'] {
+  height: 2.8rem;
+}
+
+[data-touch] .menu-bar {
+  height: 3.2rem;
+}
+[data-touch] .menu-title > button {
+  padding: 0 1.2rem;
+}
+[data-touch] .menu-list > span > button,
+[data-touch] .popup-menu button {
+  align-items: center;
+  min-height: 3.4rem;
+}
+[data-touch] .title-row {
+  height: 3.6rem;
+}
+[data-touch] .title-row :is(.tool, .back, .project-name, .drive-badge, .save-state.problem) {
+  height: 3rem;
+}
+[data-touch] .tool-row {
+  height: 4rem;
+}
+[data-touch] .tool-row .tools {
+  height: 3.2rem;
+}
+[data-touch] .tool-row.unfolded,
+[data-touch] .tool-row.unfolded .tools {
+  height: auto;
+}
+[data-touch] .drop-line {
+  height: 3.2rem;
+}
+[data-touch] .tools select,
+[data-touch] .text-size button {
+  height: 3rem;
+}
+[data-touch] .tool-groups .use {
+  min-height: 3.2rem;
+}
+
+/* The top of a panel is as tall as DockView.tsx says it is. */
+[data-touch] .dock-group > header {
+  height: 3.2rem;
+}
+[data-touch] .dock-group:not(.strip) > header button {
+  min-height: 0;
+  height: 100%;
+}
+[data-touch] .strip > header {
+  height: auto;
+}
+/* When there isn't room for everything there, the names of the panels come first. View > Fill the Window does the same. */
+[data-touch] .dock-group:not(.strip) > header {
+  container-type: inline-size;
+}
+@container (width < 26rem) {
+  [data-touch] .dock-group > header > .fill {
+    display: none;
+  }
+}
+/* A name down the side is as wide as the strip it's in. */
+[data-touch] .strip .tabs {
+  align-self: stretch;
+}
+[data-touch] .strip [role='tab'] {
+  min-height: 0;
+}
+[data-touch] .panel-body[hidden] {
+  inset: 3.2rem 0 0;
+}
+[data-touch] .handle::after {
+  inset: 0 -0.9rem;
+}
+[data-touch] .handle.column::after {
+  inset: -0.9rem 0;
+}
+[data-touch] .side-handle::after {
+  inset: 0 -1rem;
+}
+
+/* There's no pointing at something first with a finger, so nothing waits for it. */
+[data-touch] :is(
+  .film-picture .tiny,
+  .title-row .project-name .icon,
+  .tool-groups li .pin,
+  .shot-table .number-cell .tiny,
+  .shot-table thead .tiny,
+  .shot-words p .tiny,
+  .sticky-list li > .tiny,
+  .check-fixes .ignore,
+  .board-node > .port-in
+) {
+  opacity: 1;
+}
+[data-touch] .suggestions .tip {
+  display: none;
+}
+
+/* Lists, tables and cards */
+
+.with-more {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.with-more > .cell,
+.with-more > .link {
+  flex: 1;
+  min-width: 0;
+}
+.elements td > .with-more {
+  padding: 0;
+}
+.elements .with-more > .link {
+  padding: 0.4rem 0.5rem;
+}
+.cards > li {
+  position: relative;
+}
+[data-touch] .cards .card {
+  padding-right: 3.4rem;
+}
+.cards .touch-more {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  translate: 0 -50%;
+}
+[data-touch] .shot-table .cell {
+  min-height: 3.2rem;
+  padding: 0.6rem 0.5rem;
+}
+[data-touch] .number-cell .shot-number {
+  width: 100%;
+}
+[data-touch] .number-cell .shot-more {
+  position: static;
+  width: 100%;
+}
+[data-touch] .add-between {
+  display: none;
+}
+[data-touch] .column-edge {
+  right: -0.6rem;
+  width: 1.8rem;
+}
+[data-touch] :is(.stepper, .shot-words) .tool {
+  height: 2.8rem;
+}
+[data-touch] .sticky-list li {
+  min-height: 4rem;
+}
+[data-touch] .scene .more {
+  min-width: 3.2rem;
+  font-size: calc(1.6rem * var(--words, 1));
+}
+[data-touch] .film-more {
+  min-width: 3.2rem;
+}
+
+/* The script page, and the cards on a board */
+
+[data-touch] .sticky-handle {
+  width: 2rem;
+  height: 2rem;
+  min-height: 0;
+}
+/* It comes up when you pick the note, so it doesn't cover what's written there. */
+[data-touch] .sticky:not(.picked) .sticky-handle {
+  display: none;
+}
+[data-touch] .shot-mark-end {
+  right: -0.8rem;
+  left: -0.8rem;
+  height: 1.8rem;
+}
+[data-touch] .shot-mark-end[data-end='first'] {
+  top: -1.1rem;
+}
+[data-touch] .shot-mark-end[data-end='last'] {
+  bottom: -1.1rem;
+}
+[data-touch] .port,
+[data-touch] .port-in {
+  top: calc(50% - 18px);
+  width: 36px;
+  height: 36px;
+}
+[data-touch] .port {
+  right: -19px;
+}
+[data-touch] .port-in {
+  left: -19px;
+}
+/* A smaller window has less to scroll with, so the words don't slide away under a finger. */
+[data-touch] .desk {
+  overscroll-behavior: none;
+}
+
+/* When there's only room for the words, reading down them with your thumb shouldn't slide them off to one side. */
+.desk[data-words-only] {
+  scroll-padding-left: 8px;
+  scroll-snap-type: x proximity;
+}
+.desk[data-words-only] .ProseMirror {
+  scroll-snap-align: none start;
+}
+
+/* On a phone: one thing at a time, a bar at the top, and tabs at the bottom */
+
+.phone-bar,
+.phone-tabs,
+.phone-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  background: var(--bar);
+}
+.phone-bar {
+  gap: 0.2rem;
+  height: 4.2rem;
+  padding: 0 0.4rem;
+  border-bottom: 1px solid var(--divider);
+}
+.phone-bar .tool {
+  min-width: 3.4rem;
+  height: 3.6rem;
+}
+.phone-bar h1 {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: calc(1.3rem * var(--words, 1));
+  line-height: 1.25;
+}
+.phone-bar h1 > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-bar h1 small {
+  font-size: calc(1rem * var(--words, 1));
+  font-weight: 400;
+}
+/* Only the pictures. They still have their names, for anyone who has them read out. */
+.phone-bar :is(.save-state, .drive-badge) {
+  gap: 0;
+  height: 3.4rem;
+  padding: 0 0.4rem;
+  font-size: 0;
+}
+.phone-tabs {
+  border-top: 1px solid var(--divider);
+}
+.phone-tabs > button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  height: 4.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--quiet-text);
+  font-size: calc(1rem * var(--words, 1));
+}
+.phone-tabs > button[aria-current] {
+  box-shadow: inset 0 2px var(--accent);
+  color: var(--text);
+}
+/* Just above the on-screen keyboard. The ones in the middle slide along. */
+.phone-tools {
+  gap: 0.4rem;
+  height: 4rem;
+  padding: 0 0.6rem;
+  border-top: 1px solid var(--divider);
+}
+.phone-tools > div {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.phone-tools > div > * {
+  flex: none;
+}
+.phone-tools > .tool {
+  flex: none;
+  gap: 0.2rem;
+  padding: 0 0.6rem 0 0.9rem;
+  border-color: var(--edge);
+}
+.phone-tools > .tool .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.phone-tools > .link {
+  padding: 0.8rem 0.4rem;
+  font-weight: 600;
+}
+
+/* On its side, the tabs go down the edge, because there's hardly any height to spare. */
+@media (orientation: landscape) {
+  [data-phone]:not([data-covered]) .workspace {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  [data-phone]:not([data-covered]) .workspace > * {
+    grid-column: 2;
+  }
+  [data-phone]:not([data-covered]) .workspace > .phone-tabs {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    flex-direction: column;
+    width: 6rem;
+    border-top: 0;
+    border-right: 1px solid var(--divider);
+  }
+  [data-phone]:not([data-covered]) .workspace > .dock {
+    grid-row: 3;
+  }
+  .phone-tabs > button {
+    width: 100%;
+  }
+  .phone-tabs > button[aria-current] {
+    box-shadow: inset 2px 0 var(--accent);
+  }
+  .phone-bar {
+    height: 3.8rem;
+  }
+  /* The on-screen keyboard leaves room for a few lines, and nothing else. */
+  [data-covered] .phone-bar {
+    display: none;
+  }
+}
+
+/* Lists that are tables everywhere else: elements, and the shots to tick off as you film. */
+
+.phone-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.phone-list section > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.8rem 1.2rem;
+  border-bottom: 1px solid var(--divider);
+  background: var(--panel);
+}
+.phone-list h4 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+}
+.phone-list li {
+  display: flex;
+  align-items: center;
+  padding-right: 0.6rem;
+  border-bottom: 1px solid var(--divider);
+}
+.phone-list .plain {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1rem 0.4rem 1rem 1.2rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.phone-list .about {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phone-list .about small {
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.phone-list .about small:empty {
+  display: none;
+}
+.phone-list img {
+  flex: none;
+  width: 8rem;
+  max-height: 8rem;
+  border-radius: 0.3rem;
+  object-fit: contain;
+}
+[data-phone] .elements > header.short > :not(.segments, .add-item, [aria-expanded], [role='status']) {
+  display: none;
+}
+
+.shot-ticks li {
+  flex-wrap: wrap;
+}
+.shot-ticks li > label {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  padding: 0 0.6rem 0 1.2rem;
+}
+[data-phone] .shot-ticks li > label input {
+  width: 2.6rem;
+  height: 2.6rem;
+  margin: 0;
+}
+.shot-ticks .plain {
+  padding-left: 0.4rem;
+}
+.shot-ticks .shot-number {
+  flex: none;
+  min-width: 2rem;
+  font-weight: 600;
+}
+.shot-ticks .said {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--shot);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-line;
+}
+.shot-ticks .done .plain {
+  opacity: 0.55;
+}
+.shot-ticks .done .about > :first-child {
+  text-decoration: line-through;
+}
+.shot-ticks li > :is(small, .shot-update) {
+  flex: 1 1 100%;
+  margin: 0 0.6rem 1rem 4.8rem;
+}
+
+/* What you're looking for, then what to put there instead, then the choices */
+[data-phone] .find-bar input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+[data-phone] .find-bar > div {
+  flex-wrap: nowrap;
+}
+[data-phone] .find-bar > div:first-child {
+  flex-wrap: wrap;
+}
+[data-phone] .find-bar > div:first-child input[type='text'] {
+  flex-basis: calc(100% - 12.6rem);
+}
+[data-phone] .find-bar .spring {
+  display: none;
+}
+[data-phone] .find-bar :is(.tick, .found) {
+  order: 1;
+  margin-left: 0;
+}
+
+/* A menu comes up from the bottom, and a smaller one takes its place. */
+[data-phone] .popup-menu {
+  top: auto !important;
+  right: 0;
+  bottom: var(--covered, 0px);
+  left: 0 !important;
+  z-index: 16;
+  box-sizing: border-box;
+  max-height: 80dvh;
+  padding: 0 0.8rem calc(0.8rem + var(--edge-bottom));
+  border-width: 1px 0 0;
+  border-radius: 1.2rem 1.2rem 0 0;
+}
+.menu-shade {
+  position: fixed;
+  z-index: 16;
+  inset: 0;
+  background: rgb(0 0 0 / 45%);
+}
+[data-phone][data-covered] .popup-menu {
+  max-height: calc(100dvh - var(--covered) - 0.6rem);
+}
+[data-phone] .popup-menu > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 -0.8rem 0.4rem;
+  padding: 0.6rem 0.8rem 0.6rem 1.8rem;
+  border-bottom: 1px solid var(--divider);
+  background: var(--panel);
+}
+[data-phone] .popup-menu > header:has(> :nth-child(3)) {
+  padding-left: 0.8rem;
+}
+[data-phone] .popup-menu > header b {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-phone] .popup-menu header .tool {
+  min-height: 0;
+  height: 3.2rem;
+}
+[data-phone] .popup-menu > button {
+  flex: none;
+  min-height: 3.8rem;
+  overflow: hidden;
+  white-space: normal;
+}
+[data-phone] .popup-menu p {
+  max-width: none;
+}
+[data-phone] .popup-menu:has(> span > .popup-menu) > :not(span) {
+  display: none;
+}
+[data-phone] .popup-menu .popup-menu {
+  position: static;
+  max-height: none;
+  margin: 0 -0.8rem;
+  padding-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+[data-phone] .notice {
+  bottom: calc(5.6rem + var(--covered, 0px) + var(--edge-bottom));
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2.4rem);
+}
+
+/* Windows with a lot in them have the whole screen. */
+[data-phone] .dialog {
+  max-width: calc(100vw - 2.4rem);
+  max-height: calc(100dvh - var(--covered, 0px) - 2.4rem);
+}
+[data-phone] .dialog:is(.wide, .settings, .versions, .pictures, .export, .sketch, .cleanup) {
+  --inside: 1.2rem;
+  width: 100vw;
+  max-width: none;
+  height: calc(100dvh - var(--covered, 0px));
+  max-height: none;
+  margin: 0;
+  padding: calc(var(--inside) + var(--edge-top)) calc(var(--inside) + var(--edge-right)) calc(var(--inside) + var(--edge-bottom))
+    calc(var(--inside) + var(--edge-left));
+  border: 0;
+  border-radius: 0;
+}
+[data-phone] .dialog.settings {
+  --inside: 0rem;
+}
+/* A sketch is as big as whatever's left. */
+[data-phone] .sketch-tools {
+  gap: 0.8rem;
+}
+[data-phone] .sketch-steps {
+  gap: 0.4rem;
+}
+[data-phone] .sketch-paper {
+  container-type: size;
+}
+[data-phone] .sketch-paper canvas {
+  box-sizing: border-box;
+  width: min(100cqw, 100cqh * var(--shape));
+}
+@media (height < 500px) {
+  [data-phone] .dialog.sketch > h2,
+  [data-phone] .sketch-tools .frame-shape {
+    display: none;
+  }
+  [data-phone] .dialog.sketch > footer {
+    position: absolute;
+    top: calc(var(--inside) + var(--edge-top));
+    right: calc(var(--inside) + var(--edge-right));
+    margin: 0;
+  }
+  [data-phone] .sketch-tools {
+    padding-right: 15rem;
+  }
+}
+/* Upright, there's only room for the choices or the preview. A button in the row at the bottom switches between them. */
+@media (width < 640px) {
+  [data-phone] .with-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-phone] .with-preview:not(.showing-preview) > .preview,
+  [data-phone] .showing-preview > .options {
+    display: none;
+  }
+  [data-phone] .preview-switch {
+    display: block;
+    margin-right: auto;
+  }
+  [data-phone] .settings-body {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-phone] .settings nav {
+    flex: none;
+    gap: 0.8rem;
+    padding: 1rem 1.2rem 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--divider);
+  }
+  [data-phone] .settings nav ul {
+    display: flex;
+    margin: 0 -1.2rem;
+    padding: 0 0.8rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  [data-phone] .settings nav button {
+    gap: 0.6rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: 0;
+    white-space: nowrap;
+  }
+  [data-phone] .settings nav [aria-current] {
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  [data-phone] .settings-page {
+    flex: 1;
+    min-height: 0;
+    padding: 0.4rem 1.4rem 2rem;
+  }
+  [data-phone] .setting:not(.wide-setting) {
+    flex-wrap: wrap;
+  }
+  [data-phone] .setting:not(.wide-setting) > .setting-name {
+    flex: 1 1 12rem;
+  }
+  [data-phone] .setting-control:has(> .slider, > input[type='text'], > select) {
+    flex: 1 1 100%;
+  }
+  [data-phone] .setting-control > :is(input[type='text'], select) {
+    width: 100%;
+  }
+  [data-phone] .slider input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+[data-phone][data-covered] .dialog {
+  margin-top: 0;
+}
+
+/* The first screen, and a film's own page */
+
+[data-phone] .home-page {
+  gap: 1.6rem;
+  padding: 1.6rem 1.4rem;
+}
+[data-phone] .home-page > header {
+  align-items: center;
+}
+[data-phone] .film-cards {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+[data-phone] .film-page > main {
+  padding: 1.4rem 1.4rem 3rem;
+}
+@media (width < 640px) {
+  [data-phone] .home-start {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-phone] .home-start > :is(.spring, .space) {
+    display: none;
+  }
+  [data-phone] .home-tools h2 {
+    flex-basis: 100%;
+  }
+  [data-phone] .home-tools input {
+    flex: 1;
+    min-width: 0;
+  }
+  [data-phone] .film-start {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width < 1000px) {
+  [data-touch] .film-row {
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  [data-touch] .film-row > .icon {
+    grid-row: 1 / 3;
+  }
+  [data-touch] .film-row small:last-child {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+}
+/* One row of tools, so there's room for the board itself. */
+@container board (width < 109rem) {
+  [data-touch] .board-bar .tool:not(.bar-group > [aria-pressed='true']) > span,
+  [data-touch] .bar-group small {
+    display: none;
+  }
+}
+/* The buttons for its size are bigger, so the names are wider too. */
+[data-touch] .outline {
+  --names: 17.6rem;
+}
+[data-phone] .outline {
+  --names: 11rem;
+}
+[data-phone] .ruler-row small {
+  display: none;
+}
+/* Two fingers do the same, so the rest fits in one row. */
+[data-phone] .cast > header [aria-label^='Zoom'] {
+  display: none;
+}
+/* What you're reading comes first, with what you can do with it underneath. */
+[data-phone] .beside header {
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+[data-phone] .beside header .sight-menu {
+  flex: 1 1 100%;
+}
+[data-phone] .beside header select {
+  max-width: none;
+}
+[data-phone] .board-bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+[data-phone] .board-bar > * {
+  flex: none;
+}

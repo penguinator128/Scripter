@@ -20,6 +20,7 @@ import type { Layout } from '../../shared/script/layout';
 import { headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
 import { filmSettings, lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
 import { listTones } from '../../shared/script/tones';
+import { opensKeyboard } from '../device';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
 import { dispatchAlone } from './one-step';
@@ -181,17 +182,8 @@ export class ScriptEditor {
           // Holding a finger down selects words, and brings up the device's own choices for them.
           if ((event as PointerEvent).pointerType === 'touch') return false;
           const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          const line = place && view.state.doc.resolve(place.pos).parent;
-          if (!place || line?.type.name !== 'line') return false;
+          if (!place || !this.openMenu(place.pos, { x: event.clientX, y: event.clientY })) return false;
           event.preventDefault();
-          // Keeps what you've selected if you clicked inside it. Otherwise the cursor goes where you clicked.
-          const { selection, tr } = view.state;
-          const isInside = !selection.empty && selection.from <= place.pos && place.pos <= selection.to;
-          if (!isInside) view.dispatch(tr.setSelection(TextSelection.create(tr.doc, place.pos)));
-          const mistake = mistakeAt(view.state, place.pos);
-          const word = mistake && view.coordsAtPos(mistake.from);
-          const [x, y] = word ? [word.left, word.bottom + 4] : [event.clientX, event.clientY];
-          options.onMenu({ x, y, line: line.attrs.id, mistake, suggestions: mistake ? null : [] });
           return true;
         },
       },
@@ -217,6 +209,24 @@ export class ScriptEditor {
     if (pasted) this.options.onRoughPaste(pasted);
   }
 
+  /** Opens the menu for whatever's here: a spelling mistake, some words, or the line. */
+  openMenu(pos = this.state.selection.head, at?: { x: number; y: number }): boolean {
+    const { view } = this;
+    const { selection, tr, doc } = view.state;
+    const line = doc.resolve(pos).parent;
+    if (line.type.name !== 'line') return false;
+    // Keeps what you've selected if this is inside it. Otherwise the cursor goes here.
+    const isInside = !selection.empty && selection.from <= pos && pos <= selection.to;
+    if (!isInside) view.dispatch(tr.setSelection(TextSelection.create(doc, pos)));
+    const mistake = mistakeAt(view.state, pos);
+    if (mistake || !at) {
+      const { left, bottom } = view.coordsAtPos(mistake ? mistake.from : pos);
+      at = { x: left, y: bottom + 4 };
+    }
+    this.options.onMenu({ ...at, line: line.attrs.id, mistake, suggestions: mistake ? null : [] });
+    return true;
+  }
+
   /** Applies a change to the script, as one step to undo. Null means there was nothing to do. */
   apply(change: Transaction | null): boolean {
     if (change) dispatchAlone(this.view, change.docChanged ? tagLater(change) : change);
@@ -234,8 +244,9 @@ export class ScriptEditor {
     return command(this.view.state, (change) => dispatchAlone(this.view, change), this.view);
   }
 
+  /** Puts you back in the script. On a touch screen that waits until you tap, so the keyboard only comes up when you want it. */
   focus(): void {
-    this.view.focus();
+    if (!opensKeyboard()) this.view.focus();
   }
 
   undo = () => this.run(undo);
@@ -351,6 +362,11 @@ export class ScriptEditor {
     const line = this.view.nodeDOM($head.before());
     if (line instanceof HTMLElement) line.scrollIntoView({ block: 'center' });
     return true;
+  }
+
+  /** Scrolls just far enough to show the cursor, if it's out of view. */
+  keepInView(): void {
+    this.view.dispatch(this.state.tr.scrollIntoView());
   }
 
   /** The line at the top of what's in view, and how far down it is. Null when the script isn't showing. */

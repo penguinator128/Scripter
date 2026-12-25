@@ -14,6 +14,7 @@ import {
 import { type LoadedTools, pdfsOf, usePrintTools, useSaving, useStamp } from '../../export/print-tools';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
+import { usePreviewSwitch } from '../controls';
 import { Dialog } from '../Dialog';
 import { formatCount } from '../format';
 import { Icon, type IconName } from '../Icon';
@@ -96,13 +97,14 @@ export function ExportDialog({ app, session, onClose, ...start }: Props) {
   };
 
   const pages = useRef<HTMLDivElement>(null);
+  const preview = usePreviewSwitch();
   // Brings what you're setting up into view: the part you've just opened, or the first page with a watermark.
   useEffect(() => {
     const box = pages.current;
     const marked = sheets.findIndex((sheet) => goesOn(design ?? blankMark, sheet));
     const place = tab === 'watermark' ? box?.querySelectorAll('.sheet')[marked] : open && box?.querySelector(`[data-part="${open}"]`);
     if (box && place) box.scrollBy({ top: place.getBoundingClientRect().top - box.getBoundingClientRect().top - 14 });
-  }, [tab, open, tools]);
+  }, [tab, open, tools, preview.isPreview]);
 
   const switchPart = (part: ExportPart, isIn: boolean) => {
     change({ parts: partNames.filter((one) => (one === part ? isIn : choices.parts.includes(one))) });
@@ -111,7 +113,7 @@ export function ExportDialog({ app, session, onClose, ...start }: Props) {
 
   return (
     <Dialog title="Export" className="wide export" onClose={onClose}>
-      <div className="with-preview">
+      <div className={preview.look}>
         <div className="options">
           <Segments label="What to set up" value={tab} choices={{ contents: 'Contents', watermark: 'Watermark' }} onChange={setTab} />
           {tab === 'contents' ? (
@@ -216,6 +218,7 @@ export function ExportDialog({ app, session, onClose, ...start }: Props) {
               {problem}
             </p>
           )}
+          {preview.button}
           <span className="quiet">
             {sheets.length > 0 && formatCount(sheets.length, 'page')}
             {count > 1 && ` · ${formatCount(count, 'PDF')}`}

@@ -2,6 +2,7 @@ import { type CSSProperties, type KeyboardEvent, type PointerEvent, useCallback,
 import { giveLanes } from '../../shared/script/lanes';
 import { type Place, placeShot, type Shot } from '../../shared/script/shots';
 import type { App } from '../app';
+import { steady } from '../device';
 import { linesBetween, moveEnds } from '../editor/shot-commands';
 import type { Session } from '../session';
 import { changeShotList, isDraggingWords, linkDragged, openShot, shotMenu, shotName } from '../shots';
@@ -204,7 +205,7 @@ export function ShotMarks({ app, session }: { app: App; session: Session }) {
   const move = (event: PointerEvent, mark: Mark) => {
     const now = drag.current;
     if (!now) return;
-    if (!now.hasMoved && Math.abs(event.clientY - now.startY) < 4) return;
+    if (!now.hasMoved && Math.abs(event.clientY - now.startY) <= steady()) return;
     now.hasMoved = true;
     scrollNear(root.current!.closest('.desk')!, event.clientY);
     const next = placeAt(event.clientY, mark);

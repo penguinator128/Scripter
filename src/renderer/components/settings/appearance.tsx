@@ -1,4 +1,5 @@
 import { accents, coloursFor, desks, type Look, lookOf, palettes } from '../../../shared/appearance';
+import { isWebsite } from '../../../shared/platform';
 import { type StatusFact, statusFacts } from '../../../shared/preferences';
 import { zoomSteps } from '../../app';
 import { Swatches } from '../Swatches';
@@ -32,13 +33,13 @@ export function appearanceSection({ app, preferences, change }: Details): Sectio
         rows: [
           {
             name: 'Dark or light',
-            words: 'mode theme match my computer automatic system darkness lightness black white',
+            words: 'mode theme match my computer device automatic system darkness lightness black white',
             control: buttonsFor(
               theme,
               [
                 ['dark', 'Dark'],
                 ['light', 'Light'],
-                ['auto', 'Match My Computer'],
+                ['auto', isWebsite ? 'Match My Device' : 'Match My Computer'],
               ],
               (theme) => change({ theme }),
             ),

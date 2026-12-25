@@ -43,7 +43,7 @@ export function Overview({ app, session }: PartProps) {
       />
       {scenes.length === 0 && (
         <>
-          <p className="quiet">Click a line, a scene or anything else to see all about it here.</p>
+          <p className="quiet">Pick a line, a scene or anything else to see all about it here.</p>
           <button onClick={() => app.run('add-scene', 'button')}>Add a Scene</button>
         </>
       )}

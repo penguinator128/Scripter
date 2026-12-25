@@ -14,6 +14,7 @@ import { websiteWithGoogle } from './addresses';
 import { PretendGoogle } from './google';
 import { pretendInBrowser } from './google-in-browser';
 import type { Site } from './site';
+import { pretendToBeTouched, type TouchScreen, touchScreens } from './touch';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -48,6 +49,8 @@ export interface OpenApp {
   folder: string;
   /** The project file it was opened with. */
   path?: string;
+  /** What it's being used on, if that has a touch screen. */
+  screen?: TouchScreen;
 }
 
 export interface OpenOptions {
@@ -59,6 +62,10 @@ export interface OpenOptions {
   google?: PretendGoogle | 'as built';
   /** The website on a server of its own, where it can keep itself in the browser to use without the internet. */
   site?: Site;
+  /** The website on an iPad or a phone. Tap things there, because a click counts as a mouse. */
+  screen?: TouchScreen;
+  /** Whether that's one of Apple's. */
+  isApple?: boolean;
 }
 
 /** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
@@ -180,18 +187,20 @@ export const test = base.extend<{
   openApp: async ({ visitor, baseURL }, use) => {
     if (visitor) {
       const contexts = new Map<string, BrowserContext>();
-      await use(async ({ folder = newFolder(), preferences, google, site } = {}) => {
+      await use(async ({ folder = newFolder(), preferences, google, site, screen, isApple = false } = {}) => {
         const isFirst = !contexts.has(folder);
         if (isFirst) {
           const isPretend = google instanceof PretendGoogle;
           const address = site ? site.address : isPretend ? websiteWithGoogle.address : baseURL;
           // Each test has a browser of its own, and keeping the whole website in every one would be slow.
           const serviceWorkers = site ? 'allow' : 'block';
-          const context = await visitor.newContext({ baseURL: address, viewport: { width: 1320, height: 860 }, serviceWorkers });
+          const size = screen ? { viewport: touchScreens[screen], hasTouch: true, isMobile: true } : { viewport: { width: 1320, height: 860 } };
+          const context = await visitor.newContext({ baseURL: address, ...size, serviceWorkers });
           contexts.set(folder, context);
+          if (screen) await pretendToBeTouched(context, isApple);
           if (isPretend) await pretendInBrowser(context, google);
         }
-        return visit(contexts.get(folder)!, folder, isFirst ? preferences : undefined);
+        return Object.assign(await visit(contexts.get(folder)!, folder, isFirst ? preferences : undefined), { screen });
       });
       for (const context of contexts.values()) await context.close();
       return;
@@ -217,9 +226,15 @@ export const test = base.extend<{
 });
 
 /** Goes from a film's own page to its script, and waits until you could type in it. */
-export async function startWriting({ page }: OpenApp): Promise<void> {
-  await page.locator('#start-writing').click();
-  await page.locator('.ProseMirror-focused').waitFor();
+export async function startWriting({ page, screen }: OpenApp): Promise<void> {
+  const start = page.locator('#start-writing');
+  if (!screen) {
+    await start.click();
+    return page.locator('.ProseMirror-focused').waitFor();
+  }
+  // The on-screen keyboard would cover half of the script, so it waits until you tap where you'd like to write.
+  await start.tap();
+  await page.locator('.ProseMirror').waitFor();
 }
 
 /** Starts a new film from the first screen, and goes to its script. */

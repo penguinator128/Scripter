@@ -3,6 +3,7 @@ import { checkKinds, checkOrder } from '../../../shared/checks';
 import { frameShapes } from '../../../shared/script/shot-list';
 import { isMark, markWords } from '../../../shared/script/watermark';
 import type { App } from '../../app';
+import { device } from '../../device';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { CategoryList, FilmCategories } from '../Categories';
@@ -205,6 +206,7 @@ export function writingSection({ app, session, preferences, change }: Details): 
             name: 'Offer a tone note when I click a speech',
             hint: 'A small box beside it, for saying how it’s said. It goes as soon as you type.',
             words: 'tone notes character voice emotion performance bracket',
+            isHidden: device.value.isPhone,
             control: switchFor(preferences.offerTones, (offerTones) => change({ offerTones })),
           },
           {

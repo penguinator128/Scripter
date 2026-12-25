@@ -4,6 +4,7 @@ import { type Character, shortDetails } from '../../shared/script/cast';
 import { grid } from '../../shared/script/board';
 import { cardSize, mapLines, notConnected, type Placed, placeCast } from '../../shared/script/map';
 import type { App } from '../app';
+import { steady } from '../device';
 import { connectPeople, labelRelationship, placePeople, removeRelationships } from '../editor/people-commands';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -81,7 +82,7 @@ export function CharacterMap({ app, session }: { app: App; session: Session }) {
     const under = personAt(document.elementFromPoint(event.clientX, event.clientY));
     if (kind === 'connect') {
       if (under && under !== name) connect(name, under);
-    } else if (Math.hypot(now.x - start.x, now.y - start.y) > 3) editor.apply(placePeople(editor.state, placesOf(people)));
+    } else if (Math.hypot(now.x - start.x, now.y - start.y) > steady()) editor.apply(placePeople(editor.state, placesOf(people)));
     else open(name);
   };
   const letGo = useLetGo(move, release);

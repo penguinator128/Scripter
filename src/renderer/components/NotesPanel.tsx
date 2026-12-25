@@ -4,11 +4,12 @@ import { lineOf, textOf } from '../../shared/script/schema';
 import { type ListedSticky, listStickies, pointsAt, stickyName } from '../../shared/script/stickies';
 import { stickyPalette } from '../../shared/script/sticky-colours';
 import type { App } from '../app';
+import { device } from '../device';
 import { changeSceneInfo } from '../editor/scene-commands';
 import type { Session } from '../session';
 import { changeNote, noteMenu } from '../stickies';
 import { useStore } from '../store';
-import { CommandButton } from './controls';
+import { CommandButton, MoreButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
@@ -77,10 +78,11 @@ function StickyList({ app, session }: { app: App; session: Session }) {
       </div>
       {all.length === 0 && (
         <p className="quiet">
-          Drag in the space beside the page to draw one. Then drag from its round handle to a word, or to the side of a line, to show what it’s about.
+          {device.value.isTouch ? 'Add one with the button above.' : 'Drag in the space beside the page to draw one.'} Then drag from its round handle to a word, or to
+          the side of a line, to show what it’s about.
         </p>
       )}
-      {all.length > 0 && !showNotes && <p className="quiet">They’re hidden beside the script for now. Clicking one shows them again.</p>}
+      {all.length > 0 && !showNotes && <p className="quiet">They’re hidden beside the script for now. Choosing one shows them again.</p>}
       {done > 0 && (
         <label className="tick">
           <input type="checkbox" checked={showDoneNotes} onChange={({ target }) => app.changePreferences({ showDoneNotes: target.checked })} />
@@ -133,6 +135,7 @@ function StickyRow({ app, session, note, isPicked, onMenu }: {
       <button className="tiny" aria-label={`Done: ${stickyName(sticky)}`} aria-pressed={isDone} data-tip={isDone ? 'Not done yet' : 'Mark as done'} onClick={() => changeNote(session, id, { isDone: !isDone })}>
         <Icon name="tick" />
       </button>
+      <MoreButton label={stickyName(sticky)} />
     </li>
   );
 }

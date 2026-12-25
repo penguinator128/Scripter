@@ -2,8 +2,10 @@ import { type ComponentType, type DragEvent, type PointerEvent, useLayoutEffect,
 import {
   arrange,
   foldGroup,
+  foldToFit,
   group,
   groupWith,
+  headerHeight,
   type Handle,
   movePanel,
   type PlacedGroup,
@@ -15,6 +17,7 @@ import {
 import { type PanelName, panels } from '../../shared/panels';
 import { newId } from '../../shared/script/schema';
 import type { App } from '../app';
+import { covered, device, isKeyboardUp, showWhereYouType, sizeOnTouch } from '../device';
 import type { ExportPart } from '../export/contents';
 import type { Session } from '../session';
 import { useStore } from '../store';
@@ -62,9 +65,12 @@ const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, heig
 
 /** Everything between the top bar and the status bar: panels you can drag, resize, stack and fold. */
 export function DockView({ app, session }: { app: App; session: Session }) {
-  const { dock } = useStore(app.preferences);
+  const { dock, interfaceSize } = useStore(app.preferences);
+  const { isTouch, isPhone } = useStore(device);
   const isFocused = useStore(app.isFocused);
   const filling = useStore(app.filling);
+  const opened = useStore(app.opened);
+  useStore(app.phonePath);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [dragged, setDragged] = useState<PanelName | null>(null);
   const [target, setTarget] = useState<{ id: string; side: Side } | null>(null);
@@ -80,10 +86,19 @@ export function DockView({ app, session }: { app: App; session: Session }) {
     observer.observe(area.current!);
     return () => observer.disconnect();
   }, []);
+  // The on-screen keyboard has just come up, or gone.
+  useLayoutEffect(() => {
+    showWhereYouType();
+    if (isKeyboardUp(covered.value) && session.editor.view.hasFocus()) session.editor.keepInView();
+  }, [session, size]);
 
+  const pixel = sizeOnTouch(isTouch) * interfaceSize;
+  const header = Math.round((isTouch ? 32 : headerHeight) * pixel);
   // Focus shows the script by itself. Its place keeps its ID, so the page stays where it was.
-  const shown = isFocused ? group(groupWith(dock, 'script')!.id, 'script') : dock;
-  const { groups, handles } = arrange(shown, { x: 0, y: 0, ...size });
+  const all = isFocused ? group(groupWith(dock, 'script')!.id, 'script') : app.dock;
+  // With a mouse you can make things as small as you like. Fingers need more room.
+  const shown = isTouch && size.width > 0 ? foldToFit(all, size.width, { panel: 230 * pixel, script: 400 * pixel, header }, opened) : all;
+  const { groups, handles } = arrange(shown, { x: 0, y: 0, ...size }, header);
   // The others stay where they are underneath, so they're just the same when they come back.
   const isFull = !isFocused && groups.some(({ group }) => group.id === filling);
 
@@ -105,7 +120,8 @@ export function DockView({ app, session }: { app: App; session: Session }) {
           placed={isFull && placed.group.id === filling ? { ...placed, x: 0, y: 0, ...size } : placed}
           isFull={isFull && placed.group.id === filling}
           isCovered={isFull && placed.group.id !== filling}
-          isAlone={isFocused}
+          isAlone={isFocused || isPhone}
+          isMadeToFit={shown !== all}
           isDragging={dragged !== null}
           side={target?.id === placed.group.id ? target.side : null}
           onDragStart={setDragged}
@@ -118,9 +134,9 @@ export function DockView({ app, session }: { app: App; session: Session }) {
         />
       ))}
       {!isFull &&
-        handles.map((handle) => (
-          <HandleView key={`${handle.path.join('.')}/${handle.index}`} app={app} handle={handle} />
-        ))}
+        handles
+          .filter(({ direction }) => shown === all || direction === 'column')
+          .map((handle) => <HandleView key={`${handle.path.join('.')}/${handle.index}`} app={app} handle={handle} />)}
     </div>
   );
 }
@@ -130,6 +146,8 @@ function GroupView(props: {
   session: Session;
   placed: PlacedGroup;
   isAlone: boolean;
+  /** Whether there's only room for one panel beside the script, so the others are folded for now. */
+  isMadeToFit: boolean;
   /** Whether it has the whole window to itself, or is hidden behind one that does. */
   isFull: boolean;
   isCovered: boolean;
@@ -140,10 +158,18 @@ function GroupView(props: {
   onDrop: () => void;
   onDragEnd: () => void;
 }) {
-  const { app, session, placed, isAlone, isFull, isCovered, isDragging, side } = props;
+  const { app, session, placed, isAlone, isMadeToFit, isFull, isCovered, isDragging, side } = props;
   const { group, isStrip } = placed;
   const { id, tabs, active, isCollapsed } = group;
-  const show = (panel: PanelName) => app.changeDock((dock) => showTab(dock, panel));
+  const show = (panel: PanelName) => {
+    app.changeDock((dock) => showTab(dock, panel));
+    if (isCollapsed) app.opened.set(id);
+  };
+  const fold = () => {
+    if (isCollapsed) return show(active);
+    if (isMadeToFit && app.opened.value === id) app.opened.set(null);
+    else app.changeDock((dock) => foldGroup(dock, id));
+  };
   const isScript = tabs.includes('script');
   const canFill = active !== 'script' && !isCollapsed;
 
@@ -178,19 +204,10 @@ function GroupView(props: {
               </button>
             ))}
           </div>
-          {printed[active] && !isCollapsed && (
-            <button
-              className="tiny"
-              aria-label={`Export ${panels[active].title}…`}
-              data-tip="Export…"
-              onClick={() => app.export(active === 'characters' && session.castView.value === 'locations' ? 'locations' : printed[active])}
-            >
-              <Icon name="export" />
-            </button>
-          )}
+          {!isCollapsed && <ExportPanel app={app} session={session} panel={active} className="tiny" />}
           {canFill && (
             <button
-              className="tiny"
+              className="tiny fill"
               aria-pressed={isFull}
               aria-label={isFull ? `Put ${panels[active].title} back` : `Fill the window with ${panels[active].title}`}
               data-tip={isFull ? 'Put it back beside your script' : 'Fill the window'}
@@ -215,7 +232,7 @@ function GroupView(props: {
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? 'Unfold' : 'Fold'} ${panels[active].title}`}
               data-tip={isCollapsed ? 'Unfold' : 'Fold away'}
-              onClick={() => app.changeDock((dock) => foldGroup(dock, id))}
+              onClick={fold}
             >
               <Icon name="collapse" />
             </button>
@@ -249,6 +266,22 @@ function GroupView(props: {
         </div>
       )}
     </section>
+  );
+}
+
+/** A panel's own Export button, if there's something to export from it. */
+export function ExportPanel({ app, session, panel, className }: { app: App; session: Session; panel: PanelName; className: string }) {
+  const part = printed[panel];
+  if (!part) return null;
+  return (
+    <button
+      className={className}
+      aria-label={`Export ${panels[panel].title}…`}
+      data-tip="Export…"
+      onClick={() => app.export(part === 'characters' && session.castView.value === 'locations' ? 'locations' : part)}
+    >
+      <Icon name="export" />
+    </button>
   );
 }
 

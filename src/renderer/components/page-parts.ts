@@ -1,4 +1,5 @@
 import type { EditorView } from 'prosemirror-view';
+import { device } from '../device';
 
 // For whatever's drawn beside the words on the page.
 
@@ -8,6 +9,9 @@ export function lineElement(view: EditorView, id: string, pos?: number): Element
   if (there instanceof HTMLElement && there.dataset.id === id) return there;
   return view.dom.querySelector(`.line[data-id="${id}"]`);
 }
+
+/** What's left either side of the page on a touch screen, or of the words when they're all there's room for. In pixels. */
+export const phoneEdge = 8;
 
 /** Keeps the page moving while you drag near its top or bottom. */
 export function scrollNear(desk: Element, clientY: number): void {
@@ -34,7 +38,15 @@ export function roomBeside(page: Element): { wide: number; strip: number; left: 
 /** Decides what you see when there isn't room for everything: the page first, then the notes on its right, and then the ones on its left. */
 export function bringInPage(desk: HTMLElement, page: Element): void {
   const { wide, strip, right } = roomBeside(page);
-  const space = parseFloat(getComputedStyle(desk).paddingLeft);
+  const words = page.querySelector('.ProseMirror');
+  const isWordsOnly = words !== null && device.value.isTouch && wide > desk.clientWidth;
+  desk.toggleAttribute('data-words-only', isWordsOnly);
+  // On a phone there's only room for the words. What's beside them is a small swipe away.
+  if (isWordsOnly) {
+    desk.scrollLeft += words.getBoundingClientRect().left - desk.getBoundingClientRect().left - phoneEdge;
+    return;
+  }
+  const space = device.value.isTouch ? phoneEdge : parseFloat(getComputedStyle(desk).paddingLeft);
   const start = desk.scrollLeft + page.getBoundingClientRect().left - desk.getBoundingClientRect().left;
   desk.scrollLeft = Math.min(start - Math.max(space, strip), start + wide + Math.max(space, right) - desk.clientWidth);
 }

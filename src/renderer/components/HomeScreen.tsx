@@ -4,11 +4,13 @@ import type { FilmCard } from '../../shared/bridge';
 import { type FilmOrder, filmOrders, pagesOf, sortFilms } from '../../shared/film/summary';
 import { isWebsite } from '../../shared/platform';
 import type { App } from '../app';
+import { device } from '../device';
 import { useStore } from '../store';
 import { CommandButton, commandTip, tip } from './controls';
 import { CardDrive, FilmsElsewhere, FilmsToSort, HomeDrive, keepChoice, useDrive } from './DriveParts';
 import { formatCount, formatDay, formatDeadline, formatWhen } from './format';
 import { Icon } from './Icon';
+import { PhoneMenu } from './MenuBar';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 
 type Point = { x: number; y: number };
@@ -19,6 +21,7 @@ export function HomeScreen({ app }: { app: App }) {
   const { filmOrder, filmView, pinnedFilms, archivedFilms } = useStore(app.preferences);
   const [search, setSearch] = useState('');
   const { version, advice } = app.info;
+  const { isPhone } = useStore(device);
   const isInDrive = Boolean(useDrive(app)?.account);
 
   const { pinned, others, archived, latest } = useMemo(() => {
@@ -53,8 +56,9 @@ export function HomeScreen({ app }: { app: App }) {
           <span className="spring" />
           <HomeDrive app={app} />
           <CommandButton app={app} command="settings">
-            Settings
+            {isPhone ? null : 'Settings'}
           </CommandButton>
+          {isPhone && <PhoneMenu app={app} />}
         </header>
         {advice && <p className="advice">{advice}</p>}
         <NewVersion app={app} />

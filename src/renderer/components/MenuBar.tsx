@@ -5,6 +5,8 @@ import type { App } from '../app';
 import { runEdit } from '../clipboard';
 import { useStore } from '../store';
 import { keepFocus, keysText } from './controls';
+import { Icon } from './Icon';
+import { type MenuChoice, PopupMenu } from './PopupMenu';
 
 const canChoose = ({ kind, isEnabled = true }: MenuItem) => kind !== 'separator' && isEnabled;
 
@@ -23,11 +25,9 @@ export function MenuBar({ app }: { app: App }) {
   const bar = useRef<HTMLElement>(null);
   const isOpen = path !== null;
 
-  const choose = ({ command, app: action, system }: MenuItem) => {
+  const choose = (item: MenuItem) => {
     setPath(null);
-    if (command) app.run(command, 'menu');
-    else if (action) runAppAction(app, action);
-    else if (system) void runSystemAction(app, system);
+    runItem(app, item);
   };
 
   /** Returns false for keys that aren't the menu's business. */
@@ -143,6 +143,36 @@ export function MenuBar({ app }: { app: App }) {
   );
 }
 
+/** The same menus on a phone: one button, and a list you go into. */
+export function PhoneMenu({ app }: { app: App }) {
+  const state = useStore(app.menu);
+  const [isOpen, setIsOpen] = useState(false);
+  const menus = menuBar(state, { appName: productName, isMac: app.info.isMac, isWebsite: true, isPhone: true });
+  const choicesFor = (items: MenuItem[]): MenuChoice[] =>
+    items.flatMap((item, index) =>
+      item.kind === 'separator'
+        ? []
+        : [
+            {
+              name: item.label,
+              separate: items[index - 1]?.kind === 'separator',
+              isTicked: item.kind ? item.isTicked : undefined,
+              isOff: !canChoose(item),
+              choices: item.submenu && choicesFor(item.submenu),
+              run: () => runItem(app, item),
+            },
+          ],
+    );
+  return (
+    <>
+      <button className="tool" aria-label="Menu" aria-haspopup="menu" aria-expanded={isOpen} onMouseDown={keepFocus} onClick={() => setIsOpen(true)}>
+        <Icon name="menu" />
+      </button>
+      {isOpen && <PopupMenu label="Menu" x={0} y={0} choices={choicesFor(menus)} onClose={() => setIsOpen(false)} />}
+    </>
+  );
+}
+
 interface ListProps {
   label: string;
   items: MenuItem[];
@@ -203,6 +233,12 @@ function MenuList({ label, items, isMac, lit: [lit, ...inside], isInside = false
       })}
     </div>
   );
+}
+
+function runItem(app: App, { command, app: action, system }: MenuItem): void {
+  if (command) app.run(command, 'menu');
+  else if (action) runAppAction(app, action);
+  else if (system) void runSystemAction(app, system);
 }
 
 function runAppAction(app: App, action: AppAction): void {

@@ -30,7 +30,8 @@ export const areaTools: Record<Shape, Tool> = {
 
 export const pictureKey = 'P';
 
-export type ToolChoice = 'select' | AddKind | Shape;
+/** On a touch screen, dragging empty space moves the board. "Several" is for picking a few things there instead. */
+export type ToolChoice = 'select' | 'several' | AddKind | Shape;
 export const isAddTool = (tool: ToolChoice): tool is AddKind => tool in addTools;
 export const isAreaTool = (tool: ToolChoice): tool is Shape => tool in areaTools;
 

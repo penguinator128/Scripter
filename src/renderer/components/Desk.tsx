@@ -4,9 +4,11 @@ import { titleSheet } from '../../shared/script/sheets';
 import { stickyVariables } from '../../shared/script/sticky-colours';
 import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
+import { useCloseWithBack } from '../back';
+import { device } from '../device';
 import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
 import { hereInStory, stepsIn } from '../plan';
-import { useScrollTogether } from '../scroll-together';
+import { keepPlace, useScrollTogether } from '../scroll-together';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { keepFocus } from './controls';
@@ -15,6 +17,7 @@ import { SheetView } from './SheetView';
 import { ShotMarks } from './ShotMarks';
 import { FollowStoryline, useFollowed } from './storyline-parts';
 import { bringInPage } from './page-parts';
+import { usePageSize, usePinchToZoom } from './page-size';
 import { isBesidePage, roomForNotes, StickyNotes, useStickies } from './StickyNotes';
 import { StructureLines, useStructure } from './StructureLines';
 import { ToneBox } from './ToneBox';
@@ -42,11 +45,12 @@ const holding = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { layout, settings } = useStore(editor.snapshot);
-  const { pageView, darkPage, typewriter, zoom, highlightLine, fadeInFocus, showTags, showShots, showStructure, showNotes, offerTones } = useStore(app.preferences);
+  const { pageView, darkPage, typewriter, highlightLine, fadeInFocus, showTags, showShots, showStructure, showNotes, offerTones } = useStore(app.preferences);
+  const { isPhone } = useStore(device);
   const isFocused = useStore(app.isFocused);
   const followed = useFollowed(session)?.id ?? null;
   const planned = useStructure(session);
-  const structure = showStructure && !isFocused ? planned : null;
+  const structure = showStructure && !isFocused && !isPhone ? planned : null;
   const stickies = useStickies(app, session);
   const notes = showNotes && !isFocused ? stickies : null;
   const room = roomForNotes(notes?.map(({ sticky }) => sticky) ?? []);
@@ -55,10 +59,16 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   const page = useRef<HTMLDivElement>(null);
   const isPressBeside = useRef(false);
   const paper = papers[settings.paper];
+  const { zoom, room: across } = usePageSize(app, desk, paper, structure?.width);
+  usePinchToZoom(app, desk);
   useScrollTogether(app, desk, layout.pageCount + (pageView && hasTitlePage(settings.titlePage) ? 1 : 0));
 
+  const drawn = useRef(zoom);
   useLayoutEffect(() => {
-    sizePages(page.current!.parentElement!, paper, zoom, layout.emptyRowsAtEnd);
+    const draw = () => sizePages(page.current!.parentElement!, paper, zoom, layout.emptyRowsAtEnd);
+    if (zoom === drawn.current) draw();
+    else keepPlace(desk.current!, draw);
+    drawn.current = zoom;
   }, [zoom, paper, layout.emptyRowsAtEnd]);
 
   useLayoutEffect(() => {
@@ -66,7 +76,7 @@ export function Desk({ app, session }: { app: App; session: Session }) {
     // Starts where you left off. A script that's never been written in has the title page just above.
     if (!editor.showCursor()) page.current!.scrollIntoView();
   }, [editor]);
-  useLayoutEffect(() => bringInPage(desk.current!, page.current!), [editor, zoom]);
+  useLayoutEffect(() => bringInPage(desk.current!, page.current!), [editor, zoom, across]);
 
   // A note on the left makes room for itself, and the page stays where it is while that happens.
   const leftRoom = useRef(room.left);
@@ -144,7 +154,8 @@ export function Desk({ app, session }: { app: App; session: Session }) {
               const note = (target as Element).closest<HTMLElement>('.tone-note');
               if (note) session.toneBox.set({ reach: { note: note.dataset.note! }, writeIn: note.dataset.side as 'above' | 'below' });
               // Whatever you click or select in a speech can be given a tone. Anywhere else, nothing shows.
-              else session.toneBox.set(offerTones && !isFocused ? { reach: 'here' } : null);
+              // On a phone it'd be over half the script, so there it's only in the menus.
+              else session.toneBox.set(offerTones && !isFocused && !isPhone ? { reach: 'here' } : null);
             }}
           >
             {structure && <StructureLines app={app} session={session} structure={structure} />}
@@ -183,11 +194,11 @@ function useBesideText(box: RefObject<HTMLElement | null>, { view }: Session['ed
   useLayoutEffect(() => {
     if (pos === undefined) return;
     const place = () => {
-      const { style, offsetHeight, parentElement } = box.current!;
+      const { style, offsetWidth, offsetHeight, parentElement } = box.current!;
       const { left, top, bottom } = view.coordsAtPos(pos);
       const gap = 4;
       const fitsBelow = bottom + gap + offsetHeight <= parentElement!.getBoundingClientRect().bottom;
-      style.left = `${left}px`;
+      style.left = `${Math.max(gap, Math.min(left, innerWidth - offsetWidth - gap))}px`;
       style.top = `${fitsBelow ? bottom + gap : top - gap - offsetHeight}px`;
     };
     place();
@@ -257,6 +268,7 @@ function SuggestionList({ session }: { session: Session }) {
 
 function FindBar({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
+  const { isPhone } = useStore(device);
   const { matches, current } = useStore(editor.snapshot).find;
   const [text, setText] = useState(() => {
     const { from, to } = editor.state.selection;
@@ -281,6 +293,7 @@ function FindBar({ app, session }: { app: App; session: Session }) {
     app.isFinding.set(false);
     editor.focus();
   };
+  useCloseWithBack(isPhone ? close : null);
   const replaceOne = () => {
     if (current >= 0) editor.apply(replaceCurrent(editor.state, replacement));
     editor.selectMatch(1);

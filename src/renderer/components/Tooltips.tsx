@@ -23,6 +23,8 @@ export function Tooltips({ app }: { app: App }) {
     let over: Element | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let hiddenAt = -1000;
+    /** Where you last tapped. A browser can act as if there's a mouse waiting there afterwards. */
+    let tapped: PointerEvent | null = null;
 
     const hide = () => {
       clearTimeout(timer);
@@ -50,7 +52,13 @@ export function Tooltips({ app }: { app: App }) {
     };
     const find = (event: Event) => (event.target instanceof Element ? event.target.closest('[data-tip]') : null);
     const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch' && event.buttons === 0) point(find(event), wait);
+      if (event.pointerType === 'touch' || event.buttons !== 0) return;
+      if (tapped && Math.hypot(event.clientX - tapped.clientX, event.clientY - tapped.clientY) < 2) return;
+      point(find(event), wait);
+    };
+    const press = (event: PointerEvent) => {
+      tapped = event.pointerType === 'touch' ? event : null;
+      hide();
     };
     const focus = (event: FocusEvent) => {
       const target = find(event);
@@ -64,7 +72,7 @@ export function Tooltips({ app }: { app: App }) {
     document.addEventListener('pointerover', move);
     document.addEventListener('focusin', focus);
     document.addEventListener('focusout', leaveIfInside);
-    document.addEventListener('pointerdown', leave, true);
+    document.addEventListener('pointerdown', press, true);
     document.addEventListener('keydown', leave, true);
     document.addEventListener('scroll', leaveIfInside, true);
     document.documentElement.addEventListener('pointerleave', leave);
@@ -74,7 +82,7 @@ export function Tooltips({ app }: { app: App }) {
       document.removeEventListener('pointerover', move);
       document.removeEventListener('focusin', focus);
       document.removeEventListener('focusout', leaveIfInside);
-      document.removeEventListener('pointerdown', leave, true);
+      document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('keydown', leave, true);
       document.removeEventListener('scroll', leaveIfInside, true);
       document.documentElement.removeEventListener('pointerleave', leave);

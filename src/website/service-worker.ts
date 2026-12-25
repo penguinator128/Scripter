@@ -16,7 +16,7 @@ interface Asking extends Working {
   respondWith: (answer: Promise<Response>) => void;
 }
 interface Message extends Working {
-  data: 'take over' | 'tidy';
+  data: 'take over' | { tidy: string };
   ports: readonly MessagePort[];
 }
 declare const self: {
@@ -72,11 +72,12 @@ async function install(): Promise<void> {
 const openPages = async () =>
   (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(({ url }) => nameOf(url) === page);
 
-/** Clears out older versions, unless there's a second page that might still be using one. */
-async function tidy(): Promise<void> {
+/** Clears out older versions, except the one the page is, unless there's a second page that might still be using another. */
+async function tidy(pageBuild: string): Promise<void> {
   if ((await openPages()).length > 1) return;
+  const used = [thisBuild, `${prefix}${pageBuild}`];
   for (const name of await caches.keys()) {
-    if (name.startsWith(prefix) && name !== thisBuild) await caches.delete(name);
+    if (name.startsWith(prefix) && !used.includes(name)) await caches.delete(name);
   }
 }
 
@@ -95,7 +96,7 @@ self.addEventListener('fetch', (event) => {
 });
 self.addEventListener('message', (event) => {
   const { data, ports } = event;
-  if (data === 'tidy') return event.waitUntil(tidy());
+  if (data !== 'take over') return event.waitUntil(tidy(data.tidy));
   const takeOver = async () => {
     // Somebody could be writing in another tab.
     const isFree = (await openPages()).length < 2;

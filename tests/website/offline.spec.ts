@@ -19,14 +19,17 @@ const test = base.extend<{ site: Site }>({
 const wordsIn = async (opened: OpenApp) => lineTexts(await savedScript(opened)).map(([, text]) => text);
 /** Which version the page is. A newer one's main file has a different name. */
 const versionOf = (page: Page) => page.evaluate(() => Number(/-v(\d+)\.js$/.exec(document.querySelector('script')!.src)?.[1] ?? 1));
-/** Waits until there's one version in the browser and nothing on its way, or a second one ready beside it. */
+/**
+ * Waits until the page comes from the browser and nothing's on its way, or a second version's ready
+ * beside it. Safari doesn't always say when a version's finished starting, so this doesn't ask.
+ */
 const ready = async (page: Page, { isWaiting }: { isWaiting: boolean }) => {
   const states = () =>
     page.evaluate(async () => {
-      const { active, installing, waiting } = (await navigator.serviceWorker.getRegistration()) ?? {};
-      return [active?.state, installing !== null, Boolean(waiting)];
+      const { installing, waiting } = (await navigator.serviceWorker.getRegistration()) ?? {};
+      return [navigator.serviceWorker.controller !== null, installing === null, Boolean(waiting)];
     });
-  await expect.poll(states).toEqual(['activated', false, isWaiting]);
+  await expect.poll(states).toEqual([true, true, isWaiting]);
 };
 const lookAgain = (page: Page) => page.evaluate(async () => void (await (await navigator.serviceWorker.getRegistration())!.update()));
 /** What happens when you go to another tab. */
@@ -39,6 +42,9 @@ const lookAway = (page: Page) =>
 test('works without the internet after the first visit', async ({ openApp, site }) => {
   const opened = await openApp({ site });
   const { page } = opened;
+  await ready(page, { isWaiting: false });
+  // It's only just arrived, so it isn't newer than anything.
+  await expect(page.getByRole('region', { name: 'Update' })).toHaveCount(0);
   await clickMenu(opened, 'File > Settings…');
   await page.getByRole('button', { name: 'About' }).click();
   await expect(page.getByText('It’s ready, and opens without it')).toBeVisible();
@@ -96,7 +102,8 @@ test('a newer version waits while you’re writing, and is there once you’re n
   await ready(page, { isWaiting: true });
   await openFromHome(opened, 'Untitled');
   await page.reload();
-  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.');
+  // A browser that's busy gives the old one five seconds to finish.
+  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.', { timeout: 15_000 });
   expect(await versionOf(page)).toBe(3);
   // Older ones don't pile up.
   await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1);

@@ -1,5 +1,9 @@
-import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LabelColour } from '../../shared/script/schema';
+import { useCloseWithBack } from '../back';
+import { covered, device, isKeyboardUp } from '../device';
+import { useStore } from '../store';
+import { Icon, type IconName } from './Icon';
 import { Portrait } from './Portrait';
 
 export interface MenuChoice {
@@ -12,6 +16,7 @@ export interface MenuChoice {
   label?: LabelColour | null;
   /** Somebody's picture beside it. Blank shows an outline. */
   picture?: string;
+  icon?: IconName;
   /** What it does, or the smaller menu it opens beside it. */
   run?: () => void;
   choices?: MenuChoice[];
@@ -24,7 +29,10 @@ export interface MenuChoice {
   isOff?: boolean;
 }
 
-/** A small menu at a point in the window. Arrow keys move, Escape or a click elsewhere closes it. */
+/**
+ * A small menu at a point in the window. Arrow keys move, Escape or a click elsewhere closes it. On a
+ * phone it comes up from the bottom instead, and a smaller menu takes the place of the one it's in.
+ */
 export function PopupMenu(props: {
   label: string;
   x: number;
@@ -36,7 +44,9 @@ export function PopupMenu(props: {
   onClose: () => void;
 }) {
   const { x, y, isAbove, onClose, ...list } = props;
+  const { isPhone } = useStore(device);
   const element = useRef<HTMLDivElement>(null);
+  useCloseWithBack(isPhone ? onClose : null);
 
   useLayoutEffect(() => {
     const menu = element.current!;
@@ -46,8 +56,8 @@ export function PopupMenu(props: {
   }, [x, y, isAbove, props.choices.length]);
 
   useEffect(() => {
-    const closeOutside = (event: Event) => {
-      if (!element.current?.contains(event.target as Node)) onClose();
+    const closeOutside = ({ target }: Event) => {
+      if (!element.current?.contains(target as Node) && !(target as Element).closest('.menu-shade')) onClose();
     };
     document.addEventListener('pointerdown', closeOutside);
     window.addEventListener('blur', onClose);
@@ -57,7 +67,13 @@ export function PopupMenu(props: {
     };
   }, [onClose]);
 
-  return <MenuPart {...list} element={element} isFocused onClose={onClose} />;
+  return (
+    <>
+      {/* On a phone, a tap beside the menu only puts it away. */}
+      {isPhone && <div className="menu-shade" onMouseDown={keepKeyboard} onClick={onClose} />}
+      <MenuPart {...list} element={element} isFocused onClose={onClose} />
+    </>
+  );
 }
 
 /** Resting on a choice this long opens its smaller menu, so crossing one on the way to another doesn't. */
@@ -77,11 +93,13 @@ interface PartProps {
 }
 
 function MenuPart({ label, choices, message, element, isFocused, onClose, onBack }: PartProps) {
+  const { isPhone } = useStore(device);
   const [open, setOpen] = useState<{ index: number; isFocused: boolean } | null>(null);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);
   useEffect(() => {
-    if (!isFocused) return;
+    // While you're typing on the screen, the cursor stays where it is. Moving it would put the keyboard away.
+    if (!isFocused || isKeyboardUp(covered.value)) return;
     const before = document.activeElement as HTMLElement | null;
     (element.current!.querySelector<HTMLElement>(':scope > [aria-checked=true]') ?? element.current!).focus();
     // Once it's gone you can carry on typing where you were, unless what you chose has moved you somewhere else.
@@ -121,9 +139,22 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
   };
 
   return (
-    <div ref={element} className="popup-menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={press}>
+    <div ref={element} className="popup-menu" role="menu" aria-label={label} tabIndex={-1} onKeyDown={press} onMouseDown={keepKeyboard}>
+      {isPhone && (
+        <header>
+          {onBack && (
+            <button className="tool" aria-label="Back" onClick={onBack}>
+              <Icon name="back" />
+            </button>
+          )}
+          <b>{label}</b>
+          <button className="tool" aria-label="Close" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </header>
+      )}
       {message && <p>{message}</p>}
-      {choices.map(({ name, detail, colour, label: dot, picture, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
+      {choices.map(({ name, detail, colour, label: dot, picture, icon, run, choices: smaller, message: about, separate, isTicked, isOff }, index) => {
         const isOpen = open?.index === index;
         const button = (
           <button
@@ -153,10 +184,15 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
                 <Portrait picture={picture} />
                 {name}
               </span>
+            ) : icon ? (
+              <span className="with-dot">
+                <Icon name={icon} />
+                {name}
+              </span>
             ) : (
               name
             )}
-            {(detail || smaller) && <span className="quiet">{detail ?? '›'}</span>}
+            {(detail || smaller) && <span className="quiet" aria-hidden={!detail}>{detail ?? '›'}</span>}
           </button>
         );
         if (!smaller || !isOpen) return button;
@@ -180,6 +216,9 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
     </div>
   );
 }
+
+/** Stops a tap on the menu from putting the on-screen keyboard away. */
+const keepKeyboard = (event: MouseEvent) => isKeyboardUp(covered.value) && event.preventDefault();
 
 function SmallerMenu({ onEnter, ...props }: Omit<PartProps, 'element'> & { onEnter: () => void }) {
   const holder = useRef<HTMLSpanElement>(null);

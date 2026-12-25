@@ -170,6 +170,8 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
     if (!around || view.isDestroyed) return;
     const { notes, paper, hasGaps } = latest.current;
     const now = ruler();
+    // A page that isn't on screen yet has no size to measure by. This runs again as soon as it has.
+    if (now.pt === 0) return;
     const strip = (around.parentElement!.querySelector<HTMLElement>('.structure')?.offsetWidth ?? 0) / now.pt;
     const cards = new Map([...around.querySelectorAll<HTMLElement>('.sticky')].map((card) => [card.dataset.note!, card]));
     const placed = notes.map(({ sticky, pos, arrows }): PlacedNote => {

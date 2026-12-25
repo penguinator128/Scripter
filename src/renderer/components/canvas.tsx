@@ -1,6 +1,7 @@
 import { type Dispatch, type RefObject, type SetStateAction, useLayoutEffect, useRef, useState } from 'react';
 import type { Point } from '../../shared/film/people';
 import { grid } from '../../shared/script/board';
+import { usePinch } from '../pinch';
 
 // A space to move around in and zoom, which the node board and the character map share.
 
@@ -91,6 +92,16 @@ export function useCanvas(showing: string, everything: () => Area): Canvas {
       canvas.removeEventListener('wheel', wheel);
     };
   }, []);
+
+  const pinched = useRef(view);
+  usePinch(element, {
+    start: () => (pinched.current = view),
+    move: ({ scale, x, y }, first) => {
+      const at = pointIn({ clientX: first.x, clientY: first.y });
+      const next = zoomed(pinched.current, pinched.current.zoom * scale, at);
+      setView({ ...next, x: next.x + x - first.x, y: next.y + y - first.y });
+    },
+  });
 
   useLayoutEffect(() => {
     if (size.width < 100 || fitted.current === showing) return;

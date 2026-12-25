@@ -2,6 +2,7 @@ import { memo, useRef } from 'react';
 import { type Face, rowsOn } from '../../../shared/board/faces';
 import { type BoardNode, type NodeKind, nodeKinds, nodeWidth } from '../../../shared/script/board';
 import { type Storyline, storylineName } from '../../../shared/script/plan';
+import { device } from '../../device';
 import { pictureUrl } from '../../pictures';
 import { Icon, type IconName } from '../Icon';
 import { Portrait } from '../Portrait';
@@ -70,7 +71,7 @@ export const BoardCard = memo(
                     {text}
                   </p>
                 )}
-                {!title && !text && !picture && <p className="node-text">Double-click to write</p>}
+                {!title && !text && !picture && <p className="node-text">{device.value.isTouch ? 'Double-tap' : 'Double-click'} to write</p>}
               </div>
             </div>
           </>

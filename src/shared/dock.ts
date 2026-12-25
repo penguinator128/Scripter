@@ -44,6 +44,7 @@ export interface Handle extends Rect {
   weight: number;
 }
 
+/** How tall a panel's tabs are, and how wide it is once it's folded into a strip, at the usual size. */
 export const headerHeight = 26;
 export const smallest = 120;
 const gap = 1;
@@ -62,10 +63,12 @@ export const split = (direction: Split['direction'], ...parts: [Dock, number][])
   weights: parts.map(([, weight]) => weight),
 });
 
-const isFolded = (dock: Dock) => dock.kind === 'group' && dock.isCollapsed;
+/** Beside other panels, a stack that's all been folded is as narrow as one that has. */
+const isFolded = (dock: Dock, isBeside: boolean) =>
+  dock.kind === 'group' ? dock.isCollapsed : isBeside && groupsIn(dock).every(({ isCollapsed }) => isCollapsed);
 
 /** Works out where everything goes in a window this big. */
-export function arrange(dock: Dock, area: Rect): { groups: PlacedGroup[]; handles: Handle[] } {
+export function arrange(dock: Dock, area: Rect, header = headerHeight): { groups: PlacedGroup[]; handles: Handle[] } {
   const groups: PlacedGroup[] = [];
   const handles: Handle[] = [];
   const place = (node: Dock, rect: Rect, path: number[], isStrip: boolean): void => {
@@ -73,24 +76,29 @@ export function arrange(dock: Dock, area: Rect): { groups: PlacedGroup[]; handle
       groups.push({ ...rect, group: node, isStrip });
       return;
     }
+    if (isStrip) {
+      const inside = groupsIn(node);
+      const height = (rect.height - (inside.length - 1) * gap) / inside.length;
+      return inside.forEach((one, index) => place(one, { ...rect, y: rect.y + index * (height + gap), height }, path, true));
+    }
     const isRow = node.direction === 'row';
+    const isAway = (child: Dock) => isFolded(child, isRow);
     const total = isRow ? rect.width : rect.height;
-    const folded = node.children.filter(isFolded).length;
-    const room = Math.max(0, total - folded * headerHeight - (node.children.length - 1) * gap);
-    const weight = node.children.reduce((sum, child, i) => sum + (isFolded(child) ? 0 : node.weights[i]!), 0) || 1;
+    const room = roomIn(node, total, header);
+    const weight = node.children.reduce((sum, child, i) => sum + (isAway(child) ? 0 : node.weights[i]!), 0) || 1;
     let at = isRow ? rect.x : rect.y;
     node.children.forEach((child, index) => {
-      const size = isFolded(child) ? headerHeight : (room * node.weights[index]!) / weight;
+      const size = isAway(child) ? header : (room * node.weights[index]!) / weight;
       place(
         child,
         isRow ? { ...rect, x: at, width: size } : { ...rect, y: at, height: size },
         [...path, index],
-        isRow && isFolded(child),
+        isRow && isAway(child),
       );
       at += size;
       if (index === node.children.length - 1) return;
       const bar = isRow ? { ...rect, x: at, width: gap } : { ...rect, y: at, height: gap };
-      if (!isFolded(child) && !isFolded(node.children[index + 1]!)) {
+      if (!isAway(child) && !isAway(node.children[index + 1]!)) {
         handles.push({ ...bar, path, index, direction: node.direction, room, weight });
       }
       at += gap;
@@ -98,6 +106,47 @@ export function arrange(dock: Dock, area: Rect): { groups: PlacedGroup[]; handle
   };
   place(dock, area, [], false);
   return { groups, handles };
+}
+
+/** What's left for the panels that aren't folded. */
+function roomIn({ children, direction }: Split, total: number, header: number): number {
+  const folded = children.filter((child) => isFolded(child, direction === 'row')).length;
+  return Math.max(0, total - folded * header - (children.length - 1) * gap);
+}
+
+const foldAll = (dock: Dock): Dock =>
+  dock.kind === 'group' ? { ...dock, isCollapsed: true } : { ...dock, children: dock.children.map(foldAll) };
+
+/**
+ * Where there isn't room for everything, such as on an iPad held upright, the panels beside the
+ * script fold away by themselves. One at a time can be opened, by its group's ID. Your own layout is
+ * never changed, so it's all back once there's room, and it's the same one if nothing had to fold.
+ */
+export function foldToFit(dock: Dock, width: number, least: { panel: number; script: number; header: number }, opened: string | null): Dock {
+  if (dock.kind === 'group') return dock;
+  const change = (sizes: number[], make = (child: Dock) => child, weights = dock.weights): Dock => {
+    const children = dock.children.map((child, index) => foldToFit(make(child), sizes[index]!, least, opened));
+    return weights === dock.weights && children.every((child, index) => child === dock.children[index]) ? dock : { ...dock, children, weights };
+  };
+  if (dock.direction === 'column') return change(dock.children.map(() => width));
+
+  const room = roomIn(dock, width, least.header);
+  const weight = dock.children.reduce((sum, child, i) => sum + (isFolded(child, true) ? 0 : dock.weights[i]!), 0) || 1;
+  const sizes = dock.weights.map((one) => (room * one) / weight);
+  const has = (child: Dock, wanted: (group: Group) => boolean) => groupsIn(child).some(wanted);
+  const main = dock.children.find((child) => has(child, ({ tabs }) => tabs.includes('script')));
+  const leastFor = (child: Dock) => (child === main ? least.script : least.panel);
+  if (dock.children.every((child, index) => isFolded(child, true) || sizes[index]! >= leastFor(child))) return change(sizes);
+
+  const chosen = dock.children.find((child) => child !== main && has(child, ({ id }) => id === opened));
+  // With no script beside them, one of them always has to be open.
+  const kept = [main, chosen].filter((child) => child !== undefined);
+  if (kept.length === 0) kept.push(dock.children[0]!);
+  const free = width - (dock.children.length - kept.length) * least.header - (dock.children.length - 1) * gap;
+  const own = chosen ? sizes[dock.children.indexOf(chosen)]! : 0;
+  const side = main && chosen ? Math.min(free / 2, Math.max(least.panel, own)) : 0;
+  const now = dock.children.map((child) => (!kept.includes(child) ? least.header : child === main ? free - side : side || free));
+  return change(now, (child) => (kept.includes(child) ? child : foldAll(child)), now);
 }
 
 export function groupsIn(dock: Dock): Group[] {
@@ -174,8 +223,8 @@ export function movePanel(dock: Dock, panel: PanelName, targetId: string, side: 
   })!;
 }
 
-/** Opens a panel where it usually lives, next to others that live there. */
-export function openPanel(dock: Dock, panel: PanelName, newId: string): Dock {
+/** Opens a panel where it usually lives, next to others that live there. A touch screen gives one along the bottom more room, because everything in it's bigger. */
+export function openPanel(dock: Dock, panel: PanelName, newId: string, isTouch = false): Dock {
   if (groupWith(dock, panel)) return showTab(dock, panel);
   const { home } = panels[panel];
   const script = groupWith(dock, 'script')!;
@@ -184,7 +233,7 @@ export function openPanel(dock: Dock, panel: PanelName, newId: string): Dock {
   if (neighbour) return movePanel(dock, panel, neighbour.id, 'middle', newId);
   if (home === 'beside') return movePanel(dock, panel, script.id, 'right', newId);
   const added = group(newId, panel);
-  if (home === 'bottom') return tidy(split('column', [dock, 1], [added, 0.45]))!;
+  if (home === 'bottom') return tidy(split('column', [dock, 1], [added, isTouch ? 0.85 : 0.45]))!;
   return tidy(home === 'left' ? split('row', [added, 0.2], [dock, 1]) : split('row', [dock, 1], [added, 0.25]))!;
 }
 

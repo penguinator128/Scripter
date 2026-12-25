@@ -6,6 +6,7 @@ import { startingTopBar } from '../../shared/preferences';
 import { elementChoices } from '../../shared/script/elements';
 import { builtInWorkspaces } from '../../shared/workspaces';
 import { type App, zoomSteps } from '../app';
+import { device } from '../device';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { iconFor, isTool, toolInfo, type ToolName } from '../tools';
@@ -176,6 +177,7 @@ interface Drag {
 }
 
 function ToolRow({ app, session }: Props) {
+  const { isTouch } = useStore(device);
   const { topBar } = useStore(app.preferences);
   const isOpen = useStore(app.isChoosingTools);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -315,6 +317,8 @@ function ToolRow({ app, session }: Props) {
           <Icon name={isUnfolded ? 'up' : 'collapse'} />
         </button>
       )}
+      {/* Holding a finger on the script selects words, so what a right-click opens is here as well. */}
+      {isTouch && <CommandButton app={app} command="line-menu" />}
       <button
         className="tool with-text all-tools-button"
         aria-haspopup="dialog"
@@ -373,7 +377,7 @@ function DragLabel({ name, isLeaving }: { name: string; isLeaving: boolean }) {
   );
 }
 
-function Tool({ app, session, name }: Props & { name: ToolName }) {
+export function Tool({ app, session, name }: Props & { name: ToolName }) {
   if (name === 'element-menu') return <ElementMenu app={app} session={session} />;
   if (name === 'text-size') return <TextSize app={app} />;
   // Without a picture of its own, a tool shows its name.

@@ -40,6 +40,7 @@ const simple = {
   italic: { group: 'Text', name: 'Italic', hint: 'Make the words you’ve selected italic', shortcut: 'CmdOrCtrl+I' },
   underline: { group: 'Text', name: 'Underline', hint: 'Underline the words you’ve selected', shortcut: 'CmdOrCtrl+U' },
   highlight: { group: 'Text', name: 'Highlight', hint: 'Colour in the words you’ve selected, or the word you’re in', shortcut: 'CmdOrCtrl+Shift+H' },
+  'line-menu': { group: 'Text', name: 'More for This Line', hint: 'Everything you can do with the words or line you’re on, such as fixing its spelling. A right-click opens it too.' },
   find: { group: 'Text', name: 'Find and Replace', hint: 'Look for words in the script, and swap them', shortcut: 'CmdOrCtrl+F' },
   'find-next': { group: 'Text', name: 'Find Next', hint: 'Go to the next match', shortcut: 'CmdOrCtrl+G' },
   'find-previous': { group: 'Text', name: 'Find Previous', hint: 'Go to the match before', shortcut: 'CmdOrCtrl+Shift+G' },

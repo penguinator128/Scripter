@@ -32,9 +32,11 @@ import {
   omitScene,
   restoreScene,
 } from './editor/scene-commands';
+import { device, sizeOnTouch, watchDevice } from './device';
 import { DriveView } from './drive';
 import { formatDay } from './components/format';
 import { roomBeside } from './components/page-parts';
+import { watchLongPresses } from './long-press';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
 import { wordsToLink } from './editor/shot-commands';
@@ -152,6 +154,10 @@ export class App {
   sketchPad: { undo: () => void; redo: () => void } | null = null;
   /** The group of panels that has the whole window to itself for now, by its ID. */
   readonly filling = new Store<string | null>(null);
+  /** The group of panels you opened last. Where there isn't room for them all, it's the one that stays. */
+  readonly opened = new Store<string | null>(null);
+  /** On a phone, the panel you're looking at, after the ones that Back goes through. The script's always first. */
+  readonly phonePath = new Store<readonly PanelName[]>(['script']);
   readonly isChoosingTools = new Store(false);
   /** What the menus are showing, for the ones the website draws itself. */
   readonly menu = new Store<MenuState>(startingMenu);
@@ -188,11 +194,14 @@ export class App {
     this.#followed = this.preferences.value;
     this.shortcuts.set(shortcutsWith(preferences.shortcuts));
     this.drive = window.bridge.drive && info.drive && new DriveView(this, window.bridge.drive, info.drive);
+    watchDevice();
+    watchLongPresses();
     this.#showLook();
     this.#systemDark.addEventListener('change', () => {
       this.#showLook();
       this.#updateMenu();
     });
+    device.watch(() => this.#showLook());
     this.preferences.watch(() => this.#followPreferences());
     const { bridge } = window;
     bridge.onCommand((command) => this.run(command, 'menu'));
@@ -231,7 +240,7 @@ export class App {
       if (!event.repeat || repeatable.has(command)) this.run(command, 'key');
     });
     this.view.watch(() => rememberView(this.view.value));
-    const stores = [this.session, this.view, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.filling, this.home];
+    const stores = [this.session, this.view, this.preferences, this.shortcuts, this.dialog, this.isFocused, this.filling, this.phonePath, this.home, device];
     for (const store of stores) {
       store.watch(() => this.#updateMenu());
     }
@@ -520,9 +529,10 @@ export class App {
     return this.open({ from: 'home', key }, { view: 'script', isContinuing: true });
   }
 
-  /** One step back: from a script to its film's page, and from there to the first screen. */
+  /** One step back: from a script to its film's page, and from there to the first screen. On a phone, each panel's a step too. */
   goBack(): Promise<void> | void {
     if (this.view.value === 'film') return this.goHome();
+    if (device.value.isPhone && this.phonePath.value.length > 1) return this.phonePath.set(this.phonePath.value.slice(0, -1));
     const session = this.session.value;
     this.#leaveScript();
     this.view.set('film');
@@ -536,6 +546,7 @@ export class App {
     this.isChoosingTools.set(false);
     this.quickMenu.set(null);
     this.filling.set(null);
+    this.phonePath.set(['script']);
   }
 
   /** Goes to the first screen, once everything's saved. */
@@ -624,6 +635,7 @@ export class App {
   /** Opens something to read next to the script, or with the script behind it when there's nothing to write in. */
   #openBeside(panel: 'beside' | 'compare', script: 'left' | 'right' | null): void {
     this.isFocused.set(false);
+    if (device.value.isPhone) return this.#bringOut(panel);
     const { dock, workspace, zoom, dockBefore } = this.preferences.value;
     const others: PanelName[] = (['beside', 'compare'] as const).filter((one) => one !== panel && groupWith(dock, one));
     const place = groupWith(dock, panel) ?? groupWith(dock, others[0] ?? panel);
@@ -984,7 +996,8 @@ export class App {
     const look = lookOf(preferences, this.#systemDark.matches);
     const colours = coloursFor(look);
     const { interfaceSize, textSize, theme } = preferences;
-    const key = JSON.stringify([colours, look.isLight, interfaceSize, textSize, theme]);
+    const size = interfaceSize * sizeOnTouch(device.value.isTouch);
+    const key = JSON.stringify([colours, look.isLight, size, textSize, theme]);
     if (key === this.#lastLook) return;
     this.#lastLook = key;
     const { dataset, style } = document.documentElement;
@@ -992,7 +1005,7 @@ export class App {
     style.colorScheme = dataset.theme;
     for (const [name, colour] of Object.entries(colours)) style.setProperty(`--${name}`, colour);
     style.setProperty('--shadow', look.isLight ? 'rgb(0 0 0 / 18%)' : 'rgb(0 0 0 / 40%)');
-    style.setProperty('--size', String(interfaceSize));
+    style.setProperty('--size', String(size));
     style.setProperty('--words', String(textSize));
     window.bridge.setLook({ theme, window: colours.window, bar: colours.bar });
   }
@@ -1006,6 +1019,16 @@ export class App {
 
   get workspaces(): Workspace[] {
     return allWorkspaces(this.preferences.value.workspaces);
+  }
+
+  /** The panels you can see. A phone shows one at a time, so your own layout waits for a bigger screen. */
+  get dock(): Dock {
+    const { dock } = this.preferences.value;
+    if (!device.value.isPhone) return dock;
+    const { id } = groupWith(dock, 'script')!;
+    const panel = this.phonePath.value.at(-1)!;
+    // The script's still there behind the others, so it doesn't lose its place.
+    return panel === 'script' ? group(id, 'script') : showTab(group(id, 'script', panel), panel);
   }
 
   changeDock(change: (dock: Dock) => Dock): void {
@@ -1030,8 +1053,7 @@ export class App {
 
   /** Opens a panel, or closes it if you can already see it. */
   togglePanel(name: PanelName): void {
-    const { dock } = this.preferences.value;
-    const place = groupWith(dock, name);
+    const place = groupWith(this.dock, name);
     const isShown = place && place.active === name && !place.isCollapsed && !this.isFocused.value;
     if (!isShown) return this.showPanel(name);
     this.isFocused.set(false);
@@ -1041,8 +1063,24 @@ export class App {
   /** Brings a panel to the front, opening it if it's closed. */
   showPanel(name: PanelName): void {
     this.isFocused.set(false);
-    this.changeDock((now) => openPanel(now, name, newId()));
+    this.#bringOut(name);
+  }
+
+  #bringOut(name: PanelName): void {
+    if (name === 'script') return this.#showScriptPanel();
+    if (device.value.isPhone) {
+      const path = this.phonePath.value;
+      const at = path.indexOf(name);
+      return this.phonePath.set(at < 0 ? [...path, name] : path.slice(0, at + 1));
+    }
+    this.changeDock((now) => openPanel(now, name, newId(), device.value.isTouch));
+    this.opened.set(groupWith(this.preferences.value.dock, name)!.id);
     this.#uncover(name);
+  }
+
+  /** On a phone, goes straight to a panel, so Back goes to the script from there. */
+  goToPanel(name: PanelName): void {
+    this.phonePath.set(name === 'script' ? ['script'] : ['script', name]);
   }
 
   /** Puts everything back where it was if some other panel is filling the window. */
@@ -1057,6 +1095,7 @@ export class App {
   }
 
   closePanel(name: PanelName): void {
+    if (device.value.isPhone) return this.phonePath.set(this.phonePath.value.filter((one) => one === 'script' || one !== name));
     const { dock, dockBefore } = this.preferences.value;
     const other = name === 'beside' ? 'compare' : name === 'compare' ? 'beside' : null;
     if (dockBefore && other && !groupWith(dock, other)) this.#putPanelsBack();
@@ -1097,6 +1136,7 @@ export class App {
   }
 
   #showScriptPanel(): void {
+    if (device.value.isPhone) return this.phonePath.set(['script']);
     this.changeDock((dock) => (groupWith(dock, 'script')?.active === 'script' ? dock : showTab(dock, 'script')));
     this.#uncover('script');
   }
@@ -1111,8 +1151,7 @@ export class App {
   /** Shows something in the Inspector, bringing it to the front. */
   inspect(what: Inspected): void {
     this.session.value?.inspect(what);
-    this.changeDock((dock) => openPanel(dock, 'details', newId()));
-    this.#uncover('details');
+    this.#bringOut('details');
   }
 
   /** Follows a storyline through the board, the outline, your scenes and the script. */
@@ -1184,6 +1223,8 @@ export class App {
 
   /** Makes the page as wide as the space it's in, with a little room on both sides. */
   #fitPage(onlySmaller = false): void {
+    // It's already as big as it goes with whole lines on a phone's screen, so that's the size to go back to.
+    if (device.value.isPhone) return this.changePreferences({ zoom: 1 });
     const desk = document.querySelector('.desk:not(.reading)');
     const page = desk?.querySelector('.page');
     if (!desk || !page) return;
@@ -1288,7 +1329,7 @@ export class App {
         return this.compare();
       case 'next-change':
       case 'previous-change':
-        if (groupWith(this.preferences.value.dock, 'compare')?.active !== 'compare') return this.compare();
+        if (groupWith(this.dock, 'compare')?.active !== 'compare') return this.compare();
         return session.stepChange(command === 'next-change' ? 1 : -1);
       case 'swap-sides':
         return this.swapSides();
@@ -1304,7 +1345,7 @@ export class App {
         }
         return editor.focus();
       case 'cleanup':
-        this.changeDock((dock) => showTab(dock, 'script'));
+        this.#showScriptPanel();
         session.finishTyping();
         return this.dialog.set({ kind: command });
       case 'title-page':
@@ -1386,6 +1427,10 @@ export class App {
       case 'add-note':
         this.#showScriptPanel();
         return addNoteHere(this, session);
+      case 'line-menu':
+        this.#showScriptPanel();
+        editor.openMenu();
+        return;
       case 'highlight':
         if (canHighlight(editor.state)) return this.#openQuickMenu('highlight');
         this.say('Select some of the script first, or click in a word.');
@@ -1486,7 +1531,7 @@ export class App {
       ['spellcheck', preferences.spellcheck],
       ...panelNames.map((name): [Command, boolean] => [
         `panel-${name}`,
-        !isFocused && groupWith(preferences.dock, name) !== undefined,
+        !isFocused && groupWith(this.dock, name) !== undefined,
       ]),
       ...this.workspaces.map(({ name }, index): [Command, boolean] => [
         `workspace-${index}`,

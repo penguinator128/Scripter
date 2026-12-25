@@ -1,3 +1,5 @@
+import { steady } from '../device';
+
 export interface Follower {
   /** Where the pointer is now. It's also called when the page scrolls under a pointer that's keeping still. */
   move: (x: number, y: number) => void;
@@ -9,8 +11,6 @@ export interface Follower {
   cancel: () => void;
 }
 
-/** How far the pointer goes before it's a drag and not a click. */
-const slack = 4;
 /** How near the top or the bottom of the page starts it moving. */
 const edge = 36;
 
@@ -29,7 +29,7 @@ export function followPointer(desk: HTMLElement, start: PointerEvent, follower: 
   const move = (event: PointerEvent) => {
     if (isDown && event.pointerId !== pointer) return;
     [x, y] = [event.clientX, event.clientY];
-    if (!isDragged && Math.hypot(x - start.clientX, y - start.clientY) >= slack) {
+    if (!isDragged && Math.hypot(x - start.clientX, y - start.clientY) > steady()) {
       isDragged = true;
       // Nothing it passes over lights up on the way.
       if (isDown) desk.setPointerCapture(pointer);

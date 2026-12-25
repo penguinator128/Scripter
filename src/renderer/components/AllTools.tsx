@@ -1,6 +1,7 @@
 import { type PointerEventHandler, useEffect, useRef, useState } from 'react';
 import { commandGroups } from '../../shared/commands';
 import type { App } from '../app';
+import { opensKeyboard } from '../device';
 import { allTools, iconFor, toolInfo, type ToolName } from '../tools';
 import { shortcutText, tip } from './controls';
 import { Icon } from './Icon';
@@ -20,7 +21,7 @@ export function AllTools(props: {
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    field.current!.focus();
+    if (!opensKeyboard()) field.current!.focus();
     const closeOutside = (event: Event) => {
       const target = event.target as Element;
       if (!target.closest('.all-tools, .tool-row, .popup-menu')) onClose();

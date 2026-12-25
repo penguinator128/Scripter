@@ -4,6 +4,7 @@ import { type Box, overlaps } from '../../../shared/board/routes';
 import type { Shape } from '../../../shared/board/shapes';
 import type { BoardFrame, BoardLink, BoardNode } from '../../../shared/script/board';
 import { type LabelColour, labelColours } from '../../../shared/script/schema';
+import { device } from '../../device';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import type { View } from '../canvas';
@@ -22,6 +23,7 @@ export function BoardTools(props: {
   onSnap: () => void;
 }) {
   const { tool, isSnapping, hasScript, onTool, onPicture, onScript, onSnap } = props;
+  const { isTouch } = useStore(device);
   const toolButton = (choice: ToolChoice, { name, key, icon, hint }: (typeof addTools)[AddKind], more = '') => (
     <button
       key={choice}
@@ -41,6 +43,12 @@ export function BoardTools(props: {
         <Icon name="pointer" />
         <span>Select</span>
       </button>
+      {isTouch && (
+        <button className="tool with-text" aria-label="Select Several" aria-pressed={tool === 'several'} onClick={() => onTool(tool === 'several' ? 'select' : 'several')}>
+          <Icon name="several" />
+          <span>Several</span>
+        </button>
+      )}
       <span className="bar-group" role="group" aria-label="Add">
         <small className="quiet">Add</small>
         {(Object.keys(addTools) as AddKind[]).map((kind) => toolButton(kind, addTools[kind]))}
@@ -70,8 +78,13 @@ export function BoardTools(props: {
 
 /** One short line about whatever's switched on. */
 export function ToolHint({ tool, isReshaping }: { tool: ToolChoice; isReshaping: boolean }) {
+  const { isTouch } = useStore(device);
   let hint: ReactNode = null;
-  if (isAddTool(tool)) hint = <>Click wherever you’d like one, as many times as you like. <kbd>Tab</kbd> adds the next one along, and <kbd>Esc</kbd> finishes.</>;
+  if (tool === 'several') hint = 'Drag around some cards, or tap them one at a time.';
+  else if (isTouch && isAddTool(tool)) hint = 'Tap wherever you’d like one, as many times as you like. Tap Select when you’re done.';
+  else if (isTouch && tool === 'drawn') hint = 'Draw all the way around things, and it snaps into a clean shape.';
+  else if (isTouch && isAreaTool(tool)) hint = 'Drag from one corner to the other.';
+  else if (isAddTool(tool)) hint = <>Click wherever you’d like one, as many times as you like. <kbd>Tab</kbd> adds the next one along, and <kbd>Esc</kbd> finishes.</>;
   else if (tool === 'drawn') hint = <>Draw all the way around things, and it snaps into a clean shape. <kbd>Esc</kbd> stops.</>;
   else if (isAreaTool(tool)) hint = <>Drag from one corner to the other. <kbd>Esc</kbd> stops.</>;
   else if (isReshaping) hint = <>Drag any point, or a small dot between two to add one. Double-click a point to make it sharp or smooth.</>;

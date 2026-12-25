@@ -1790,6 +1790,11 @@ button.drive-badge {
 .empty button {
   margin-top: 0.8rem;
 }
+/* Lined up with the buttons above it, where the panel itself has no edges. */
+:is(.shots, .storyboard) > .empty,
+.board-canvas > .empty {
+  padding: 0.6rem 0.8rem;
+}
 
 .filters {
   display: grid;
@@ -2474,6 +2479,11 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .sketch-tools .swatches {
   gap: 0.4rem;
+}
+.sketch-steps {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
 }
 .sketch-tools .swatch {
   border-color: var(--edge);
@@ -4941,6 +4951,9 @@ legend {
 }
 .with-preview footer {
   grid-column: 1 / -1;
+}
+.preview-switch {
+  display: none;
 }
 .with-preview .options {
   display: flex;

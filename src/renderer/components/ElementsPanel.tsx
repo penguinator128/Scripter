@@ -6,11 +6,14 @@ import {
   filterItems, type GatheredItem, type ItemOrder, groupItems, isNeededIn, itemOrders, mentionsOf,
 } from '../../shared/script/tags';
 import type { App } from '../app';
+import { device } from '../device';
 import { changeCategory, changePerson } from '../editor/people-commands';
 import { changeItem, changeItems, removeItem, tagMentions } from '../editor/tag-commands';
 import { type ItemView, noFilter } from '../item-view';
+import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
+import { MoreButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { SceneChips } from './inspector/PeopleSections';
@@ -53,7 +56,9 @@ function ViewButtons({ session }: { session: Session }) {
 function List({ app, session }: Props) {
   const { view, change } = useView(session);
   const { items, scenes, settings, categories } = useItems(session);
+  const { isPhone } = useStore(device);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [isChoosing, setIsChoosing] = useState(false);
   const { order, words, category, status, scene } = view;
   const isFiltered = Boolean(words.trim() || category || status || scene);
   const found = filterItems(items, view, settings);
@@ -75,8 +80,19 @@ function List({ app, session }: Props) {
 
   return (
     <>
-      <header>
+      <header className={isPhone && !isChoosing ? 'short' : undefined}>
         <ViewButtons session={session} />
+        {isPhone && (
+          <button
+            className="tool with-text"
+            aria-expanded={isChoosing}
+            aria-pressed={isChoosing || isFiltered}
+            onClick={() => setIsChoosing(!isChoosing)}
+          >
+            <Icon name="filter" />
+            Search and Sort
+          </button>
+        )}
         <AddItem
           app={app}
           session={session}
@@ -138,9 +154,11 @@ function List({ app, session }: Props) {
               <button onClick={() => change(noFilter)}>Show Everything</button>
             </>
           ) : (
-            'Auto Tag finds props, costumes and so on in your script. Or select a few words, right-click and choose Tag Element. You can also add things here that aren’t written down.'
+            `Auto Tag finds props, costumes and so on in your script. Or select a few words${device.value.isTouch ? '' : ', right-click'} and choose Tag Element${device.value.isTouch ? ' in the Scene menu' : ''}. You can also add things here that aren’t written down.`
           )}
         </p>
+      ) : isPhone ? (
+        <ShortList app={app} groups={groups} order={order} categories={categories} onMenu={setMenu} />
       ) : (
         <div className="shot-table">
           <table style={{ '--least': `${columns.reduce((total, { width }) => total + width, 0) / 10}rem` } as CSSProperties}>
@@ -189,6 +207,56 @@ function List({ app, session }: Props) {
         />
       )}
     </>
+  );
+}
+
+/** The list on a phone. Tapping something opens everything about it, to read or change. */
+function ShortList({ app, groups, order, categories, onMenu }: Pick<RowProps, 'app' | 'order' | 'categories' | 'onMenu'> & {
+  groups: ReturnType<typeof groupItems>;
+}) {
+  return (
+    <div className="phone-list">
+      {groups.map(({ id, name, colour, items }) => (
+        <section key={id} aria-label={name}>
+          <header>
+            <h4>
+              {colour && <Dot colour={colour} />}
+              {name}
+            </h4>
+            <small className="quiet">{items.length}</small>
+          </header>
+          <ul>
+            {items.map((item) => {
+              const { category, quantity, status, description, inScenes, picture } = item;
+              const about = order !== 'category' && categories.find(({ id }) => id === category);
+              const scenes = inScenes.length > 0 && `${inScenes.length > 1 ? 'Scenes' : 'Scene'} ${inScenes.map(({ number }) => number).join(', ')}`;
+              return (
+                <li
+                  key={item.id}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    onMenu({ x: event.clientX, y: event.clientY, id: item.id });
+                  }}
+                >
+                  <button className="plain" onClick={() => app.inspect(inspectedAs(item))}>
+                    <span className="about">
+                      <span>
+                        {item.name}
+                        {quantity.trim() && ` (${quantity.trim()})`}
+                      </span>
+                      {description.trim() && <small>{description.trim()}</small>}
+                      <small>{[about && about.name, status, scenes].filter(Boolean).join(' · ')}</small>
+                    </span>
+                    {picture && <img src={pictureUrl(picture)} alt="" />}
+                  </button>
+                  <MoreButton label={item.name} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -276,14 +344,18 @@ const Row = memo(function Row({ app, session, item, order, categories, onMenu }:
   );
   const cells: Record<string, ReactNode> = {
     Picture: <PictureBox app={app} picture={item.picture} alt={name} onChange={(picture) => describe({ picture })} />,
-    Element:
-      person === null ? (
-        box('Name', 'name')
-      ) : (
-        <button className="link" data-tip="Open their page" onClick={() => app.inspect(inspectedAs(item))}>
-          {name}
-        </button>
-      ),
+    Element: (
+      <span className="with-more">
+        {person === null ? (
+          box('Name', 'name')
+        ) : (
+          <button className="link" data-tip="Open their page" onClick={() => app.inspect(inspectedAs(item))}>
+            {name}
+          </button>
+        )}
+        <MoreButton label={name} />
+      </span>
+    ),
     Category: isCharacter ? (
       <span>Cast</span>
     ) : (

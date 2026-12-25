@@ -6,6 +6,7 @@ import { titleSheet } from '../../shared/script/sheets';
 import { creditLinesOf, type TitleFont, type TitlePage } from '../../shared/script/title-page';
 import type { Session } from '../session';
 import { drawTitle, installedFonts, readLogo } from '../title-art';
+import { usePreviewSwitch } from './controls';
 import { Dialog } from './Dialog';
 import { formatDate } from './format';
 import { Icon } from './Icon';
@@ -17,6 +18,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
   const settings = settingsOf(session.editor.doc);
   const [page, setPage] = useState(settings.titlePage);
   const paper = papers[settings.paper];
+  const preview = usePreviewSwitch();
   const change = (part: Partial<TitlePage>) => setPage((now) => ({ ...now, ...part }));
 
   const save = (event: FormEvent) => {
@@ -40,7 +42,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
 
   return (
     <Dialog title="Title Page" className="wide" onClose={onClose}>
-      <form className="with-preview" onSubmit={save}>
+      <form className={preview.look} onSubmit={save}>
         <div className="options">
           <TitleOptions page={page} change={change} widest={paper.width - 2 * inch} />
           <CreditOptions page={page} change={change} />
@@ -73,6 +75,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
           <SheetView sheet={titleSheet(page, paper)} paper={paper} label="Title page preview" />
         </div>
         <footer>
+          {preview.button}
           <button type="button" onClick={onClose}>
             Cancel
           </button>
