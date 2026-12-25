@@ -244,6 +244,7 @@ function runItem(app: App, { command, app: action, system }: MenuItem): void {
 function runAppAction(app: App, action: AppAction): void {
   if (action === 'about') app.about();
   if (action === 'licences') window.bridge.showLicences();
+  if (action === 'in-a-browser') app.dialog.set({ kind: 'in-a-browser' });
   if (action === 'check-for-updates') void app.checkForUpdates();
 }
 

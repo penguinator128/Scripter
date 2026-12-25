@@ -32,6 +32,8 @@ export function menuTemplate(options: MenuOptions): Item[] {
   const actions: Record<Exclude<AppAction, 'about'>, () => void> = {
     'check-for-updates': checkForUpdates,
     licences: showLicences,
+    // Only the website has this one.
+    'in-a-browser': () => {},
   };
 
   const convert = (item: MenuItem): Item => {

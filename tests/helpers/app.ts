@@ -485,6 +485,13 @@ export async function smallPicture({ page }: OpenApp, name: string) {
 export async function selectWords(opened: OpenApp, text: string): Promise<{ x: number; y: number }> {
   const { mouse } = opened.page;
   const { left, right, x, y } = await placeOf(opened, text);
+  // The computer has a pointer of its own. When another test's window opens under it, it says it's moved
+  // there with nothing pressed, which would stop this partway through.
+  await opened.page.evaluate(() => {
+    const ignore = (event: MouseEvent) => event.buttons === 0 && event.stopImmediatePropagation();
+    window.addEventListener('mousedown', () => window.addEventListener('mousemove', ignore, true), { capture: true, once: true });
+    window.addEventListener('mouseup', () => window.removeEventListener('mousemove', ignore, true), { capture: true, once: true });
+  });
   await mouse.move(left + 1, y);
   await mouse.down();
   await mouse.move(right - 1, y, { steps: 4 });

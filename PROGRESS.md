@@ -21,7 +21,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 11: Notes and markup around the page | 13 of 13 | Nothing |
 | Stage 12: Exporting and watermarks | 20 of 20 | Nothing |
 | Stage 13: Google Drive | 14 of 14 | Nothing |
-| Stage 14: Finish the website | 0 of 12 | 12 not started |
+| Stage 14: Finish the website | 12 of 12 | Nothing |
 | Stage 15: Updates | 0 of 9 | 9 not started |
 | Stage 16: Goals and stats | 0 of 6 | 6 not started |
 | Stage 17: Final clean-up | 0 of 5 | 5 not started |
@@ -77,12 +77,28 @@ Things I chose while you were asleep. Any of them can be changed.
 
 **Website**
 
-- It isn't online. It runs on this computer with `npm run dev:website`, and gets its finishing touches in Stage 14.
+- It isn't online yet, because that part's yours. `WEBSITE-SETUP.md` has every click. Vercel's own build tool made it here without a problem.
+- Every change is tested in the engines inside Chrome, Edge and Safari. I tried Firefox too, and fixed the one thing it did differently, which was splitting words such as "and/or" over two rows.
 - Browsers keep a few shortcuts for themselves, so on the website New Film is `Cmd+Option+N` (`Ctrl+Alt+N` on Windows) and Add Scene is `Cmd+Shift+Enter` (`Ctrl+Shift+Enter`). They're the same as before in the desktop app.
 - A film can be open in one tab at a time, so two tabs can never save over each other.
 - The first screen looks again when you come back to it, so films from another tab are already there. In the desktop app, so are any you've put in the folder yourself.
 - If you open a file and the website already has that film with newer changes, it asks which one you'd like. Neither is lost.
 - The website suggests downloading a copy after a week of changes, or a day for a film you've never downloaded. **Not Now** leaves it for three days.
+- The browser's Back button goes back one step inside Scripter. It only leaves the website from the first screen.
+- When there's a newer version, it asks with **Update Now**. It never refreshes by itself while a film's open. With no film open, it changes over while you're looking at something else. Otherwise, you'll have it the next time you open the website.
+- The Google button is only on the website's real address. Vercel also makes a private copy of each branch, and those never have it.
+- Nothing counts visits or watches what you do. Vercel offers that, and it's off.
+
+**iPad and phone**
+
+- I couldn't try a real one, so the engines inside Chrome and Safari pretended to be them. A real iPad with a Pencil is the first thing I'd try.
+- A narrow window counts as a phone, even on a computer. So does a phone on its side.
+- 100% means as big as fits, so the whole width of the page is there on any screen.
+- An iPad folds panels to the edge when there isn't room for them beside the script. Panels along the bottom open a bit taller, so there's room for your fingers.
+- One finger moves around a board, and **Select Several** picks more than one card.
+- Dragging beside the page with a finger scrolls, so a new sticky note comes from **Add Sticky Note** instead.
+- On a phone, shots and elements are lists. Tap one, and the Inspector has the rest of it.
+- On a phone, there's no strip of acts and beats beside the script, and tones aren't suggested by themselves. Both would cover your words.
 
 **Google Drive**
 
@@ -716,24 +732,36 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 14: Finish the website
 
-- [ ] Not started · Go through every feature and check it matches the desktop app
-- [ ] Not started · **iPad:** the full app, with touch-sized controls, Apple Pencil for sketches, and keyboard shortcuts
-- [ ] Not started · **Phone:** one panel at a time, for reading, quick edits, notes and ticking off shots
-- [ ] Not started · Works offline after the first visit, and can be added to the Home Screen
-- [ ] Not started · With Google Drive connected, films sync with the desktop app
-- [ ] Not started · The website updates itself, without ever refreshing while I'm writing
-- [ ] Not started · Scripts stay on my device and in my own Google Drive. They're never sent to or stored on the website's server.
-- [ ] Not started · A plain list of anything a browser can't do, such as using every font on my computer, and what it does instead
+- [x] **Done** · Go through every feature and check it matches the desktop app
+  - _The same tests run on both, and I compared every menu and setting. Anything a browser can't do is in the list below._
+- [x] **Done** · **iPad:** the full app, with touch-sized controls, Apple Pencil for sketches, and keyboard shortcuts
+  - _Everything's there, with bigger buttons. Tested on a pretend iPad, so a real one is worth a try._
+- [x] **Done** · **Phone:** one panel at a time, for reading, quick edits, notes and ticking off shots
+  - _Tabs along the bottom go between the script, scenes, notes and shots. **More** has the rest._
+- [x] **Done** · Works offline after the first visit, and can be added to the Home Screen
+  - _**Settings → About** says when it's ready._
+- [x] **Done** · With Google Drive connected, films sync with the desktop app
+  - _Tested with a pretend Google. The button appears once you've added your ID._
+- [x] **Done** · The website updates itself, without ever refreshing while I'm writing
+  - _It fetches the new version quietly, then asks._
+- [x] **Done** · Scripts stay on my device and in my own Google Drive. They're never sent to or stored on the website's server.
+  - _The website is only files, so there's no server to send them to. A test makes sure it contacts nowhere else, unless you sign in to Google._
+- [x] **Done** · A plain list of anything a browser can't do, such as using every font on my computer, and what it does instead
+  - _It's in **Help → What's Different in a Browser**, in Settings, and in the README._
 
 **Getting it onto Vercel for free**
 
-- [ ] Not started · Set it up for Vercel's free Hobby plan, as a simple website with no paid extras, database or server
-- [ ] Not started · Test the finished website build on your side first
-- [ ] Not started · Write `WEBSITE-SETUP.md`, a beginner's guide with every click for:
+- [x] **Done** · Set it up for Vercel's free Hobby plan, as a simple website with no paid extras, database or server
+  - _It's all in `vercel.json`, so there's hardly anything to choose._
+- [x] **Done** · Test the finished website build on your side first
+  - _Built with Vercel's own tool. Every test passed on that build in the engine inside Chrome. In Safari's, the Google Drive ones ran on my own build instead, because my pretend Google can't work beside the offline copy there._
+- [x] **Done** · Write `WEBSITE-SETUP.md`, a beginner's guide with every click for:
   1. connecting the Scripter repo to Vercel
   2. choosing the right settings
   3. adding the web address to the Google sign-in setup
-- [ ] Not started · Don't deploy it yourself. I'll connect it in the morning.
+  - _It has what to do if something isn't right, too. The steps come from Vercel's own guides, so a button's name here or there might be different._
+- [x] **Done** · Don't deploy it yourself. I'll connect it in the morning.
+  - _It's ready when you are._
 
 ### Stage 15: Updates
 

@@ -74,6 +74,7 @@ export type Dialog =
   | ({ kind: 'check-import' } & ToCheck)
   | { kind: 'progress'; title: string; page: Store<number>; pages: number; onClose: () => void }
   | { kind: 'message'; title: string; text: string; isFromSettings?: boolean }
+  | { kind: 'in-a-browser'; isFromSettings?: boolean }
   /** A film that was changed in two places, to choose which one to carry on with. */
   | { kind: 'versions'; film: string; isFromSettings?: boolean }
   | ({ kind: 'question' } & Question)

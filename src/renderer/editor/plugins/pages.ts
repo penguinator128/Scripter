@@ -43,8 +43,8 @@ export function pages(): Plugin[] {
     }),
     new Plugin<DecorationSet>({
       state: {
-        init: (_config, { doc }) => highlightAll(doc, findDashes),
-        apply: (tr, dashes) => updateHighlights(dashes, tr, findDashes),
+        init: (_config, { doc }) => highlightAll(doc, findJoins),
+        apply: (tr, joins) => updateHighlights(joins, tr, findJoins),
       },
       props: {
         decorations(state) {
@@ -76,10 +76,10 @@ function moveUpOverBreak(view: EditorView, { shiftKey, altKey, ctrlKey, metaKey 
   return true;
 }
 
-/** Stops the browser splitting a dash from its word, the same way the layout engine does. */
-function findDashes(line: Node): Highlight[] {
+/** Stops the browser splitting words where the layout engine doesn't, such as a dash from its word. */
+function findJoins(line: Node): Highlight[] {
   const text = textOf(line);
-  if (!text.includes('-') && !text.includes('—')) return [];
+  if (!/[-—/!]/.test(text)) return [];
   return Array.from(text.matchAll(keepTogether), ({ index, 0: match }) => ({
     from: index,
     to: index + match.length,

@@ -3,7 +3,7 @@ import type { Sight } from '../../shared/film/film';
 import { sightKey } from '../../shared/film/sights';
 import type { App } from '../app';
 import type { Session } from '../session';
-import { Dialog } from './Dialog';
+import { Dialog, startsHere } from './Dialog';
 import { SightMenu, useSights } from './SightMenu';
 
 /** Chooses any two scripts, drafts or references to open next to each other. */
@@ -43,7 +43,7 @@ export function SideBySideDialog(props: { app: App; session: Session; first?: Si
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="main" autoFocus>
+          <button className="main" ref={startsHere}>
             Open Side by Side
           </button>
         </footer>

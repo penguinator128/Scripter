@@ -13,6 +13,12 @@ interface DialogProps {
   children: ReactNode;
 }
 
+/** For what has the keyboard when a dialog opens. React's own autoFocus is too early for one, because a closed dialog can't have it. */
+export function startsHere(element: HTMLElement | null): void {
+  element?.setAttribute('autofocus', '');
+  element?.focus();
+}
+
 /** The browser's own dialog, which keeps the keyboard inside it and closes with Escape. */
 export function Dialog({ title, className = '', onClose, children }: DialogProps) {
   const element = useRef<HTMLDialogElement>(null);
@@ -44,7 +50,7 @@ export function MessageDialog(props: { title: string; text: string; onClose: () 
     <Dialog title={props.title} className="small" onClose={props.onClose}>
       <p>{props.text}</p>
       <footer>
-        <button className="main" onClick={props.onClose} autoFocus>
+        <button className="main" onClick={props.onClose} ref={startsHere}>
           OK
         </button>
       </footer>
@@ -146,7 +152,7 @@ export function QuestionDialog({ question }: { question: Question }) {
         {choices.map(([value, name], index) => {
           const isUsual = index === choices.length - 1;
           return (
-            <button key={value} className={isUsual ? 'main' : undefined} onClick={() => answer(value)} autoFocus={isUsual}>
+            <button key={value} className={isUsual ? 'main' : undefined} onClick={() => answer(value)} ref={isUsual ? startsHere : undefined}>
               {name}
             </button>
           );

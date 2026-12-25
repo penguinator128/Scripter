@@ -3,11 +3,19 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import vercel from '../../vercel.json' with { type: 'json' };
 
 const types: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
 };
+
+/** What Vercel sends with a file, going by vercel.json. */
+export function headersFor(path: string): Record<string, string> {
+  const usual = { 'cache-control': 'public, max-age=0, must-revalidate' };
+  const own = vercel.headers.filter(({ source }) => new RegExp(`^${source}$`).test(path)).flatMap(({ headers }) => headers);
+  return { ...usual, ...Object.fromEntries(own.map(({ key, value }) => [key.toLowerCase(), value])) };
+}
 
 /** The finished website on a server of its own, which can go away, or get a newer version. */
 export class Site {
@@ -36,7 +44,7 @@ export class Site {
         try {
           const file = path === '/' ? 'index.html' : path.slice(1);
           const contents = readFileSync(join(this.#folder, file));
-          response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'max-age=0, must-revalidate' });
+          response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', ...headersFor(path) });
           response.end(contents);
         } catch {
           response.writeHead(404).end();

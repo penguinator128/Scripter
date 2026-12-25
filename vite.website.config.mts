@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import app from './package.json' with { type: 'json' };
 import { collectLicences } from './scripts/licences.mts';
+import vercel from './vercel.json' with { type: 'json' };
 
 // The website version. It's the same app as src/renderer, with src/website in place of src/main.
 const build = new Date().toISOString();
@@ -92,7 +93,9 @@ export default defineConfig(({ mode }) => {
   // Tests of Google Drive have a website of their own, with a pretend ID. The real one is only ever
   // in the settings of whatever builds the website, and never in the code. See GOOGLE-SETUP.md.
   const isForTests = mode === 'tests';
-  const google = isForTests ? 'pretend-website.apps.example' : (process.env.GOOGLE_WEBSITE_ID ?? '').trim();
+  // Vercel makes a private copy of the website for each branch too. Google only knows the real address, so those have no button.
+  const isBranch = (process.env.VERCEL_ENV || 'production') !== 'production';
+  const google = isForTests ? 'pretend-website.apps.example' : isBranch ? '' : (process.env.GOOGLE_WEBSITE_ID ?? '').trim();
   const folder = isForTests ? 'out/website-tests' : 'out/website';
   const licences = () => collectLicences({ outputFile: `${folder}/licences.txt`, isWebsite: true });
   return {
@@ -108,6 +111,8 @@ export default defineConfig(({ mode }) => {
         output: { entryFileNames: ({ name }) => (name === 'service-worker' ? '[name].js' : 'assets/[name]-[hash].js') },
       },
     },
+    // The tests get what the real website sends with every file.
+    preview: { headers: Object.fromEntries(vercel.headers.find(({ source }) => source === '/(.*)')!.headers.map(({ key, value }) => [key, value])) },
     worker: { format: 'es', plugins: () => [licences()] },
     plugins: [react(), licences(), page(google !== '', folder)],
   };

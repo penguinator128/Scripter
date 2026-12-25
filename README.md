@@ -66,6 +66,56 @@ You need Windows 10 or 11.
 
 ---
 
+## Use it in a web browser
+
+The website is the same Scripter, in a browser on your computer, iPad or phone. Films move between the two as `.scripter` files, or through Google Drive.
+
+> It isn't online yet. [WEBSITE-SETUP.md](WEBSITE-SETUP.md) has every click for putting it there, for free.
+
+- **It works without the internet** after your first visit. **Settings → About** says when it's ready.
+- **Add it to your Home Screen,** and it opens like an app
+  - iPad or iPhone: in Safari, tap **Share**, then **Add to Home Screen**
+  - Android: in Chrome, tap **⋮**, then **Add to Home screen**
+  - Mac: in Safari, choose **File → Add to Dock**
+- **It updates itself,** but never while you're writing. With a film open, it asks first. With none open, it changes over while you're looking at something else.
+- **Your films never go to the website.** They stay on your device, and in your own Google Drive if you sign in.
+- It's tested in the engines inside Chrome, Edge and Safari, and it works in Firefox too
+
+### On an iPad
+
+- Everything's there, with bigger buttons. When there isn't room beside the script, panels fold to the edge. Tap one to open it.
+- **Touch and hold** for the menu you'd get from a right-click
+- **Pinch** to zoom the page, the node board or the outline. One finger moves around a board, and **Select Several** picks more than one card.
+- **Sketch with an Apple Pencil.** Press harder for a thicker line. Your hand can rest on the screen.
+- With a keyboard, the shortcuts are the same as on a Mac
+
+### On a phone
+
+- It shows one panel at a time, for reading, quick changes, notes and ticking off shots
+- **The tabs along the bottom** go between the script, scenes, notes and shots. **More** has everything else.
+- **In Shots,** tick each one off as you film it
+- **While you're typing,** a row above the keyboard changes what the line is
+
+### What's different in a browser
+
+Everything else works the way it does in the desktop app. This list is in the website too, under **Help**.
+
+| | What a browser can't do | What happens instead |
+|---|---|---|
+| **Your films** | A browser can't keep them in a folder you choose, or on an SSD. | They're inside the browser, on the device you're using. **File → Download a Copy** makes a file you can put anywhere. |
+| **Clearing the browser's data** | That takes your films with it, and so does closing a private window. Safari may also clear a website you haven't opened for a week or so. | Adding it to your Home Screen or Dock should stop Safari doing that, and you're reminded to download copies. |
+| **Exports** | A browser can't save to a folder you choose, or save several files at once. | They go in your Downloads, with several in one zip file. From an iPad or iPhone's Home Screen, you choose where each time. |
+| **Fonts on your computer** | Only Chrome and Edge can list them, once you allow it. | Anywhere else, type a font's name for your title. The ones that came with your device should work, and a logo always does. |
+| **Opening a film's file** | Double-clicking one can't open the website. | Choose **File → Open**, or drag the file on to the page. |
+| **Keyboard shortcuts** | Browsers keep a few for themselves. | New Film and Add Scene have different ones here. The menus show them all, and you can change them in Settings. |
+| **Paste in the Edit menu** | Some browsers ask you first, or only allow it from the keyboard. | Cmd+V always works, or Ctrl+V on Windows. |
+| **Deleted films** | A browser can't put them in the Bin. | The last version is in **File → Restore Backup**. |
+| **More than one tab** | A film can't be open in two at once, so they never save over each other. | Side by Side shows you two things together. |
+| **Signing in to Google** | A website without a server can't stay signed in. | Google asks again when you come back, or after about an hour. It's one click. |
+| **Syncing** | It can't carry on while the website's closed. | Your films catch up the next time you open it and sign in. |
+
+---
+
 ## Write your first script
 
 1. Choose **New Film**, then **Start Writing**
@@ -303,6 +353,7 @@ You can keep your films in your own Google Drive, so the same ones open on your 
 - **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
 - **If the app stops suddenly**, it offers your unsaved work back the next time you open it
 - The same `.scripter` file opens on a Mac, on Windows and on the website
+- **On the website,** films and backups are kept in your browser. **File → Download a Copy** makes a file from one.
 - **Films can live in any folder, or on an SSD.** Use **File → Save As** for one film, or choose where new ones go in **Settings → Files & Saving**.
 - Backups are in `~/Library/Application Support/scripter` on a Mac, and `%APPDATA%\scripter` on Windows. Deleting that folder deletes the backups, but not your projects.
 

@@ -9,6 +9,7 @@ import { highlightMenu } from '../stickies';
 import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
+import { BrowserDialog } from './BrowserDialog';
 import { CategoriesDialog } from './Categories';
 import { CheckImportDialog } from './CheckImportDialog';
 import { CleanupDialog } from './CleanupDialog';
@@ -167,6 +168,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
   switch (dialog?.kind) {
     case 'message':
       return <MessageDialog title={dialog.title} text={dialog.text} onClose={close} />;
+    case 'in-a-browser':
+      return <BrowserDialog app={app} onClose={close} />;
     case 'question':
       return <QuestionDialog question={dialog} />;
     case 'text-question':

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { pictureUrl } from '../pictures';
-import { Dialog } from './Dialog';
+import { Dialog, startsHere } from './Dialog';
 import { Icon } from './Icon';
 
 /** One picture as big as it goes, with the others a click or an arrow key away. */
@@ -32,7 +32,7 @@ export function PicturesDialog(props: { title: string; pictures: string[]; pictu
           </>
         )}
         <span className="spring" />
-        <button className="main" autoFocus onClick={onClose}>
+        <button className="main" ref={startsHere} onClick={onClose}>
           Close
         </button>
       </footer>

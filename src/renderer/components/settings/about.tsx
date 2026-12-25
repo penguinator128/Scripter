@@ -28,6 +28,13 @@ export function aboutSection({ app }: Details): Section {
             control: <Offline />,
           },
           {
+            name: 'In a browser',
+            hint: 'What a browser can’t do, and what happens instead.',
+            words: 'website different limits fonts folders',
+            isHidden: !isWebsite,
+            control: <button onClick={() => app.dialog.set({ kind: 'in-a-browser', isFromSettings: true })}>See What’s Different</button>,
+          },
+          {
             name: 'Help',
             hint: 'How everything works. It opens in your web browser.',
             words: 'guide manual instructions readme',

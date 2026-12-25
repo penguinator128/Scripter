@@ -218,7 +218,9 @@ test('deleting a film leaves its last version in Backups, in case you want it ba
   await goHome(opened);
   await page.getByRole('button', { name: 'More for Kettle' }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  // Enter presses the blue button, whichever one's first.
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(filmCard(opened, 'Kettle')).toHaveCount(0);
   expect(await savedFilms(opened)).toEqual([]);
 
@@ -226,4 +228,24 @@ test('deleting a film leaves its last version in Backups, in case you want it ba
   await page.getByRole('region', { name: 'Kettle' }).getByRole('button', { name: 'Open a Copy' }).first().click();
   await startWriting(opened);
   await expect(page.locator('.line').last()).toHaveText('Rain. Thunder.');
+});
+
+test('says what’s different in a browser, from Help and from Settings', async ({ openApp }) => {
+  const opened = await openApp();
+  const { page } = opened;
+  await clickMenu(opened, 'Help > What’s Different in a Browser');
+  const list = page.getByRole('dialog', { name: 'What’s Different in a Browser' });
+  await expect(list).toContainText('Fonts on your computer');
+  await expect(list.getByRole('button', { name: 'OK' })).toBeFocused();
+  // Google Drive isn't set up here, so there's nothing about it.
+  await expect(list).not.toContainText('Google');
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(0);
+
+  await clickMenu(opened, 'File > Settings…');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'About', exact: true }).click();
+  await settings.getByRole('button', { name: 'See What’s Different' }).click();
+  await list.getByRole('button', { name: 'OK' }).click();
+  await expect(settings).toContainText('Without the internet');
 });

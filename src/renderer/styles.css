@@ -4925,6 +4925,38 @@ legend {
   width: 100rem;
   height: 80rem;
 }
+.dialog.in-browser {
+  width: 64rem;
+}
+.dialog.in-browser[open] {
+  overflow: hidden;
+}
+.in-browser .limits {
+  overflow-y: auto;
+}
+.in-browser dl {
+  margin: 0;
+}
+/* Side by side when there's room, and one above the other when there isn't. */
+.in-browser dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.6rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--divider);
+}
+.in-browser dt {
+  flex: 1 0 17rem;
+  font-weight: 600;
+}
+.in-browser dd {
+  flex: 1000 1 28rem;
+  margin: 0;
+  color: var(--quiet-text);
+}
+.in-browser dd span {
+  color: var(--text);
+}
 .dialog h2 {
   font-size: calc(1.4rem * var(--words, 1));
 }

@@ -14,7 +14,7 @@ import type { Session } from '../session';
 import { rememberChoice } from '../shots';
 import { ChoiceBox } from './ChoiceBox';
 import { useOneEnter } from './controls';
-import { Dialog } from './Dialog';
+import { Dialog, startsHere } from './Dialog';
 import { formatCount } from './format';
 import { useShots } from './shot-parts';
 
@@ -147,7 +147,7 @@ export function CleanupDialog(props: { app: App; session: Session; pasted?: Past
         </p>
         <footer>
           <button onClick={onClose}>Cancel</button>
-          <button className="main" disabled={listed.length === 0} onClick={() => setStage('questions')} autoFocus>
+          <button className="main" disabled={listed.length === 0} onClick={() => setStage('questions')} ref={startsHere}>
             Start
           </button>
         </footer>

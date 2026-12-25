@@ -3,7 +3,7 @@ import { panelNames, panels } from './panels';
 import { elementChoices, extensions } from './script/elements';
 
 /** Things the app does itself, even with no window open. */
-export type AppAction = 'check-for-updates' | 'licences' | 'about';
+export type AppAction = 'check-for-updates' | 'licences' | 'in-a-browser' | 'about';
 /** Things every app has, which the computer or the browser does. */
 export type SystemAction = 'cut' | 'copy' | 'paste' | 'paste-plain' | 'select-all' | 'full-screen' | 'close' | 'quit';
 
@@ -191,6 +191,7 @@ export function menuBar(state: MenuState, where: { appName: string; isMac: boole
     { label: 'Check for Updates', app: 'check-for-updates', tip: isWebsite ? undefined : 'Opens the Releases page in your browser' },
     { label: 'Open-Source Licences', app: 'licences', tip: 'Shows the licences of the free software this app is built with' },
   ];
+  if (isWebsite) help.push({ label: 'What’s Different in a Browser', app: 'in-a-browser' });
   if (!isMac || isWebsite) help.push(separator, { label: `About ${appName}`, app: 'about' });
 
   return [
