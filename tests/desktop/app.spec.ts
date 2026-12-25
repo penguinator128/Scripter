@@ -73,8 +73,10 @@ test('keeps the window locked down', async () => {
     'needsCopy',
     'onCloseRequest',
     'onCommand',
+    'onFileReady',
     'onHide',
     'onOpenFromOutside',
+    'onUpdateReady',
     'openFilm',
     'readBackup',
     'readImport',
@@ -92,6 +94,7 @@ test('keeps the window locked down', async () => {
     'showGuide',
     'showLicences',
     'start',
+    'useUpdate',
   ]);
   // These only exist when Node integration is on.
   expect(await page.evaluate(() => 'require' in window || 'process' in window)).toBe(false);

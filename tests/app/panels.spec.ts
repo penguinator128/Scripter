@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, stopSuddenly, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, savedSettings, stopSuddenly, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () => makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.'], ['note', 'Buy a kettle']]));
@@ -58,7 +58,7 @@ test('drags, resizes, folds and saves panels, and remembers them next time', asy
   await page.getByRole('menuitemradio', { name: 'Mine' }).click();
   await expect.poll(() => layout(opened)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);
 
-  await page.waitForTimeout(300);
+  await expect.poll(async () => (await savedSettings(opened)).workspace).toBe('Mine');
   await stopSuddenly(opened);
   const again = await openFile(path, { folder });
   await expect.poll(() => layout(again)).toEqual(['Scenes', 'Notes', 'Script', 'Inspector']);

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import app from './package.json' with { type: 'json' };
@@ -21,6 +23,7 @@ function rulesFor(hasGoogle: boolean): string {
     'img-src': ["'self'", 'data:', 'blob:'],
     'font-src': ["'self'"],
     'connect-src': ["'self'", ...google('https://www.googleapis.com', signIn)],
+    'manifest-src': ["'self'"],
     'frame-src': google(signIn),
     'base-uri': ["'none'"],
     'form-action': ["'none'"],
@@ -31,19 +34,57 @@ function rulesFor(hasGoogle: boolean): string {
     .join('; ');
 }
 
-const page = (hasGoogle: boolean): Plugin => ({
+/** What it's called and how it looks once you've added it to a Home Screen. scripts/draw-icons.mjs draws the icons. */
+const manifest = {
+  id: './',
+  start_url: './',
+  scope: './',
+  name: app.productName,
+  short_name: app.productName,
+  description: app.description,
+  lang: 'en-AU',
+  display: 'standalone',
+  background_color: '#1c1c1c',
+  theme_color: '#1c1c1c',
+  icons: [
+    { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: 'icon-whole.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+};
+
+const page = (hasGoogle: boolean, folder: string): Plugin => ({
   name: 'website-page',
   transformIndexHtml(html, { server }) {
     const rules = { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: rulesFor(hasGoogle) } };
     return {
       html: html.replaceAll('%APP_NAME%', app.productName),
       // Left out during development, because live reloading needs a local connection.
-      tags: server ? [] : [{ ...rules, injectTo: 'head-prepend' as const }],
+      tags: server
+        ? []
+        : [
+            { ...rules, injectTo: 'head-prepend' as const },
+            { tag: 'link', attrs: { rel: 'manifest', href: './manifest.webmanifest' }, injectTo: 'head' as const },
+          ],
     };
   },
-  // Checked by Help > Check for Updates.
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: app.version, build }) });
+    const add = (fileName: string, contents: object) => this.emitFile({ type: 'asset', fileName, source: JSON.stringify(contents) });
+    add('manifest.webmanifest', manifest);
+    // What the website compares itself with to see whether there's a newer version.
+    add('version.json', { version: app.version, build });
+  },
+  // Everything's in the folder by now, so the service worker can be told what to keep.
+  closeBundle() {
+    const files = readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile())
+      .map((file) => join(file.parentPath, file.name).slice(folder.length + 1).replaceAll('\\', '/'))
+      .filter((name) => !['index.html', 'version.json', 'service-worker.js'].includes(name));
+    const path = `${folder}/service-worker.js`;
+    const code = readFileSync(path, 'utf8');
+    const filled = code.replace(/(["'`])%FILES%\1/, () => JSON.stringify(files.sort()));
+    if (filled === code || /\b(import|export)\b/.test(code)) throw new Error('The service worker didn’t come out as it should');
+    writeFileSync(path, filled);
   },
 });
 
@@ -58,8 +99,16 @@ export default defineConfig(({ mode }) => {
     root: 'src/website',
     base: './',
     define: { __WEBSITE__: 'true', __BUILD__: JSON.stringify(build), __GOOGLE_ID__: JSON.stringify(google) },
-    build: { outDir: `../../${folder}`, emptyOutDir: true },
+    build: {
+      outDir: `../../${folder}`,
+      emptyOutDir: true,
+      rolldownOptions: {
+        input: { main: 'src/website/index.html', 'service-worker': 'src/website/service-worker.ts' },
+        // It has to be beside the page, and always have the same name.
+        output: { entryFileNames: ({ name }) => (name === 'service-worker' ? '[name].js' : 'assets/[name]-[hash].js') },
+      },
+    },
     worker: { format: 'es', plugins: () => [licences()] },
-    plugins: [react(), licences(), page(google !== '')],
+    plugins: [react(), licences(), page(google !== '', folder)],
   };
 });

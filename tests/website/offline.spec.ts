@@ -1,0 +1,225 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page } from '@playwright/test';
+import {
+  clickMenu, filmCard, goHome, makeProject, newFolder, newScript, type OpenApp, openFromHome, savedScript, saveTo, test as base,
+} from '../helpers/app';
+import { lineTexts, script } from '../helpers/script';
+import { Site } from '../helpers/site';
+
+/** The website on a server that can be switched off, or be given a newer version. */
+const test = base.extend<{ site: Site }>({
+  site: async ({}, use) => {
+    const site = await new Site().start();
+    await use(site);
+    await site.stop();
+  },
+});
+
+const wordsIn = async (opened: OpenApp) => lineTexts(await savedScript(opened)).map(([, text]) => text);
+/** Which version the page is. A newer one's main file has a different name. */
+const versionOf = (page: Page) => page.evaluate(() => Number(/-v(\d+)\.js$/.exec(document.querySelector('script')!.src)?.[1] ?? 1));
+/** Waits until there's one version in the browser and nothing on its way, or a second one ready beside it. */
+const ready = async (page: Page, { isWaiting }: { isWaiting: boolean }) => {
+  const states = () =>
+    page.evaluate(async () => {
+      const { active, installing, waiting } = (await navigator.serviceWorker.getRegistration()) ?? {};
+      return [active?.state, installing !== null, Boolean(waiting)];
+    });
+  await expect.poll(states).toEqual(['activated', false, isWaiting]);
+};
+const lookAgain = (page: Page) => page.evaluate(async () => void (await (await navigator.serviceWorker.getRegistration())!.update()));
+/** What happens when you go to another tab. */
+const lookAway = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+test('works without the internet after the first visit', async ({ openApp, site }) => {
+  const opened = await openApp({ site });
+  const { page } = opened;
+  await clickMenu(opened, 'File > Settings…');
+  await page.getByRole('button', { name: 'About' }).click();
+  await expect(page.getByText('It’s ready, and opens without it')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await site.stop();
+  await page.reload();
+  await newScript(opened);
+  await page.keyboard.type('The lamp hums.');
+  await expect(page.locator('.save-state')).toContainText(/^Saved at/);
+  await page.reload();
+  await expect(page.locator('.line')).toHaveText('The lamp hums.');
+
+  // Parts of it that are only fetched when they're needed, such as for making PDFs.
+  const path = join(newFolder(), 'Lamp.pdf');
+  await clickMenu(opened, 'File > Export…');
+  await saveTo(opened, path, () => page.getByRole('button', { name: /^Save .*PDF/ }).click());
+  expect(readFileSync(path).subarray(0, 5).toString()).toBe('%PDF-');
+
+  await clickMenu(opened, 'Help > Check for Updates');
+  await expect(page.getByRole('dialog')).toContainText('You seem to be offline');
+});
+
+test('a newer version waits while you’re writing, and is there once you’re not', async ({ openApp, site }) => {
+  const opened = await openApp({ site });
+  const { page } = opened;
+  await ready(page, { isWaiting: false });
+  await newScript(opened);
+  await page.keyboard.type('The lamp hums.');
+  site.update();
+  await lookAgain(page);
+  await ready(page, { isWaiting: true });
+  await lookAway(page);
+  await page.keyboard.type(' It flickers.');
+  await expect.poll(() => wordsIn(opened)).toEqual(['The lamp hums. It flickers.']);
+  expect(await versionOf(page)).toBe(1);
+  // The parts it hasn't needed yet are still the ones that go with it, even though they've gone from the website.
+  await clickMenu(opened, 'File > Export…');
+  await expect(page.locator('.preview .sheet')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // Nobody's looking at the first screen, and nothing's open.
+  await goHome(opened);
+  await expect(page.getByRole('region', { name: 'Update' })).toBeVisible();
+  const reloaded = page.waitForEvent('load');
+  await lookAway(page);
+  await reloaded;
+  await expect(filmCard(opened, 'Untitled')).toBeVisible();
+  expect(await versionOf(page)).toBe(2);
+  await expect(page.getByRole('region', { name: 'Update' })).toHaveCount(0);
+
+  // Opening the website starts with the newest one that's here.
+  site.update();
+  await lookAgain(page);
+  await ready(page, { isWaiting: true });
+  await openFromHome(opened, 'Untitled');
+  await page.reload();
+  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.');
+  expect(await versionOf(page)).toBe(3);
+  // Older ones don't pile up.
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1);
+});
+
+test('Check for Updates saves the film, and comes straight back to it', async ({ openApp, site }) => {
+  const opened = await openApp({ site });
+  const { page } = opened;
+  await ready(page, { isWaiting: false });
+  await clickMenu(opened, 'Help > Check for Updates');
+  await expect(page.getByRole('dialog', { name: 'You’re up to date' })).toBeVisible();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await newScript(opened);
+  await page.keyboard.type('The lamp hums.');
+  site.update();
+  await clickMenu(opened, 'Help > Check for Updates');
+  const question = page.getByRole('dialog', { name: 'There’s a newer version' });
+  await question.getByRole('button', { name: 'Not Now' }).click();
+  await expect(question).toHaveCount(0);
+  await page.locator('.line').click();
+  await page.keyboard.type(' It flickers.');
+  expect(await versionOf(page)).toBe(1);
+  await clickMenu(opened, 'Help > Check for Updates');
+  await question.getByRole('button', { name: 'Update Now' }).click();
+  await expect.poll(() => versionOf(page).catch(() => 0)).toBe(2);
+  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.');
+});
+
+test('it never changes while a film’s open in another tab', async ({ openFile, openApp, site }) => {
+  const film = makeProject('Kettle', script([['scene', 'INT. ROOM - DAY'], ['action', 'Rain.']]));
+  const opened = await openFile(film, { site });
+  await ready(opened.page, { isWaiting: false });
+  const second = await openApp({ folder: opened.folder });
+  site.update();
+  await lookAgain(second.page);
+  const offer = second.page.getByRole('region', { name: 'Update' });
+  await offer.getByRole('button', { name: 'Update Now' }).click();
+  await expect(second.page.getByRole('dialog', { name: 'It can’t update just yet' })).toContainText('open in another tab');
+  await second.page.getByRole('button', { name: 'OK' }).click();
+  expect([await versionOf(opened.page), await versionOf(second.page)]).toEqual([1, 1]);
+  await opened.page.close();
+  await offer.getByRole('button', { name: 'Update Now' }).click();
+  await expect.poll(() => versionOf(second.page).catch(() => 0)).toBe(2);
+  await openFromHome(second, 'Kettle');
+});
+
+test('your films never go to the website’s server', async ({ openFile, site }) => {
+  const words = 'Rain on a tin roof.';
+  const opened = await openFile(makeProject('Kettle', script([['scene', 'INT. ROOM - DAY'], ['action', words]])), { site });
+  const { page } = opened;
+  const elsewhere: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(site.address) && !/^(blob|data):/.test(request.url())) elsewhere.push(request.url());
+  });
+  await page.locator('.line').last().click();
+  await page.keyboard.type('Then nothing. ');
+  await expect(page.locator('.save-state')).toContainText(/^Saved at/);
+  await saveTo(opened, join(newFolder(), 'Kettle.scripter'), () => clickMenu(opened, 'File > Download a Copy…'));
+  await clickMenu(opened, 'File > Export…');
+  await saveTo(opened, join(newFolder(), 'Kettle.pdf'), () => page.getByRole('button', { name: /^Save .*PDF/ }).click());
+  await clickMenu(opened, 'Help > Check for Updates');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await page.reload();
+  await expect(page.locator('.line').first()).toBeVisible();
+  await goHome(opened);
+  expect(elsewhere).toEqual([]);
+  // It only ever asks for the website's own files, and there's nothing with any of those questions.
+  expect(site.asked.filter(({ method, sent }) => method !== 'GET' || sent > 0)).toEqual([]);
+  expect(site.asked.filter(({ path }) => !/^\/(assets\/[\w.-]+|[\w-]+\.(js|json|png|txt|webmanifest))?$/.test(path))).toEqual([]);
+});
+
+test('can go on a Home Screen, with a name and an icon', async ({ openApp }) => {
+  const { page } = await openApp();
+  const found = await page.evaluate(async () => {
+    const address = (document.querySelector('link[rel=manifest]') as HTMLLinkElement).href;
+    const manifest = (await (await fetch(address)).json()) as { name: string; display: string; icons: { src: string; sizes: string }[] };
+    const icons = [...manifest.icons, { src: (document.querySelector('link[rel=apple-touch-icon]') as HTMLLinkElement).href, sizes: '180x180' }];
+    const sizes = [];
+    for (const { src, sizes: said } of icons) {
+      const image = new Image();
+      image.src = new URL(src, address).href;
+      await image.decode();
+      sizes.push([said, `${image.naturalWidth}x${image.naturalHeight}`]);
+    }
+    return { name: manifest.name, display: manifest.display, sizes };
+  });
+  expect(found).toMatchObject({ name: 'Scripter', display: 'standalone' });
+  expect(found.sizes.map(([said]) => said)).toEqual(['192x192', '512x512', '512x512', '180x180']);
+  for (const [said, real] of found.sizes) expect(real).toBe(said);
+});
+
+test('from an iPhone’s Home Screen, you choose where a file goes', async ({ openFile }) => {
+  const opened = await openFile(makeProject('Kettle', script([['scene', 'INT. ROOM - DAY'], ['action', 'Rain.']])));
+  const { page } = opened;
+  await page.addInitScript(() => {
+    const given: string[] = [];
+    Object.defineProperties(navigator, {
+      platform: { value: 'iPhone' },
+      standalone: { value: true },
+      canShare: { value: () => true },
+      share: {
+        value: async ({ files }: { files: File[] }) => {
+          if (!navigator.userActivation.isActive) throw new DOMException('Needs a tap', 'NotAllowedError');
+          given.push(files[0]!.name);
+        },
+      },
+    });
+    Object.assign(window, { given });
+  });
+  await page.reload();
+  await clickMenu(opened, 'File > Download a Copy…');
+  const question = page.getByRole('dialog', { name: '“Kettle.scripter” is ready' });
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await clickMenu(opened, 'File > Export Fountain…');
+  await page.getByRole('dialog', { name: '“Kettle.fountain” is ready' }).getByRole('button', { name: 'Save or Share…' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { given: string[] }).given)).toEqual(['Kettle.fountain']);
+  await startWritingAgain(opened);
+});
+
+/** The script's still there, and still works. */
+async function startWritingAgain(opened: OpenApp): Promise<void> {
+  await opened.page.locator('.line').last().click();
+  await opened.page.keyboard.type('More ');
+  await expect(opened.page.locator('.line').last()).toContainText('More');
+}

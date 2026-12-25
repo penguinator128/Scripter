@@ -15,13 +15,14 @@ import { newId } from '../shared/id';
 import type { Preferences } from '../shared/preferences';
 import { BrowserDrive } from './drive';
 import { explain } from './explain';
-import { download, pickFile, readFile } from './files';
+import { giveFile, pickFile, readFile, whenReady } from './files';
 import { detailsOf } from './films-here';
 import { GoogleSignIn } from './google';
 import { type FilmRecord, Library } from './library';
 import { claimFilm } from './locks';
 import { changeSettings, readSettings } from './settings';
 import { clearNote, notedFilms, noteUnsaved, readNote } from './unsaved';
+import { Updates } from './updates';
 
 /** What Google knows the website by, from the settings it was built with. Blank when there isn't one, and then there's no Google Drive. */
 declare const __GOOGLE_ID__: string;
@@ -65,6 +66,7 @@ export class BrowserBridge implements Bridge {
   #queue: Promise<unknown> = Promise.resolve();
   /** Made straight away, because it reads what Google's page has brought back from the address. */
   readonly #google = __GOOGLE_ID__ ? new GoogleSignIn(__GOOGLE_ID__) : null;
+  readonly #updates = new Updates();
   /** There from the start, once the website has an ID and somewhere to keep films. */
   drive: BrowserDrive | null = null;
 
@@ -248,10 +250,10 @@ export class BrowserBridge implements Bridge {
   }
 
   /** On the website, Save As downloads a copy. The film itself stays in this browser. */
-  async saveAs(film: number, change: FilmChange): Promise<SaveResult> {
+  async saveAs(film: number, change: FilmChange): Promise<SaveResult | null> {
     const result = await this.save(film, change);
     const open = this.#films.get(film)!;
-    download(packFilm(open.parts), `${safeFileName(open.record.name)}.${extension}`, 'application/zip');
+    if (!(await giveFile(packFilm(open.parts), `${safeFileName(open.record.name)}.${extension}`, 'application/zip'))) return null;
     if (result.kind === 'problem') {
       return { ...result, message: `A copy was downloaded, but the film still isn’t saved in this browser. ${result.message}` };
     }
@@ -318,20 +320,18 @@ export class BrowserBridge implements Bridge {
     }
   }
 
-  async saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat): Promise<ExportResult> {
+  async saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat): Promise<ExportResult | null> {
     const name = `${safeFileName(suggestedName)}.${format}`;
-    download(contents, name, exportTypes[format]);
-    return { kind: 'saved', name };
+    return (await giveFile(contents, name, exportTypes[format])) ? { kind: 'saved', name } : null;
   }
 
   /** Browsers don't like several downloads at once, so they come in one zip file. */
-  async saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat): Promise<ExportResult> {
+  async saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat): Promise<ExportResult | null> {
     const names = differentNames(files.map(({ name }) => safeFileName(name)));
     // PDFs are already as small as they'll go.
     const packed = zipSync(Object.fromEntries(files.map(({ contents }, index) => [`${names[index]}.${format}`, contents])), { level: 0 });
     const name = `${safeFileName(suggestedName)}.zip`;
-    download(packed, name, 'application/zip');
-    return { kind: 'saved', name };
+    return (await giveFile(packed, name, 'application/zip')) ? { kind: 'saved', name } : null;
   }
 
   // The window
@@ -346,7 +346,7 @@ export class BrowserBridge implements Bridge {
     const copies = await this.listBackups();
     const size = copies.reduce((total, copy) => total + copy.size, 0);
     const used = await navigator.storage?.estimate?.().then(({ usage }) => usage ?? null).catch(() => null);
-    return { folders: null, backups: { count: copies.length, size }, used: used ?? null };
+    return { folders: null, backups: { count: copies.length, size }, used: used ?? null, offline: this.#updates.offline };
   }
 
   /** A website can't choose folders. Files go wherever your browser puts downloads. */
@@ -369,13 +369,20 @@ export class BrowserBridge implements Bridge {
 
   finishClosing(): void {}
 
-  async checkForUpdates(): Promise<UpdateAnswer> {
-    try {
-      const newest = (await (await fetch('version.json', { cache: 'no-store' })).json()) as { build: string };
-      return { kind: newest.build === __BUILD__ ? 'newest' : 'ready' };
-    } catch {
-      return { kind: 'problem', message: 'You seem to be offline. Try again once you’re connected.' };
-    }
+  checkForUpdates(): Promise<UpdateAnswer> {
+    return this.#updates.look();
+  }
+
+  useUpdate(): Promise<string | null> {
+    return this.#updates.use();
+  }
+
+  onUpdateReady(listener: () => void): void {
+    this.#updates.onReady(listener);
+  }
+
+  onFileReady(listener: (name: string) => Promise<boolean>): void {
+    whenReady(listener);
   }
 
   showLicences(): void {

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { startingTopBar } from '../../src/shared/preferences';
-import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, resize, stopSuddenly, test } from '../helpers/app';
+import { clickMenu, linesOnPage, makeProject, newFolder, type OpenApp, press, resize, savedSettings, stopSuddenly, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 const film = () => makeProject('Film', script([['scene', 'INT. ONE'], ['action', 'Rain.']]));
@@ -61,7 +61,7 @@ test('chooses which icons are in the top bar, remembers them, and resets them', 
   await page.keyboard.press('Alt+ArrowLeft');
   await expect.poll(async () => (await tools(opened)).slice(0, 2)).toEqual(['redo', 'undo']);
 
-  await page.waitForTimeout(300);
+  await expect.poll(async () => (await savedSettings(opened)).topBar.slice(0, 2)).toEqual(['redo', 'undo']);
   await stopSuddenly(opened);
   const again = await openFile(path, { folder });
   await expect.poll(async () => (await tools(again)).slice(0, 2)).toEqual(['redo', 'undo']);

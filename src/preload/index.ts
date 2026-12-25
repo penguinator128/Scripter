@@ -34,6 +34,7 @@ const bridge: Bridge = {
   setLook: (look) => ipcRenderer.send('set-look', look),
   finishClosing: (answer) => ipcRenderer.send('finish-closing', answer),
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+  useUpdate: async () => null,
   showLicences: () => ipcRenderer.send('show-licences'),
   showGuide: () => ipcRenderer.send('show-guide'),
   edit: (action) => {
@@ -57,6 +58,8 @@ const bridge: Bridge = {
       ipcRenderer.send('drive-watch');
     },
   },
+  onUpdateReady: () => {},
+  onFileReady: () => {},
   onCommand: listen('command'),
   onOpenFromOutside: listen('open-from-outside'),
   onCloseRequest: listen('close-request'),

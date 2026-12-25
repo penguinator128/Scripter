@@ -1,5 +1,4 @@
-/** An iPad or iPhone. Their file picker greys out endings it doesn't know, so it's shown everything. */
-const isTouchDevice = /iPhone|iPad|iPod/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+import { isAppleTouch } from '../shared/platform';
 
 /** Asks for a file on this device. Null means you changed your mind. */
 export function pickFile(endings: string[]): Promise<File | null> {
@@ -7,7 +6,8 @@ export function pickFile(endings: string[]): Promise<File | null> {
     const input = document.createElement('input');
     input.type = 'file';
     input.hidden = true;
-    if (!isTouchDevice) input.accept = endings.join(',');
+    // An iPad or iPhone greys out endings it doesn't know, so there it shows everything.
+    if (!isAppleTouch) input.accept = endings.join(',');
     const answer = (file: File | null) => {
       input.remove();
       resolve(file);
@@ -21,9 +21,28 @@ export function pickFile(endings: string[]): Promise<File | null> {
 
 export const readFile = async (file: File) => new Uint8Array(await file.arrayBuffer());
 
-/** Puts a file in your Downloads folder. Nothing is sent anywhere. */
-export function download(contents: Uint8Array, name: string, type: string): void {
-  const address = URL.createObjectURL(new Blob([contents as Uint8Array<ArrayBuffer>], { type }));
+let isWanted = async (_name: string) => true;
+/** What asks for a tap before a file's handed over, on an iPad or iPhone's Home Screen. */
+export const whenReady = (ask: (name: string) => Promise<boolean>) => void (isWanted = ask);
+
+/**
+ * Gives you a file. It goes in your Downloads folder, and isn't sent anywhere. From an iPad or iPhone's
+ * Home Screen, downloads can't be relied on, so you choose where it goes: Files, or anywhere else you
+ * share things. False means you changed your mind.
+ */
+export async function giveFile(contents: Uint8Array, name: string, type: string): Promise<boolean> {
+  const isOnHomeScreen = isAppleTouch && (navigator as { standalone?: boolean }).standalone === true;
+  const files = [new File([contents as Uint8Array<ArrayBuffer>], name, { type })];
+  if (!isOnHomeScreen || !navigator.canShare?.({ files })) {
+    download(files[0]!, name);
+    return true;
+  }
+  if (!(await isWanted(name))) return false;
+  return navigator.share({ files }).then(() => true, () => false);
+}
+
+function download(file: File, name: string): void {
+  const address = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = address;
   link.download = name;

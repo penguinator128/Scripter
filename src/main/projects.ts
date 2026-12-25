@@ -159,7 +159,7 @@ export class Projects {
     answer('get-places', async (): Promise<Places> => {
       const copies = await this.#store.backups.list();
       const size = copies.reduce((total, copy) => total + copy.size, 0);
-      return { folders: this.#folders, backups: { count: copies.length, size }, used: null };
+      return { folders: this.#folders, backups: { count: copies.length, size }, used: null, offline: null };
     });
     answer('choose-folder', (name: MovableFolder) => this.#chooseFolder(name));
     answer('reset-folder', (name: MovableFolder) => this.preferences.change({ [folderSettings[name]]: '' }));

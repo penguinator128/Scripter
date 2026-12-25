@@ -161,6 +161,8 @@ export class App {
   readonly interrupted: Store<string | null>;
   /** Google Drive. Null until the app has an ID for signing in, and then nothing about it is shown. */
   readonly drive: DriveView | null;
+  /** On the website, when a newer version is all here and ready to use. */
+  readonly isUpdateReady = new Store(false);
 
   #lastRun = { command: '' as Command | '', source: '', at: 0 };
   #lastMenu = '';
@@ -196,6 +198,12 @@ export class App {
     bridge.onCommand((command) => this.run(command, 'menu'));
     bridge.onOpenFromOutside(() => void this.open({ from: 'outside' }));
     bridge.onCloseRequest(() => void this.#close());
+    bridge.onUpdateReady(() => {
+      this.isUpdateReady.set(true);
+      this.#updateUnseen();
+    });
+    bridge.onFileReady((name) => this.#offerFile(name));
+    document.addEventListener('visibilitychange', () => this.#updateUnseen());
     bridge.onHide(() => {
       this.#sendPreferences();
       const session = this.session.value;
@@ -844,8 +852,42 @@ export class App {
     const answer = await window.bridge.checkForUpdates();
     const message = (title: string, text: string) => this.dialog.set({ kind: 'message', title, text });
     if (answer.kind === 'newest') message('You’re up to date', `This is the newest version of ${productName}, ${this.info.version}.`);
-    if (answer.kind === 'ready') message('There’s a newer version', 'Reload this page to get it. Your films stay just as they are.');
     if (answer.kind === 'problem') message('That didn’t work', answer.message);
+    if (answer.kind !== 'ready') return;
+    const choice = await this.ask({
+      title: 'There’s a newer version',
+      text: 'It’s ready to use, and it only takes a moment. Your films stay just as they are, and you’ll come straight back to where you were.',
+      choices: [['later', 'Not Now'], ['now', 'Update Now']],
+      onCancel: 'later',
+    });
+    if (choice === 'now') await this.update();
+  }
+
+  /** Changes to the newer version of the website. What's open is saved first, and opens again by itself. */
+  async update(): Promise<void> {
+    if (!(await this.#canLeave())) return;
+    document.body.inert = true;
+    const problem = await window.bridge.useUpdate();
+    if (problem === null) return;
+    document.body.inert = false;
+    this.dialog.set({ kind: 'message', title: 'It can’t update just yet', text: problem });
+  }
+
+  /** The website updates by itself when nobody's looking and nothing's open. It's never while a film's open. */
+  #updateUnseen(): void {
+    const isBusy = this.session.value ?? this.dialog.value ?? this.#isOpening;
+    if (this.isUpdateReady.value && document.visibilityState === 'hidden' && !isBusy) void window.bridge.useUpdate();
+  }
+
+  /** An iPad or iPhone needs a tap before it lets the website hand a file over. */
+  async #offerFile(name: string): Promise<boolean> {
+    const choice = await this.ask({
+      title: `“${name}” is ready`,
+      text: 'Choose “Save to Files” next to keep it, or send it straight to somebody.',
+      choices: [['cancel', 'Cancel'], ['give', 'Save or Share…']],
+      onCancel: 'cancel',
+    });
+    return choice === 'give';
   }
 
   about(): void {

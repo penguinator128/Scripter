@@ -57,6 +57,7 @@ export function HomeScreen({ app }: { app: App }) {
           </CommandButton>
         </header>
         {advice && <p className="advice">{advice}</p>}
+        <NewVersion app={app} />
         <KeptSafe app={app} />
         <FilmsToSort app={app} />
 
@@ -176,6 +177,18 @@ export function HomeScreen({ app }: { app: App }) {
         </footer>
       </div>
     </main>
+  );
+}
+
+/** On the website, a newer version waits here until you'd like it. */
+function NewVersion({ app }: { app: App }) {
+  if (!useStore(app.isUpdateReady)) return null;
+  return (
+    <section className="advice" aria-label="Update">
+      <h2>A newer version is ready</h2>
+      <p>It only takes a moment, and your films stay just as they are.</p>
+      <button onClick={() => void app.update()}>Update Now</button>
+    </section>
   );
 }
 

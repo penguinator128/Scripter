@@ -50,6 +50,8 @@ export interface Places {
   backups: { count: number; size: number };
   /** How much room the website is using. Null where the browser won't say. */
   used: number | null;
+  /** Whether the website opens without the internet yet. Null for the desktop app, which always does. */
+  offline: 'ready' | 'coming' | 'never' | null;
 }
 
 export type FolderName = keyof NonNullable<Places['folders']>;
@@ -172,6 +174,8 @@ export interface Bridge {
   /** Answers a request to close, once everything is saved. "wait" means you're being asked about it. */
   finishClosing(answer: 'close' | 'stay' | 'wait'): void;
   checkForUpdates(): Promise<UpdateAnswer>;
+  /** Changes to the newer version of the website, once everything's saved. Gives back a message if it can't yet. */
+  useUpdate(): Promise<string | null>;
   showLicences(): void;
   /** Opens the guide in a web browser. */
   showGuide(): void;
@@ -182,6 +186,13 @@ export interface Bridge {
   /** Null when this copy of the website hasn't been set up for it. */
   drive: DriveBridge | null;
 
+  /** A newer version of the website is all here, and ready to use. */
+  onUpdateReady(listener: () => void): void;
+  /**
+   * An iPad or iPhone only hands a file over straight after a tap, when the website's on its Home
+   * Screen. This asks for one. False means you changed your mind.
+   */
+  onFileReady(listener: (name: string) => Promise<boolean>): void;
   onCommand(listener: (command: Command) => void): void;
   onOpenFromOutside(listener: () => void): void;
   onCloseRequest(listener: () => void): void;

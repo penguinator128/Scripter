@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { unzipSync } from 'fflate';
-import { _electron, type Browser, type BrowserContext, type ElectronApplication, type Page, test as base } from '@playwright/test';
+import { _electron, type Browser, type BrowserContext, type ElectronApplication, expect, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
 import type { Node } from 'prosemirror-model';
 import type { Preferences } from '../../src/shared/preferences';
@@ -13,6 +13,7 @@ import type { Parts } from '../../src/shared/film/parts';
 import { websiteWithGoogle } from './addresses';
 import { PretendGoogle } from './google';
 import { pretendInBrowser } from './google-in-browser';
+import type { Site } from './site';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -56,6 +57,8 @@ export interface OpenOptions {
   preferences?: Partial<Preferences>;
   /** Without one, the app has no way to sign in, even if it was built with an ID. 'as built' leaves it alone. */
   google?: PretendGoogle | 'as built';
+  /** The website on a server of its own, where it can keep itself in the browser to use without the internet. */
+  site?: Site;
 }
 
 /** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
@@ -103,8 +106,9 @@ export async function signIn(opened: OpenApp, act = () => opened.page.getByRole(
     const { app } = opened;
     await app.evaluate(() => Object.assign(globalThis, { signInPage: '' }));
     await act();
-    await page.getByText('Carry on in your web browser…').waitFor();
-    await fetch(await app.evaluate(() => (globalThis as unknown as { signInPage: string }).signInPage));
+    const signInPage = () => app.evaluate(() => (globalThis as unknown as { signInPage: string }).signInPage);
+    await expect.poll(signInPage).not.toBe('');
+    await fetch(await signInPage());
   }
   await page.getByText('Signed in as robin@example.com.').waitFor();
 }
@@ -176,12 +180,14 @@ export const test = base.extend<{
   openApp: async ({ visitor, baseURL }, use) => {
     if (visitor) {
       const contexts = new Map<string, BrowserContext>();
-      await use(async ({ folder = newFolder(), preferences, google } = {}) => {
+      await use(async ({ folder = newFolder(), preferences, google, site } = {}) => {
         const isFirst = !contexts.has(folder);
         if (isFirst) {
           const isPretend = google instanceof PretendGoogle;
-          const site = isPretend ? websiteWithGoogle.address : baseURL;
-          const context = await visitor.newContext({ baseURL: site, viewport: { width: 1320, height: 860 } });
+          const address = site ? site.address : isPretend ? websiteWithGoogle.address : baseURL;
+          // Each test has a browser of its own, and keeping the whole website in every one would be slow.
+          const serviceWorkers = site ? 'allow' : 'block';
+          const context = await visitor.newContext({ baseURL: address, viewport: { width: 1320, height: 860 }, serviceWorkers });
           contexts.set(folder, context);
           if (isPretend) await pretendInBrowser(context, google);
         }
@@ -371,6 +377,12 @@ export async function savedFilms(opened: OpenApp): Promise<string[]> {
   // While a film's being saved, there's a second file beside it for a moment.
   const files = readdirSync(folder).filter((file) => file.endsWith('.scripter'));
   return files.map((file) => basename(file, '.scripter')).sort();
+}
+
+/** Your settings as they're saved right now. */
+export async function savedSettings({ isWebsite, page, folder }: OpenApp): Promise<Preferences> {
+  const text = isWebsite ? await page.evaluate(() => localStorage.getItem('settings')) : readFileSync(join(folder, 'settings.json'), 'utf8');
+  return JSON.parse(text!) as Preferences;
 }
 
 /** Changes the size of what's inside the window. */

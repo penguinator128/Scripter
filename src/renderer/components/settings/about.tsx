@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { description, productName } from '../../../../package.json';
+import type { Places } from '../../../shared/bridge';
 import { isWebsite, onThisDevice } from '../../../shared/platform';
 import type { Details, Section } from './rows';
 
@@ -18,6 +20,12 @@ export function aboutSection({ app }: Details): Section {
             hint: `${app.info.version}${isWebsite ? ', in your browser' : ''}`,
             words: 'update new release check',
             control: <button onClick={() => void app.checkForUpdates()}>Check for Updates</button>,
+          },
+          {
+            name: 'Without the internet',
+            words: 'offline home screen install',
+            isHidden: !isWebsite,
+            control: <Offline />,
           },
           {
             name: 'Help',
@@ -43,4 +51,23 @@ export function aboutSection({ app }: Details): Section {
       },
     ],
   };
+}
+
+const offlineWords: Record<NonNullable<Places['offline']>, string> = {
+  ready: 'It’s ready, and opens without it',
+  coming: 'Getting ready. It opens without it soon',
+  never: 'This window needs the internet to open',
+};
+
+/** Whether the website's all here yet. */
+function Offline() {
+  const [offline, setOffline] = useState<Places['offline']>(null);
+  useEffect(() => {
+    const look = () => void window.bridge.getPlaces().then((places) => setOffline(places.offline));
+    if (offline === null) look();
+    if (offline !== 'coming') return;
+    const again = setInterval(look, 2000);
+    return () => clearInterval(again);
+  }, [offline]);
+  return <span className="quiet">{offline && offlineWords[offline]}</span>;
 }
