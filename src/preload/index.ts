@@ -41,6 +41,22 @@ const bridge: Bridge = {
     return true;
   },
   needsCopy: async () => null,
+  drive: {
+    signIn: () => ipcRenderer.invoke('drive-sign-in'),
+    cancelSignIn: () => ipcRenderer.send('drive-cancel-sign-in'),
+    openSignIn: () => ipcRenderer.send('drive-open-sign-in'),
+    signOut: () => ipcRenderer.invoke('drive-sign-out'),
+    sync: () => ipcRenderer.invoke('drive-sync'),
+    wake: () => ipcRenderer.send('drive-wake'),
+    keep: (film, isOn) => ipcRenderer.invoke('drive-keep', film, isOn),
+    look: (film) => ipcRenderer.invoke('drive-look', film),
+    settle: (film, choice, version) => ipcRenderer.invoke('drive-settle', film, choice, version),
+    showFolder: () => ipcRenderer.send('drive-show-folder'),
+    onState: (listener) => {
+      listen('drive-state')(listener);
+      ipcRenderer.send('drive-watch');
+    },
+  },
   onCommand: listen('command'),
   onOpenFromOutside: listen('open-from-outside'),
   onCloseRequest: listen('close-request'),

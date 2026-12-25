@@ -498,7 +498,10 @@ export class Session {
       return null;
     }
     this.#saving = Promise.resolve(result);
-    return this.#finishSaving(changes, made);
+    await this.#finishSaving(changes, made);
+    // The one it was saved from is still there, so this is a film of its own now.
+    if (result.kind === 'saved' && result.newId) this.#changeIndex({ id: result.newId });
+    return result;
   }
 
   async #finishSaving(changes: number, made: Map<string, unknown>): Promise<SaveResult> {

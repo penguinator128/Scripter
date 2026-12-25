@@ -73,9 +73,8 @@ async function choosePdf(app: App, { name, bytes }: ImportFile, place?: ImportPl
   const { hasWords } = await import('./pdf/read-pdf');
   let isReadable: boolean;
   try {
-    const pdf = await openPdf(bytes);
-    isReadable = await hasWords(pdf);
-    void pdf.loadingTask.destroy();
+    const { pdf, close } = await openPdf(bytes);
+    isReadable = await hasWords(pdf).finally(close);
   } catch (error) {
     return refuse(app, whyNot(error, name));
   }
@@ -120,8 +119,11 @@ export async function turnIntoScript(app: App, name: string, bytes: Uint8Array, 
   let progress: ReturnType<typeof setTimeout> | undefined;
   let read: ReadScript | null;
   let pages: number;
+  let close = () => {};
   try {
-    const pdf = await openPdf(bytes);
+    const opened = await openPdf(bytes);
+    const { pdf } = opened;
+    ({ close } = opened);
     pages = pdf.numPages;
     // A short one is done before you'd see this.
     progress = setTimeout(() => {
@@ -129,10 +131,10 @@ export async function turnIntoScript(app: App, name: string, bytes: Uint8Array, 
     }, 300);
     if (!(await hasWords(pdf))) return refuse(app, `“${name}” is only pictures of pages, so there are no words in it to turn into a script.`);
     read = await readPdf(pdf, (now) => page.set(now), () => isStopped);
-    void pdf.loadingTask.destroy();
   } catch (error) {
     return refuse(app, whyNot(error, name));
   } finally {
+    close();
     clearTimeout(progress);
     if (app.dialog.value?.kind === 'progress') app.dialog.set(null);
   }

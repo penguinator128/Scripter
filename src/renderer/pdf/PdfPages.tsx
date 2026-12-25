@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { App } from '../app';
 import { useScrollTogether } from '../scroll-together';
 import { useStore } from '../store';
-import { openPdf, whyNot } from './open-pdf';
+import { type OpenPdf, openPdf, whyNot } from './open-pdf';
 
 interface Size {
   width: number;
@@ -22,18 +22,18 @@ export default function PdfPages({ app, bytes, name }: { app: App; bytes: Uint8A
 
   useEffect(() => {
     let isWanted = true;
-    let opened: PDFDocumentProxy | undefined;
+    let opened: OpenPdf | undefined;
     const open = async () => {
-      const pdf = await openPdf(bytes);
-      opened = pdf;
+      opened = await openPdf(bytes);
+      const { pdf } = opened;
       const pages = await Promise.all(Array.from({ length: pdf.numPages }, (_, index) => pdf.getPage(index + 1)));
       if (isWanted) setFile({ pdf, sizes: pages.map((page) => page.getViewport({ scale: 1 })) });
-      else void pdf.loadingTask.destroy();
+      else opened.close();
     };
     open().catch((error) => isWanted && setProblem(whyNot(error, name)));
     return () => {
       isWanted = false;
-      void opened?.loadingTask.destroy();
+      opened?.close();
     };
   }, [bytes]);
 

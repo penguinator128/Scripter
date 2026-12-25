@@ -97,7 +97,8 @@ test('a PDF that’s kept with a film is still there next time, exactly as it wa
   await filmCard(again, opened.isWebsite ? 'Mine' : 'Copy').click();
   const references = again.page.locator('.film-references');
   await references.getByText('Reference Scripts').click();
-  await expect(references.locator('li')).toContainText('PDF, read only');
+  const orchard = references.locator('li').filter({ hasText: 'Orchard' });
+  await expect(orchard).toContainText('PDF, read only');
   await references.getByText('Orchard').click();
   await expect(again.page.getByRole('region', { name: 'Orchard' }).locator('.pdf-page canvas').first()).toBeVisible();
   await expect(again.page.getByRole('region', { name: 'Orchard' }).getByText('A ladder leans on nothing.')).toBeAttached();
@@ -111,9 +112,9 @@ test('a PDF that’s kept with a film is still there next time, exactly as it wa
   await dialog(again.page, 'Turn “Orchard” into a Script').getByRole('button', { name: 'Cancel' }).click();
   await menu.click();
   await again.page.getByRole('menuitem', { name: 'Take Out' }).click();
-  await expect(references.locator('li')).toHaveCount(0);
+  await expect(orchard).toHaveCount(0);
   await again.page.locator('.notice').getByRole('button', { name: 'Undo' }).click();
-  await expect(references.locator('li')).toHaveCount(1);
+  await expect(orchard).toHaveCount(1);
 });
 
 test('what a PDF’s lines are can be changed before a film’s made from it', async ({ openApp }) => {

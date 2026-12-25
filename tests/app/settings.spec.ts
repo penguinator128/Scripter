@@ -30,6 +30,7 @@ test('is one step away from anywhere', async ({ openApp }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await done.click();
   await clickMenu(opened, process.platform === 'darwin' && !opened.isWebsite ? 'Scripter > Settings…' : 'File > Settings…');
+  await expect(settings(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings(page)).toHaveCount(0);
   // It gives the cursor back, so you can carry on typing.

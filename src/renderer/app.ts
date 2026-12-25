@@ -673,7 +673,7 @@ export class App {
       choices: [['cancel', 'Cancel'], ['delete', isWebsite ? 'Delete' : `Move to ${this.info.isMac ? 'Bin' : 'Recycle Bin'}`]],
       onCancel: 'cancel',
     });
-    if (answer !== 'delete' || !(await this.#changeFilm(film, { kind: 'delete' }))) return;
+    if (answer !== 'delete' || !(await this.#changeFilm(film, { kind: 'delete', isEverywhere: false }))) return;
     this.say(isWebsite ? `Deleted “${film.name}”. Its last version is in Backups.` : `“${film.name}” is in ${bin}.`);
   }
 

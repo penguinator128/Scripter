@@ -48,6 +48,7 @@ export class BrowserBridge implements Bridge {
   #dropped: File | null = null;
   /** A file whose film is here already, while you're asked which one you'd like. */
   #chosen: { parts: Parts; name: string } | null = null;
+  readonly drive = null;
 
   async start(): Promise<StartInfo> {
     let advice: string | null = null;
@@ -67,6 +68,7 @@ export class BrowserBridge implements Bridge {
       preferences: this.#preferences,
       advice,
       interrupted: film ? { name: film.name, isAutomatic: !open.tries } : null,
+      drive: null,
     };
   }
 

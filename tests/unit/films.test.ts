@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { FilmStore } from '../../src/main/storage/film-store';
-import { folderText, Shelf } from '../../src/main/storage/shelf';
+import { folderText, seenAs, Shelf } from '../../src/main/storage/shelf';
 import { formatDeadline, formatWhen } from '../../src/renderer/components/format';
 import { emptyDetails, type FilmDetails } from '../../src/shared/film/details';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
@@ -243,6 +243,29 @@ describe('finding films on the disk', () => {
     expect((await list()).names).toEqual(['Projects/Ship.scripter']);
     await rm(join(projects, 'Ship.scripter'));
     expect((await list()).names).toEqual([]);
+  });
+
+  test('remembers the films on a drive that’s been unplugged, and forgets ones that are gone', async () => {
+    const drive = join(folder, 'SSD');
+    await mkdir(drive);
+    const paths = ['Attic', 'Kettle'].map((name) => join(drive, `${name}.scripter`));
+    for (const path of paths) await writeFile(path, film('Film'));
+    await list(paths);
+    await rename(drive, join(folder, 'Unplugged'));
+    const { films, away } = await shelf.list(projects, []);
+    expect([films, away.map(({ path }) => path).sort()]).toEqual([[], paths]);
+    await rename(join(folder, 'Unplugged'), drive);
+    await rm(paths[0]!);
+    expect(await shelf.list(projects, [])).toMatchObject({ films: [{ path: paths[1] }], away: [] });
+  });
+
+  test('doesn’t read a file again when what’s in it is known', async () => {
+    const path = join(projects, 'Boat.scripter');
+    await writeFile(path, film('Boat'));
+    const now = seenAs(await stat(path));
+    const parts = unpackFilm(film('Ship'));
+    const { films } = await shelf.list(projects, [], (one, seen) => (one === path && seen === now ? parts : null));
+    expect(films[0]!.summary).toMatchObject({ title: 'Ship', revision: readIndex(parts).revision });
   });
 
   test('says which files it couldn’t read, and lists the rest', async () => {

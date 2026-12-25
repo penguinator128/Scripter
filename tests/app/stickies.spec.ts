@@ -1,5 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
-import { linesOnPage, makeProject, type OpenApp, placeOf, press, savedScript, test } from '../helpers/app';
+import { goToRowEnd, linesOnPage, makeProject, type OpenApp, placeOf, press, savedScript, test } from '../helpers/app';
 import { notesIn, placeOfWords, pointing, withNote } from '../helpers/notes';
 import { script, type TestLine } from '../helpers/script';
 
@@ -66,7 +66,7 @@ test('dragging in the space beside the page makes a note, which stays beside the
   const wasAt = (await rect(line)).y;
   const heading = await placeOf(opened, 'EXT. HILL - DAY');
   await page.mouse.click(heading.right - 2, heading.y);
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   await page.keyboard.press('Enter');
   await page.keyboard.type('Wind.');
   await page.keyboard.press('Enter');

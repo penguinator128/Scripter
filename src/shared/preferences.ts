@@ -133,6 +133,8 @@ export interface Preferences {
   exportFolder: string;
   /** The name an export starts with, such as "[title] - [date]". */
   exportName: string;
+  /** Whether every film in your projects folder is kept in Google Drive too, once you've signed in. */
+  keepInDrive: boolean;
   /** On the website, whether to suggest downloading a copy, and when it can next do that. */
   copyReminders: boolean;
   remindAfter: number;
@@ -235,6 +237,7 @@ export const defaultPreferences: Preferences = {
   backupLimitMB: 100,
   exportFolder: '',
   exportName: '[title]',
+  keepInDrive: true,
   copyReminders: true,
   remindAfter: 0,
 

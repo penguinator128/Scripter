@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { blankBeat, type Plan } from '../../src/shared/script/plan';
 import { listScenes } from '../../src/shared/script/scenes';
-import { clickMenu, linesOnPage, makeProject, press, resize, savedScript, test } from '../helpers/app';
+import { clickMenu, goToRowEnd, linesOnPage, makeProject, press, resize, savedScript, test } from '../helpers/app';
 import { script } from '../helpers/script';
 
 type Opened = Parameters<typeof clickMenu>[0];
@@ -160,7 +160,7 @@ test('acts, beats and storylines run down the side of the script, and never move
 
   // Written somewhere else, it all moves along.
   await page.getByText('Rain on the roof.').click();
-  await page.keyboard.press('End');
+  await goToRowEnd(opened);
   for (let index = 0; index < 4; index++) await page.keyboard.press('Enter');
   await expect.poll(async () => Math.abs((await box('Away')).y - (await line('EXT. YARD')).y)).toBeLessThan(4);
 

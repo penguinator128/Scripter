@@ -28,6 +28,7 @@ const detailsPart = 'copy.json';
 export class CopyFolder {
   readonly #pictures: string;
   readonly #havePictures = new Set<string>();
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(readonly folder: string) {
     this.#pictures = join(folder, 'Pictures');
@@ -53,17 +54,19 @@ export class CopyFolder {
     return copies.sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  async add(projectId: string, projectName: string, parts: Parts, from: CameFrom | null = null): Promise<CopyInfo> {
-    const pictures = Object.keys(parts).filter(isBig);
-    for (const name of pictures) {
-      const file = this.#pictureFile(name);
-      if (this.#havePictures.has(name)) continue;
-      if (!(await stat(file).catch(() => null))) await safeWrite(file, parts[name]!);
-      this.#havePictures.add(name);
-    }
-    const words = Object.fromEntries(Object.entries(parts).filter(([name]) => !isBig(name)));
-    const details: CopyDetails = { pictures, from };
-    return this.addFile(projectId, projectName, packFilm({ ...words, [detailsPart]: writeJson(details) }));
+  add(projectId: string, projectName: string, parts: Parts, from: CameFrom | null = null): Promise<CopyInfo> {
+    return this.#inTurn(async () => {
+      const pictures = Object.keys(parts).filter(isBig);
+      for (const name of pictures) {
+        const file = this.#pictureFile(name);
+        if (this.#havePictures.has(name)) continue;
+        if (!(await stat(file).catch(() => null))) await safeWrite(file, parts[name]!);
+        this.#havePictures.add(name);
+      }
+      const words = Object.fromEntries(Object.entries(parts).filter(([name]) => !isBig(name)));
+      const details: CopyDetails = { pictures, from };
+      return this.addFile(projectId, projectName, packFilm({ ...words, [detailsPart]: writeJson(details) }));
+    });
   }
 
   /** Keeps a file just as it is, whatever's in it. */
@@ -98,15 +101,28 @@ export class CopyFolder {
    * Keeps each project's newest copies, then one a day before that. If that's still over the limit,
    * the oldest go first, but every project always keeps its newest copy.
    */
-  async tidy(limits: BackupLimits): Promise<void> {
-    const unwanted = copiesToRemove(await this.list(), limits);
-    if (unwanted.length === 0) return;
-    await this.remove(unwanted);
-    await this.clearPictures();
+  tidy(limits: BackupLimits): Promise<void> {
+    return this.#inTurn(async () => {
+      const unwanted = copiesToRemove(await this.list(), limits);
+      if (unwanted.length === 0) return;
+      await this.remove(unwanted);
+      await this.#clearPictures();
+    });
   }
 
   /** Removes pictures that no copy uses any more. */
-  async clearPictures(): Promise<void> {
+  clearPictures(): Promise<void> {
+    return this.#inTurn(() => this.#clearPictures());
+  }
+
+  /** A copy's pictures are written before the copy itself, so they'd look unwanted if these weren't in turn. */
+  #inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+    const result = this.#queue.then(work);
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+
+  async #clearPictures(): Promise<void> {
     const files = await readdir(this.#pictures).catch(() => []);
     if (files.length === 0) return;
     const wanted = new Set<string>();

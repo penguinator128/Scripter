@@ -166,7 +166,7 @@ export class DriveSync {
   wake(): void {
     const { problem } = this.#state;
     if (problem && needsSignIn.has(problem.kind)) return;
-    if (Date.now() - this.#lookedAt > justNow) void this.#lookSoon();
+    if (problem?.kind === 'offline' || Date.now() - this.#lookedAt > justNow) void this.#lookSoon();
   }
 
   /** A film that's open has been saved. `isInFile` is false when only its safety copy has the newest words. */

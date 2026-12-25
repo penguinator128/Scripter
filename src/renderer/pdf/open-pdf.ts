@@ -24,12 +24,18 @@ class Extras {
   }
 }
 
-let worker: PDFWorker | undefined;
+export interface OpenPdf {
+  pdf: PDFDocumentProxy;
+  close: () => void;
+}
 
-/** Opens a PDF without changing it. Close it with `loadingTask.destroy()`. */
-export function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
-  worker ??= new PDFWorker({ port: new ReaderWorker() } as object);
-  return getDocument({
+/** Opens a PDF without changing it. */
+export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
+  // Each one has a reader of its own. If they shared one, closing a file could take away something
+  // that another was still waiting for, and its pages would never be drawn.
+  const port = new ReaderWorker();
+  const worker = new PDFWorker({ port } as object);
+  const opening = getDocument({
     // What it's given is used up, so it gets a copy.
     data: bytes.slice(),
     worker,
@@ -43,16 +49,29 @@ export function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
     // Says which words are bold.
     fontExtraProperties: true,
     verbosity: 0,
-  }).promise;
+  });
+  const close = () => {
+    const finish = () => {
+      worker.destroy();
+      port.terminate();
+    };
+    void opening.destroy().then(finish, finish);
+  };
+  try {
+    return { pdf: await opening.promise, close };
+  } catch (error) {
+    close();
+    throw error;
+  }
 }
 
 /** Reads a PDF as a script, and closes it again. */
 export async function readPdfFile(bytes: Uint8Array): Promise<ReadScript> {
-  const pdf = await openPdf(bytes);
+  const { pdf, close } = await openPdf(bytes);
   try {
     return (await readPdf(pdf))!;
   } finally {
-    void pdf.loadingTask.destroy();
+    close();
   }
 }
 

@@ -1,5 +1,6 @@
 import type { Command, MenuState } from './commands';
 import type { ImportFile, ScriptFormat } from './convert';
+import type { DriveBridge, DriveState } from './drive/state';
 import type { FilmChange, Parts } from './film/parts';
 import type { FilmSummary } from './film/summary';
 import type { Preferences } from './preferences';
@@ -16,7 +17,11 @@ export interface FilmCard extends Omit<FilmSummary, 'title' | 'picture'> {
 }
 
 /** What the first screen can do with a film without opening it. */
-export type FilmAction = { kind: 'rename'; name: string } | { kind: 'duplicate' } | { kind: 'delete' };
+export type FilmAction =
+  | { kind: 'rename'; name: string }
+  | { kind: 'duplicate' }
+  /** `isEverywhere` takes it out of Google Drive as well. */
+  | { kind: 'delete'; isEverywhere: boolean };
 
 export interface CopyInfo {
   key: string;
@@ -34,6 +39,8 @@ export interface StartInfo {
   advice: string | null;
   /** The film that was open when the app stopped suddenly, if it did. */
   interrupted: { name: string; isAutomatic: boolean } | null;
+  /** How Google Drive's going. Null when it hasn't been set up, and then nothing about it is shown. */
+  drive: DriveState | null;
 }
 
 /** Where things are kept, for Settings. */
@@ -70,6 +77,8 @@ export type OpenSource =
   | { from: 'interrupted' }
   | { from: 'recovery'; key: string }
   | { from: 'backup'; key: string }
+  /** A newer version of the film that's open, from another computer. This one's still open until you close it. */
+  | { from: 'drive'; film: number }
   /** On the website, your answer when the film in a file is here already. */
   | { from: 'chosen-file'; as: 'here' | 'separate' };
 
@@ -94,7 +103,8 @@ export interface ExportFile {
 }
 
 export type SaveResult =
-  | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean }
+  /** `newId` is there when it's now a film of its own, separate from the one it was saved from. */
+  | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean; newId?: string }
   /** Only the safety copy was written. The file itself comes a little later. */
   | { kind: 'kept'; at: number }
   | { kind: 'problem'; reason: 'no-file' | 'missing' | 'failed'; message: string; isSafe: boolean };
@@ -161,6 +171,8 @@ export interface Bridge {
   edit(action: 'cut' | 'copy' | 'paste' | 'paste-plain'): boolean;
   /** When this film was last kept somewhere else, if it's time for a reminder. Only on the website. */
   needsCopy(film: number): Promise<{ since: number | null } | null>;
+  /** Null when this copy of the website hasn't been set up for it. */
+  drive: DriveBridge | null;
 
   onCommand(listener: (command: Command) => void): void;
   onOpenFromOutside(listener: () => void): void;

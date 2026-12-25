@@ -13,6 +13,8 @@ export interface ScriptSummary {
 /** What the first screen shows about a film, so it never has to be opened to be listed. */
 export interface FilmSummary {
   id: string;
+  /** Which version of the film this is about. */
+  revision: string;
   title: string;
   scripts: ScriptSummary[];
   /** The script you were in last. */
@@ -43,6 +45,7 @@ export function summaryOf(parts: Parts, index: FilmIndex = readIndex(parts)): Fi
   }));
   return {
     id: index.id,
+    revision: index.revision,
     title: index.title,
     scripts,
     open: index.open,

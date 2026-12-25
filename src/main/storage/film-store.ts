@@ -2,15 +2,16 @@ import { readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { BackupLimits } from '../../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../../shared/film/file';
-import { type FilmIndex, readIndex, writeIndex } from '../../shared/film/film';
+import { readIndex, separateFilm, writeIndex } from '../../shared/film/film';
 import { extension, filmName, safeFileName, titleFor } from '../../shared/film/names';
 import { applyChange, type FilmChange, indexPart, type Parts } from '../../shared/film/parts';
 import { newId } from '../../shared/id';
 import { type CameFrom, CopyFolder } from './copies';
 import { safeWrite } from './safe-write';
+import { type Known, seenAs } from './shelf';
 
 export type SaveOutcome =
-  | { kind: 'saved'; at: number; changedElsewhere: boolean }
+  | { kind: 'saved'; at: number; changedElsewhere: boolean; newId?: string }
   /** Only the safety copy was written. The file itself comes a little later. */
   | { kind: 'kept'; at: number }
   /** The film's file couldn't be written. `isSafe` says whether a safety copy was. */
@@ -51,6 +52,8 @@ export class FilmStore {
   readonly recovery: CopyFolder;
   readonly #films = new Map<number, Film>();
   #last = 0;
+  /** Opening a film, and changing the file of one that isn't open, wait for each other. */
+  #files: Promise<unknown> = Promise.resolve();
 
   constructor(
     folder: string,
@@ -64,10 +67,34 @@ export class FilmStore {
     return this.#films.get(film)?.path ?? null;
   }
 
-  async open(path: string): Promise<Opened> {
-    const lastSeen = await fingerprint(path);
-    const parts = unpackFilm(await readFile(path));
-    return this.#add({ name: nameOf(path), path, parts, inFile: parts, lastSeen });
+  /** Which film this is, which version of it, and how big its file is. */
+  describe(film: number): { id: string; revision: string; size: number } | null {
+    const open = this.#films.get(film);
+    if (!open) return null;
+    return { id: open.id, revision: readIndex(open.parts).revision, size: Number(open.lastSeen?.split(' ')[1]) || 0 };
+  }
+
+  /** What's in a file, without reading it again, if that film's open and nothing else has changed it. */
+  readonly known: Known = (path, seen) => {
+    const open = this.#openAt(path);
+    return open?.lastSeen === seen ? open.inFile : null;
+  };
+
+  /** Whether a file is only there because it was made just now, and nothing's been written in it. */
+  isBlank(path: string): boolean {
+    return this.#openAt(path)?.isNew ?? false;
+  }
+
+  #openAt(path: string): Film | undefined {
+    return [...this.#films.values()].find((film) => film.path === path);
+  }
+
+  open(path: string): Promise<Opened> {
+    return this.#withFiles(async () => {
+      const lastSeen = await fingerprint(path);
+      const parts = unpackFilm(await readFile(path));
+      return this.#add({ name: nameOf(path), path, parts, inFile: parts, lastSeen });
+    });
   }
 
   /** Reads a film without opening it, so it can't be changed. */
@@ -123,14 +150,18 @@ export class FilmStore {
     return this.#inTurn(film, async (open) => {
       open.parts = applyChange(open.parts, change) ?? open.parts;
       try {
+        // If the one it was saved from is still there, they're two different films from here on.
+        const isAnother = open.path !== null && !(await isSameFile(open.path, path)) && !(await hasGone(open.path));
+        const parts = isAnother ? separateFilm(open.parts) : open.parts;
         // Saving over another project keeps a copy of what was there.
         const existing = await readFile(path).catch(() => null);
         if (existing) await this.backups.addFile(idIn(existing) ?? open.id, nameOf(path), existing);
-        await safeWrite(path, packFilm(open.parts));
+        await safeWrite(path, packFilm(parts));
         const lastSeen = await fingerprint(path);
-        Object.assign(open, { path, name: nameOf(path), inFile: open.parts, lastSeen, isNew: false });
         await this.#clearRecovery(open.id);
-        return { kind: 'saved', at: Date.now(), changedElsewhere: false };
+        const { id } = readIndex(parts);
+        Object.assign(open, { id, path, name: nameOf(path), parts, inFile: parts, lastSeen, isNew: false });
+        return { kind: 'saved', at: Date.now(), changedElsewhere: false, ...(isAnother && { newId: id }) };
       } catch (error) {
         return this.#problem(open, 'failed', explain(error));
       }
@@ -153,23 +184,83 @@ export class FilmStore {
     });
   }
 
-  /** Gives a film that isn't open another name, and gives back where its file is now. */
-  async renameClosed(path: string, title: string): Promise<string> {
-    const name = safeFileName(title);
-    const renamed = await renameFile(path, name);
-    // The title only has to go in the file when it can't all go in the file's name.
-    if (title !== name) await changeIndex(renamed, renamed, { title });
-    return renamed;
+  // Films that aren't open
+
+  /** Gives a film another name, and gives back where its file is now. */
+  renameClosed(path: string, title: string): Promise<string> {
+    return this.#withFiles(async () => {
+      const name = safeFileName(title);
+      const renamed = await renameFile(path, name);
+      if (title === name) return renamed;
+      // The title only has to go in the file when it can't all go in the file's name.
+      const parts = unpackFilm(await readFile(renamed));
+      const index = { ...readIndex(parts), title, revision: newId() };
+      await safeWrite(renamed, packFilm({ ...parts, [indexPart]: writeIndex(index) }));
+      return renamed;
+    });
+  }
+
+  /** Gives a film the name it has somewhere else, or one like it if that's taken here. Null if it's open. */
+  renameLike(path: string, name: string): Promise<string | null> {
+    return this.#withFiles(async () => (this.#openAt(path) ? null : renameFreely(path, name)));
   }
 
   /** Makes a separate film just like another, beside it. */
-  async duplicate(path: string): Promise<string> {
-    const { title } = readIndex(unpackFilm(await readFile(path)));
-    const name = `${titleFor(title, nameOf(path))} copy`;
-    const copy = await freePath(dirname(path), safeFileName(name));
-    // A new ID, so the two never share backups.
-    await changeIndex(path, copy, { id: newId(), title: name });
-    return copy;
+  duplicate(path: string): Promise<string> {
+    return this.#withFiles(async () => {
+      const parts = unpackFilm(await readFile(path));
+      const name = `${titleFor(readIndex(parts).title, nameOf(path))} copy`;
+      const copy = await freePath(dirname(path), safeFileName(name));
+      await safeWrite(copy, packFilm(separateFilm(parts, name)));
+      return copy;
+    });
+  }
+
+  /** Puts a film from somewhere else in a folder, just as it is. */
+  add(folder: string, name: string, bytes: Uint8Array): Promise<string> {
+    return this.#withFiles(async () => {
+      const path = await freePath(folder, safeFileName(name));
+      await safeWrite(path, bytes);
+      return path;
+    });
+  }
+
+  /** Puts another version of a film in its file, once the one that's there is in Backups. It has to be the version that's expected. */
+  replace(path: string, revision: string, bytes: Uint8Array): Promise<'done' | 'changed' | 'open'> {
+    return this.#withFiles(async () => {
+      const open = this.#openAt(path);
+      if (open) return readIndex(open.parts).revision === revision ? 'open' : 'changed';
+      const before = await readFile(path).catch(ifMissing);
+      if (!before) return 'changed';
+      const parts = unpackFilm(before);
+      const { id, revision: now } = readIndex(parts);
+      if (now !== revision) return 'changed';
+      await this.#backUp(id, nameOf(path), parts);
+      await safeWrite(path, bytes);
+      return 'done';
+    });
+  }
+
+  /**
+   * Swaps another version into the film that's open, once the one that's there is in Backups. It comes
+   * back as if it had just been opened, and the one from before can't reach the file any more. Null if
+   * something's changed since.
+   */
+  swap(film: number, revision: string, bytes: Uint8Array, name: string): Promise<Opened | null> {
+    return this.#inTurn(film, async (open) => {
+      const { id, path } = open;
+      if (!path || readIndex(open.parts).revision !== revision) return null;
+      const parts = unpackFilm(bytes);
+      const seen = await fingerprint(path);
+      if (!seen) return null;
+      if (open.lastSeen !== null && seen !== open.lastSeen) await this.backups.addFile(id, open.name, await readFile(path));
+      await this.#backUp(id, open.name, open.parts);
+      await safeWrite(path, bytes);
+      const now = name === open.name ? path : await renameFreely(path, name);
+      open.path = null;
+      await this.#clearRecovery(id);
+      return this.#add({ name: nameOf(now), path: now, parts, inFile: parts, lastSeen: await fingerprint(now) });
+    });
   }
 
   /** Stops looking after a film. One that was never written in is taken away again. */
@@ -191,6 +282,11 @@ export class FilmStore {
     return this.#inTurn(film, async (open) => {
       await this.#backUp(open.id, open.name, applyChange(open.parts, change) ?? open.parts);
     });
+  }
+
+  /** Keeps a version of a film that came from somewhere else. */
+  keep(id: string, name: string, bytes: Uint8Array): Promise<void> {
+    return this.#backUp(id, name, unpackFilm(bytes));
   }
 
   #add(details: Pick<Film, 'name' | 'path' | 'parts' | 'inFile' | 'lastSeen'>): Opened {
@@ -262,6 +358,12 @@ export class FilmStore {
     if (copies.length > 0) await this.recovery.remove(copies);
   }
 
+  #withFiles<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.#files.then(work);
+    this.#files = result.catch(() => {});
+    return result;
+  }
+
   /** Work on one film waits its turn, so two saves can never write the same file at once. */
   #inTurn<T>(film: number, work: (open: Film) => Promise<T>): Promise<T> {
     const open = this.#films.get(film);
@@ -272,30 +374,49 @@ export class FilmStore {
   }
 }
 
+/** On most computers "film" and "Film" are the same file. */
+async function isSameFile(one: string, other: string): Promise<boolean> {
+  if (one === other) return true;
+  const [here, there] = await Promise.all([one, other].map((path) => stat(path).catch(() => null)));
+  return Boolean(here && there && here.ino === there.ino && here.dev === there.dev);
+}
+
+/** Whether a file really isn't there any more. If its folder isn't either, its drive might only be unplugged. */
+async function hasGone(path: string): Promise<boolean> {
+  const isThere = (one: string) => stat(one).then(() => true, () => false);
+  return !(await isThere(path)) && (await isThere(dirname(path)));
+}
+
 /** Gives a file another name in the same folder, and gives back its new path. */
 async function renameFile(from: string, name: string): Promise<string> {
   const to = join(dirname(from), `${name}.${extension}`);
   if (to === from) return from;
-  const [here, there] = await Promise.all([stat(from), stat(to).catch(() => null)]);
-  // On most computers "film" and "Film" are the same file, and only the capitals change.
-  if (there && !(there.ino === here.ino && there.dev === here.dev)) {
+  // Only the capitals might be changing.
+  if ((await stat(to).catch(ifMissing)) && !(await isSameFile(from, to))) {
     throw new FilmFileError(`There’s already a project called “${name}” in that folder.`);
   }
   await rename(from, to);
   return to;
 }
 
-/** Reads a film, changes something in its list, and writes it. */
-async function changeIndex(from: string, to: string, change: Partial<FilmIndex>): Promise<void> {
-  const parts = unpackFilm(await readFile(from));
-  await safeWrite(to, packFilm({ ...parts, [indexPart]: writeIndex({ ...readIndex(parts), ...change }) }));
+/** The same, but with a name like it if it's taken. */
+async function renameFreely(from: string, name: string): Promise<string> {
+  const wanted = safeFileName(name);
+  try {
+    return await renameFile(from, wanted);
+  } catch (error) {
+    if (!(error instanceof FilmFileError)) throw error;
+    const to = await freePath(dirname(from), wanted);
+    await rename(from, to);
+    return to;
+  }
 }
 
 /** Finds a name that isn't taken: My Film, then My Film 2, and so on. */
 export async function freePath(folder: string, name: string, ending = extension): Promise<string> {
   for (let number = 1; ; number++) {
     const path = join(folder, `${number === 1 ? name : `${name} ${number}`}.${ending}`);
-    if (!(await stat(path).catch((error) => (isMissing(error) ? null : Promise.reject(error))))) return path;
+    if (!(await stat(path).catch(ifMissing))) return path;
   }
 }
 
@@ -307,18 +428,13 @@ function idIn(file: Uint8Array): string | null {
   }
 }
 
-const isMissing = (error: unknown) => ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
-
-/** Changes whenever something else writes the file. */
-async function fingerprint(path: string): Promise<string | null> {
-  try {
-    const { mtimeMs, size } = await stat(path);
-    return `${mtimeMs} ${size}`;
-  } catch (error) {
-    if (isMissing(error)) return null;
-    throw error;
-  }
+/** Nothing there is an answer. Anything else is a problem. */
+export function ifMissing(error: unknown): null {
+  if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null;
+  throw error;
 }
+
+const fingerprint = (path: string): Promise<string | null> => stat(path).then(seenAs, ifMissing);
 
 export function explain(error: unknown): string {
   if (error instanceof FilmFileError) return error.message;

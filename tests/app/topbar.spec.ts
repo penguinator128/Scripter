@@ -76,6 +76,7 @@ test('every tool in the list has a name and an icon, and clicking one uses it', 
   await page.locator('.line').last().click();
   await clickMenu(opened, 'View > All Tools…');
   const all = page.getByRole('dialog', { name: 'All Tools' });
+  await expect(all).toBeVisible();
   const withoutIcon = await all.locator('.use').evaluateAll((items) => items.filter((item) => !item.querySelector('svg')).map((item) => item.textContent));
   expect(withoutIcon).toEqual(['(V.O.)', '(O.S.)', '(O.C.)', "(CONT'D)"]);
   await all.getByRole('button', { name: 'Transition', exact: true }).click();

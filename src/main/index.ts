@@ -7,6 +7,7 @@ import {
   Menu,
   type MenuItemConstructorOptions,
   nativeTheme,
+  powerMonitor,
   session,
   shell,
 } from 'electron';
@@ -100,6 +101,7 @@ function startInfo(): StartInfo {
       isTranslated: app.runningUnderARM64Translation,
     }),
     interrupted: projects.interrupted(),
+    drive: projects.drive?.state ?? null,
   };
 }
 
@@ -122,6 +124,7 @@ function createWindow(): void {
   });
   window = created;
   isReadyToClose = false;
+  isQuitting = false;
 
   created.once('ready-to-show', () => created.show());
 
@@ -285,4 +288,19 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (!isMac) app.quit();
   });
+
+  // Your last few words are safe on this computer already. This gives them a moment to reach Google
+  // Drive as well.
+  let isFinished = false;
+  app.on('will-quit', (event) => {
+    if (isFinished || !projects.drive) return;
+    event.preventDefault();
+    void projects.drive.finish(10_000).then(() => {
+      // You might have opened it again in the meantime.
+      isFinished = !window;
+      if (isFinished) app.quit();
+    });
+  });
+  // If the whole computer's turning off, it isn't kept waiting. They go next time instead.
+  void app.whenReady().then(() => powerMonitor.on('shutdown', () => (isFinished = true)));
 }

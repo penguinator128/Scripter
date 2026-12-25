@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import * as files from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FilmStore } from '../../src/main/storage/film-store';
 import { PreferenceFile } from '../../src/main/storage/preferences';
 import { safeWrite } from '../../src/main/storage/safe-write';
+import { seenAs } from '../../src/main/storage/shelf';
 import type { CopyInfo } from '../../src/shared/bridge';
 import { backupLimits, copiesToRemove } from '../../src/shared/film/backups';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
@@ -236,6 +237,124 @@ describe('saving', () => {
       isSafe: false,
     });
     expect(await wordsIn(path)).toBe('Two.');
+  });
+});
+
+describe('saving a film as another one', () => {
+  test('makes it a film of its own, and leaves the first as it was', async () => {
+    const { number, path } = await make('First.');
+    const other = join(projects, 'Another.scripter');
+    const result = await store.saveAs(number, all(film('Second.')), other);
+    const id = readIndex(unpackFilm(await readFile(other))).id;
+    expect(result).toMatchObject({ kind: 'saved', newId: id });
+    expect(id).not.toBe('film1');
+    expect(store.describe(number)).toMatchObject({ id });
+    expect([await wordsIn(path), await wordsIn(other)]).toEqual(['First.', 'Second.']);
+  });
+
+  test('keeps it the same film over its own file, or once the first is gone', async () => {
+    const { number, path } = await make('First.');
+    expect(await store.saveAs(number, all(film('Second.')), path)).not.toHaveProperty('newId');
+    await rm(path);
+    const other = join(projects, 'Another.scripter');
+    expect(await store.saveAs(number, all(film('Third.')), other)).not.toHaveProperty('newId');
+    expect(readIndex(unpackFilm(await readFile(other))).id).toBe('film1');
+  });
+});
+
+describe('a newer version of a film, from another computer', () => {
+  const file = (text: string) => packFilm(film(text));
+  const backedUp = async () => {
+    const copies = await store.backups.list();
+    return Promise.all(copies.map(async ({ key }) => words((await store.backups.read(key)).parts)));
+  };
+
+  test('goes in its file, and the one that was there goes to Backups', async () => {
+    const path = await store.add(projects, 'My Film', file('Old.'));
+    expect(await store.replace(path, 'Old.', file('New.'))).toBe('done');
+    expect(await wordsIn(path)).toBe('New.');
+    expect(await backedUp()).toEqual(['Old.']);
+  });
+
+  test('never replaces a version it doesn’t know about', async () => {
+    const path = await store.add(projects, 'My Film', file('Changed since.'));
+    expect(await store.replace(path, 'Old.', file('New.'))).toBe('changed');
+    const { film: number } = await store.open(path);
+    expect(await store.replace(path, 'Old.', file('New.'))).toBe('changed');
+    expect(await store.replace(path, 'Changed since.', file('New.'))).toBe('open');
+    await store.close(number);
+    expect(await wordsIn(path)).toBe('Changed since.');
+    await rm(path);
+    expect(await store.replace(path, 'Changed since.', file('New.'))).toBe('changed');
+    expect(await readdir(projects)).toEqual([]);
+  });
+
+  test('gets a name like the one it has there, if that’s taken here', async () => {
+    const paths = [await store.add(projects, 'Boat', file('One.')), await store.add(projects, 'Boat', file('Two.'))];
+    expect(paths.map((path) => path.slice(projects.length + 1))).toEqual(['Boat.scripter', 'Boat 2.scripter']);
+    const renamed = await store.renameLike(paths[1]!, 'Boat');
+    expect(renamed).toBe(join(projects, 'Boat 3.scripter'));
+    await store.open(paths[0]!);
+    expect(await store.renameLike(paths[0]!, 'Ship')).toBeNull();
+    expect(await wordsIn(paths[0]!)).toBe('One.');
+  });
+
+  test('swaps into the film that’s open, and nothing saved to the old one can reach it', async () => {
+    const { number, path } = await make('Old.', 'Boat');
+    await store.save(number, all(film('Old, and a bit more.')), false);
+    const swapped = await store.swap(number, 'Old, and a bit more.', file('New.'), 'Ship');
+    const now = join(projects, 'Ship.scripter');
+    expect(swapped).toMatchObject({ name: 'Ship' });
+    expect(words(swapped!.parts)).toBe('New.');
+    expect(store.pathOf(swapped!.film)).toBe(now);
+    expect(await readdir(projects)).toEqual(['Ship.scripter']);
+    expect(await backedUp()).toEqual(['Old, and a bit more.']);
+    expect(await recovered(store)).toEqual([]);
+
+    // A few last words from before it was swapped are kept, but not there.
+    expect(await store.save(number, all(film('Too late.')))).toMatchObject({ kind: 'problem', isSafe: true });
+    expect(await recovered(store)).toEqual(['Too late.']);
+    await store.close(number, true);
+    expect(await store.save(swapped!.film, all(film('New, edited.')))).toMatchObject({ kind: 'saved', changedElsewhere: false });
+    expect([path === now, await wordsIn(now)]).toEqual([false, 'New, edited.']);
+  });
+
+  test('waits when the film that’s open has changed, or its file has gone', async () => {
+    const { number, path } = await make('Old.');
+    await store.save(number, all(film('Newer than you think.')));
+    expect(await store.swap(number, 'Old.', file('New.'), 'My Film')).toBeNull();
+    await rm(path);
+    expect(await store.swap(number, 'Newer than you think.', file('New.'), 'My Film')).toBeNull();
+  });
+
+  test('keeps what something else put in the file, as well as what’s open', async () => {
+    const { number, path } = await make('Old.');
+    await writeFile(path, file('By hand.'));
+    expect(await store.swap(number, 'Old.', file('New.'), 'My Film')).not.toBeNull();
+    expect((await backedUp()).sort()).toEqual(['By hand.', 'Old.']);
+  });
+
+  test('a film that’s open is known without reading its file, until something else changes it', async () => {
+    const { number, path } = await make('Rain.');
+    const seen = async () => seenAs(await stat(path));
+    expect(words(store.known(path, await seen())!)).toBe('Rain.');
+    expect(store.isBlank(path)).toBe(true);
+    await store.save(number, all(film('More rain.')), false);
+    // Only the safety copy has that so far.
+    expect(words(store.known(path, await seen())!)).toBe('Rain.');
+    expect(store.describe(number)).toMatchObject({ id: 'film1', revision: 'More rain.', size: (await stat(path)).size });
+    expect(store.isBlank(path)).toBe(false);
+    await writeFile(path, file('By hand, and longer.'));
+    expect(store.known(path, await seen())).toBeNull();
+  });
+
+  test('can go to Backups while old ones are being cleared, and keeps its pictures', async () => {
+    const pictures = (name: string) => ({ [`pictures/${name}.png`]: new Uint8Array(5000).fill(7) });
+    const added = ['One.', 'Two.', 'Three.'].map((text) => store.keep(text.slice(0, -1), text, packFilm({ ...film(text), ...pictures(text) })));
+    await Promise.all([...added, store.backups.clearPictures(), store.backups.clearPictures()]);
+    for (const { key, projectName } of await store.backups.list()) {
+      expect((await store.backups.read(key)).parts).toHaveProperty([`pictures/${projectName}.png`]);
+    }
   });
 });
 

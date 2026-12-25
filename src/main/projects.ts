@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { app, type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, shell } from 'electron';
+import { app, type BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type {
   CopyInfo,
   ExportFile,
@@ -19,11 +19,13 @@ import type { Preferences } from '../shared/preferences';
 import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError } from '../shared/film/file';
-import { readIndex, writeIndex } from '../shared/film/film';
+import { readIndex, separateFilm } from '../shared/film/film';
 import { extension, safeFileName, titleFor } from '../shared/film/names';
-import { type FilmChange, indexPart, type Parts } from '../shared/film/parts';
-import { newId } from '../shared/id';
+import type { FilmChange, Parts } from '../shared/film/parts';
+import { answerFor } from './answer';
+import { Drive, findGoogle } from './drive';
 import { explain, FilmStore, freePath, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
+import { filmsHere } from './storage/films-here';
 import type { PreferenceFile } from './storage/preferences';
 import { safeWrite } from './storage/safe-write';
 import { folderText, Shelf } from './storage/shelf';
@@ -54,6 +56,8 @@ interface OpenNote {
 
 /** Connects the window's requests to the project files. Every path is chosen here, never by the window. */
 export class Projects {
+  /** Google Drive, once it's been set up. */
+  readonly drive: Drive | null;
   readonly #store: FilmStore;
   readonly #shelf: Shelf;
   readonly #noteFile: string;
@@ -70,6 +74,20 @@ export class Projects {
     this.#store = new FilmStore(folder, () => backupLimits(preferences.current));
     this.#shelf = new Shelf(join(folder, 'films.json'));
     this.#noteFile = join(folder, 'open.json');
+    const google = findGoogle();
+    this.drive = google && new Drive({
+      folder,
+      google,
+      films: filmsHere({
+        store: this.#store,
+        shelf: this.#shelf,
+        places: () => ({ folder: this.folder, others: preferences.current.recent }),
+        bin: (path) => shell.trashItem(path),
+        onMove: (from, to) => this.#moved(from, to),
+      }),
+      keepsNew: () => preferences.current.keepInDrive,
+      getWindow,
+    });
   }
 
   /** Where new films go, unless you've chosen somewhere else. */
@@ -91,16 +109,8 @@ export class Projects {
   }
 
   listen(): void {
-    const answer = <Arguments extends unknown[], Answer>(
-      channel: string,
-      work: (...details: Arguments) => Answer,
-    ) => {
-      ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...details: unknown[]) => {
-        if (event.sender !== this.getWindow()?.webContents) throw new Error('Unknown window');
-        return work(...(details as Arguments));
-      });
-    };
-
+    const answer = answerFor(this.getWindow);
+    this.drive?.listen(answer);
     answer('get-home', () => this.#home());
     answer('change-film', (key: string, action: FilmAction) => this.#changeFilm(key, action));
     answer('look-at-film', async (id: string) => {
@@ -119,9 +129,7 @@ export class Projects {
     });
     answer('create-film', (parts: Parts, name: string, isNew: boolean) => this.#create(parts, name, isNew));
     answer('open-film', (source: OpenSource) => this.#open(source));
-    answer('save', async (film: number, change: FilmChange, isFull: boolean) =>
-      this.#describe(film, await this.#store.save(film, change, isFull)),
-    );
+    answer('save', (film: number, change: FilmChange, isFull: boolean) => this.#save(film, change, isFull));
     answer('save-as', (film: number, change: FilmChange, name: string) => this.#saveAs(film, change, name));
     answer('rename-film', (film: number, name: string) => this.#rename(film, name));
     answer('close-film', (film: number, isBlank: boolean) => this.#close(film, isBlank));
@@ -144,6 +152,7 @@ export class Projects {
       const { recent: _recent, projectsFolder: _projects, exportFolder: _exports, ...allowed } = change;
       await this.preferences.change(allowed);
       if (change.backupLimitMB || change.backupCount) await this.#store.backups.tidy(backupLimits(this.preferences.current));
+      if (change.keepInDrive !== undefined) this.drive?.sync.hurry();
     });
     answer('get-places', async (): Promise<Places> => {
       const copies = await this.#store.backups.list();
@@ -194,7 +203,7 @@ export class Projects {
   }
 
   async #home(): Promise<Home> {
-    const { films, problems } = await this.#shelf.list(this.folder, this.preferences.current.recent);
+    const { films, problems } = await this.#shelf.list(this.folder, this.preferences.current.recent, this.#store.known);
     return {
       films: films.map(({ key, path, changedAt, summary: { title, picture: _name, ...summary }, picture }) => ({
         ...summary,
@@ -216,22 +225,36 @@ export class Projects {
   async #changeFilm(key: string, action: FilmAction): Promise<string | null> {
     const path = this.#shelf.pathFor(key);
     if (!path) return 'That film isn’t there any more.';
-    const { recent } = this.preferences.current;
     try {
       if (action.kind === 'rename') {
-        const renamed = await this.#store.renameClosed(path, action.name.trim());
-        await this.preferences.change({ recent: recent.map((one) => (one === path ? renamed : one)) });
+        await this.#moved(path, await this.#store.renameClosed(path, action.name.trim()));
       } else if (action.kind === 'duplicate') {
         await this.#store.duplicate(path);
       } else {
+        const id = this.#shelf.idAt(path);
         // It goes to the Bin, so you can always get it back.
         await shell.trashItem(path);
-        await this.preferences.change({ recent: recent.filter((one) => one !== path) });
+        if (id) this.drive?.sync.removed(id, action.isEverywhere);
+        await this.#moved(path, null);
       }
+      this.drive?.sync.hurry();
       return null;
     } catch (error) {
       return isGone(error) ? explainOpening(error) : explain(error);
     }
+  }
+
+  /** A film's file has another name now, or it's gone. */
+  #moved(from: string, to: string | null): Promise<void> {
+    const { recent } = this.preferences.current;
+    return this.preferences.change({ recent: recent.flatMap((one) => (one === from ? (to ?? []) : one)) });
+  }
+
+  async #save(film: number, change: FilmChange, isFull: boolean): Promise<SaveResult> {
+    const outcome = await this.#store.save(film, change, isFull);
+    const saved = this.#store.describe(film);
+    if (saved) this.drive?.sync.saved(saved.id, saved.revision, saved.size, outcome.kind === 'saved');
+    return this.#describe(film, outcome);
   }
 
   async #create(parts: Parts, name: string, isNew: boolean) {
@@ -239,16 +262,18 @@ export class Projects {
     const path = this.#store.pathOf(film);
     const made = path ? nameOf(path) : safeFileName(name);
     if (path) await this.#remember(path);
+    if (!isNew) this.drive?.sync.hurry();
     await this.#noteOpen({ film, parts, name: made });
     return { film, name: made, result: this.#describe(film, outcome) };
   }
 
   async #open(source: OpenSource): Promise<OpenResult> {
     try {
+      const before = source.from === 'drive' ? this.#store.pathOf(source.film) : null;
       const { opened, isRecovered } = await this.#find(source);
       if (!opened) return { kind: 'cancelled' };
       const path = this.#store.pathOf(opened.film);
-      if (path) await this.#remember(path);
+      if (path) await this.#remember(path, before);
       await this.#noteOpen(opened, source.from === 'interrupted' ? (this.#interrupted?.tries ?? 0) + 1 : 0);
       return { kind: 'opened', ...opened, isRecovered };
     } catch (error) {
@@ -270,13 +295,22 @@ export class Projects {
       }
       case 'backup': {
         const { copy, parts } = await this.#store.backups.read(source.key);
-        // A new ID, so the original project and this copy keep separate backups.
-        const index = { ...readIndex(parts), id: newId() };
         const name = `${copy.projectName} (backup)`;
-        const separate = { ...parts, [indexPart]: writeIndex(index) };
+        const separate = separateFilm(parts);
         const { film } = await this.#store.create(this.folder, name, separate, false);
         const path = this.#store.pathOf(film);
         return { opened: { film, parts: separate, name: path ? nameOf(path) : name }, isRecovered: false };
+      }
+      case 'drive': {
+        const path = this.#store.pathOf(source.film);
+        let opened: Opened | null = null;
+        if (path && this.drive) {
+          await this.drive.sync.take(this.#shelf.keyOf(path), async ({ bytes, version, name }) => {
+            opened = await this.#store.swap(source.film, version, bytes, name);
+            return opened && { key: this.#shelf.keyOf(this.#store.pathOf(opened.film)!), name: opened.name };
+          });
+        }
+        return { opened, isRecovered: false };
       }
       default: {
         const path = await this.#choosePath(source);
@@ -310,6 +344,7 @@ export class Projects {
     if (outcome.kind === 'saved') {
       await this.#remember(path);
       await this.#noteMoved(film);
+      this.drive?.sync.hurry();
     }
     return this.#describe(film, outcome);
   }
@@ -321,13 +356,16 @@ export class Projects {
     if (after && after !== before) {
       await this.#remember(after, before);
       await this.#noteMoved(film);
+      this.drive?.sync.hurry();
     }
     return result;
   }
 
   async #close(film: number, isBlank: boolean): Promise<void> {
     const path = this.#store.pathOf(film);
+    const id = path && this.#store.describe(film)?.id;
     await this.#store.close(film, isBlank);
+    if (id) this.drive?.sync.hurry(id);
     // The next film opens before the last one closes, so only a note about this one goes.
     if (this.#openNow?.film === film) {
       clearTimeout(this.#calmDown);
@@ -361,7 +399,7 @@ export class Projects {
   async #noteMoved(film: number): Promise<void> {
     const path = this.#store.pathOf(film);
     if (this.#openNow?.film !== film || !path) return;
-    Object.assign(this.#openNow, { path, name: nameOf(path) });
+    Object.assign(this.#openNow, { id: this.#store.describe(film)!.id, path, name: nameOf(path) });
     await this.#writeNote();
   }
 

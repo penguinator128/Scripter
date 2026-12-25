@@ -11,8 +11,13 @@ const onlyBundledFiles =
 // Leaves out the parts that are only for the website, such as its menus.
 const define = { __WEBSITE__: 'false' };
 
+// Google Drive only appears once there's a sign-in ID. GOOGLE-SETUP.md says how to make one and where
+// to put it. It's never kept in this project.
+const fromSettings = (name: string) => process.env[name]?.trim() ?? '';
+const google = { id: fromSettings('GOOGLE_DESKTOP_ID'), secret: fromSettings('GOOGLE_DESKTOP_SECRET') };
+
 export default defineConfig({
-  main: { define, plugins: [collectLicences()] },
+  main: { define: { ...define, __GOOGLE__: JSON.stringify(google) }, plugins: [collectLicences()] },
   preload: { define },
   renderer: {
     define,
