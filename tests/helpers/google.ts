@@ -150,6 +150,7 @@ export class PretendGoogle {
 
   /** Answers over the network, on this computer only. Gives back its address. */
   async listen(): Promise<string> {
+    if (this.#server) return this.#address;
     this.#server = createServer((request, response) => {
       const chunks: Buffer[] = [];
       request.on('data', (chunk: Buffer) => chunks.push(chunk));

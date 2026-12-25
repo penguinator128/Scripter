@@ -11,6 +11,7 @@ import { useStore } from '../store';
 import { iconFor, isTool, toolInfo, type ToolName } from '../tools';
 import { AllTools } from './AllTools';
 import { CommandButton, commandTip, keepFocus, tip } from './controls';
+import { FilmDrive, useIsOnlyHere } from './DriveParts';
 import { formatTime } from './format';
 import { Icon } from './Icon';
 import { PopupMenu } from './PopupMenu';
@@ -27,6 +28,7 @@ export function TopBar({ app, session }: Props) {
         <FilmName app={app} session={session} />
         <ScriptMenu app={app} session={session} />
         <SaveState app={app} session={session} />
+        <FilmDrive app={app} session={session} />
         <span className="spring" />
         <WorkspaceMenu app={app} />
         <CommandButton app={app} command="settings" />
@@ -97,6 +99,7 @@ function ScriptMenu({ app, session }: Props) {
         className="tool with-text script-menu"
         aria-haspopup="menu"
         aria-label={`Script: ${name}`}
+        onMouseDown={keepFocus}
         onClick={(event) => {
           const { left, bottom } = event.currentTarget.getBoundingClientRect();
           setMenu({ x: left, y: bottom + 2 });
@@ -127,14 +130,14 @@ function ScriptMenu({ app, session }: Props) {
   );
 }
 
-const saveHint = isWebsite
-  ? 'It saves by itself as you write, in this browser only. Download a copy now and then to keep it safe.'
-  : 'It saves by itself as you write';
+const saveHint = 'It saves by itself as you write';
+const onlyHereHint = `${saveHint}, in this browser only. Download a copy now and then to keep it safe.`;
 
 /** Says plainly whether your words are saved. */
 export function SaveState({ app, session }: Props) {
   const status = useStore(session.status);
   const { autosave } = useStore(app.preferences);
+  const isOnlyHere = useIsOnlyHere(app, useStore(session.key)) && isWebsite;
   if (status?.kind === 'problem') {
     return (
       <button className="save-state problem" onClick={() => void app.saveAs()} {...tip('Couldn’t save', status.message)}>
@@ -153,10 +156,10 @@ export function SaveState({ app, session }: Props) {
   }
   const isSaved = status === null || status.kind === 'saved';
   return (
-    <span className="save-state" {...tip(isSaved ? 'Saved' : 'Saving', saveHint)}>
+    <span className="save-state" {...tip(isSaved ? 'Saved' : 'Saving', isOnlyHere ? onlyHereHint : saveHint)}>
       {isSaved && <Icon name="tick" />}
       {status === null ? 'Saved' : status.kind === 'saved' ? `Saved at ${formatTime(status.at)}` : 'Saving…'}
-      {isSaved && isWebsite && ' on this device only'}
+      {isSaved && isOnlyHere && ' on this device only'}
     </span>
   );
 }
@@ -460,6 +463,7 @@ function WorkspaceMenu({ app }: { app: App }) {
       <button
         className="tool with-text"
         aria-haspopup="menu"
+        onMouseDown={keepFocus}
         onClick={(event) => {
           const { left, bottom } = event.currentTarget.getBoundingClientRect();
           setMenu({ x: left, y: bottom + 2 });

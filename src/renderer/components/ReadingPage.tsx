@@ -5,14 +5,24 @@ import { titleSheet } from '../../shared/script/sheets';
 import { settingsOf } from '../../shared/script/schema';
 import { hasTitlePage } from '../../shared/script/title-page';
 import type { App } from '../app';
-import { ScriptReader } from '../editor/script-reader';
-import { useScrollTogether } from '../scroll-together';
+import { type LineMark, ScriptReader } from '../editor/script-reader';
+import { keepPlace, type ScrollGroup, useScrollTogether } from '../scroll-together';
 import { useStore } from '../store';
 import { pagesClass, sizePages } from './Desk';
 import { SheetView } from './SheetView';
 
+interface Props {
+  app: App;
+  doc: Node;
+  label: string;
+  /** Lines to point out. */
+  marks?: LineMark[];
+  /** What it scrolls with, if that isn't the script you're writing. */
+  group?: ScrollGroup;
+}
+
 /** A script to read, looking the way yours does. It gets smaller if there isn't room for a whole page. */
-export function ReadingPage({ app, doc, label }: { app: App; doc: Node; label: string }) {
+export function ReadingPage({ app, doc, label, marks, group }: Props) {
   const { pageView, darkPage, zoom } = useStore(app.preferences);
   const { paper: size, boldHeadings, titlePage } = settingsOf(doc);
   const paper = papers[size];
@@ -21,7 +31,7 @@ export function ReadingPage({ app, doc, label }: { app: App; doc: Node; label: s
   const [room, setRoom] = useState(0);
   const reader = useMemo(() => new ScriptReader(doc, label), []);
   const [pages, setPages] = useState(reader.layout.pageCount);
-  useScrollTogether(app, desk, pages + (pageView && hasTitlePage(titlePage) ? 1 : 0));
+  useScrollTogether(app, desk, pages + (pageView && hasTitlePage(titlePage) ? 1 : 0), group);
 
   useLayoutEffect(() => {
     page.current!.append(reader.view.dom);
@@ -38,10 +48,14 @@ export function ReadingPage({ app, doc, label }: { app: App; doc: Node; label: s
     reader.show(doc);
     setPages(reader.layout.pageCount);
   }, [reader, doc]);
+  useLayoutEffect(() => {
+    if (marks) reader.mark(marks);
+  }, [reader, doc, marks]);
 
   useLayoutEffect(() => {
     const widest = (room - 40) / ((paper.width * 4) / 3);
-    sizePages(page.current!.parentElement!, paper, Math.max(0.25, Math.min(zoom, widest)), reader.layout.emptyRowsAtEnd);
+    const size = Math.max(0.25, Math.min(zoom, widest));
+    keepPlace(desk.current!, () => sizePages(page.current!.parentElement!, paper, size, reader.layout.emptyRowsAtEnd));
   }, [room, zoom, paper, reader, doc]);
 
   return (

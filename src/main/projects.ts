@@ -6,6 +6,7 @@ import type {
   CopyInfo,
   ExportFile,
   ExportFormat,
+  ExportResult,
   FilmAction,
   FolderName,
   Home,
@@ -17,6 +18,7 @@ import type {
 } from '../shared/bridge';
 import type { Preferences } from '../shared/preferences';
 import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
+import { swappedIn } from '../shared/drive/words';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError } from '../shared/film/file';
 import { readIndex, separateFilm } from '../shared/film/film';
@@ -253,7 +255,7 @@ export class Projects {
   async #save(film: number, change: FilmChange, isFull: boolean): Promise<SaveResult> {
     const outcome = await this.#store.save(film, change, isFull);
     const saved = this.#store.describe(film);
-    if (saved) this.drive?.sync.saved(saved.id, saved.revision, saved.size, outcome.kind === 'saved');
+    if (saved) this.drive?.sync.saved({ ...saved, key: this.#keyOf(film) }, outcome.kind === 'saved');
     return this.#describe(film, outcome);
   }
 
@@ -264,25 +266,27 @@ export class Projects {
     if (path) await this.#remember(path);
     if (!isNew) this.drive?.sync.hurry();
     await this.#noteOpen({ film, parts, name: made });
-    return { film, name: made, result: this.#describe(film, outcome) };
+    return { film, name: made, key: this.#keyOf(film), result: this.#describe(film, outcome) };
   }
 
   async #open(source: OpenSource): Promise<OpenResult> {
     try {
       const before = source.from === 'drive' ? this.#store.pathOf(source.film) : null;
-      const { opened, isRecovered } = await this.#find(source);
+      const { opened, isRecovered, note } = await this.#find(source);
       if (!opened) return { kind: 'cancelled' };
       const path = this.#store.pathOf(opened.film);
+      // There might be a newer version waiting, from another computer.
+      if (source.from !== 'drive') this.drive?.sync.hurry();
       if (path) await this.#remember(path, before);
       await this.#noteOpen(opened, source.from === 'interrupted' ? (this.#interrupted?.tries ?? 0) + 1 : 0);
-      return { kind: 'opened', ...opened, isRecovered };
+      return { kind: 'opened', ...opened, key: this.#keyOf(opened.film), isRecovered, note };
     } catch (error) {
       if (source.from === 'interrupted') await rm(this.#noteFile, { force: true });
       return { kind: 'problem', message: explainOpening(error) };
     }
   }
 
-  async #find(source: OpenSource): Promise<{ opened: Opened | null; isRecovered: boolean }> {
+  async #find(source: OpenSource): Promise<{ opened: Opened | null; isRecovered: boolean; note?: string }> {
     switch (source.from) {
       case 'recovery':
         return { opened: await this.#store.recover(source.key), isRecovered: true };
@@ -302,15 +306,15 @@ export class Projects {
         return { opened: { film, parts: separate, name: path ? nameOf(path) : name }, isRecovered: false };
       }
       case 'drive': {
-        const path = this.#store.pathOf(source.film);
-        let opened: Opened | null = null;
-        if (path && this.drive) {
-          await this.drive.sync.take(this.#shelf.keyOf(path), async ({ bytes, version, name }) => {
-            opened = await this.#store.swap(source.film, version, bytes, name);
-            return opened && { key: this.#shelf.keyOf(this.#store.pathOf(opened.film)!), name: opened.name };
-          });
-        }
-        return { opened, isRecovered: false };
+        const key = this.#keyOf(source.film);
+        let found: { opened: Opened | null; note?: string } = { opened: null };
+        await this.drive?.sync.take(key, async ({ bytes, version, name, from }) => {
+          const opened = await this.#store.swap(source.film, version, bytes, name);
+          if (!opened) return null;
+          found = { opened, note: swappedIn(titleFor(readIndex(opened.parts).title, opened.name), from) };
+          return { key: this.#keyOf(opened.film), name: opened.name };
+        });
+        return { ...found, isRecovered: false };
       }
       default: {
         const path = await this.#choosePath(source);
@@ -358,14 +362,14 @@ export class Projects {
       await this.#noteMoved(film);
       this.drive?.sync.hurry();
     }
-    return result;
+    return result.kind === 'renamed' ? { ...result, key: this.#keyOf(film) } : result;
   }
 
   async #close(film: number, isBlank: boolean): Promise<void> {
     const path = this.#store.pathOf(film);
-    const id = path && this.#store.describe(film)?.id;
+    const key = this.#keyOf(film);
     await this.#store.close(film, isBlank);
-    if (id) this.drive?.sync.hurry(id);
+    if (key) this.drive?.sync.hurry(key);
     // The next film opens before the last one closes, so only a note about this one goes.
     if (this.#openNow?.film === film) {
       clearTimeout(this.#calmDown);
@@ -422,9 +426,15 @@ export class Projects {
     return filePath.toLowerCase().endsWith(ending) ? filePath : filePath + ending;
   }
 
+  /** What an open film's card is known by, or nothing when it hasn't got a file. */
+  #keyOf(film: number): string {
+    const path = this.#store.pathOf(film);
+    return path ? this.#shelf.keyOf(path) : '';
+  }
+
   #describe(film: number, outcome: SaveOutcome): SaveResult {
     if (outcome.kind !== 'saved') return outcome;
-    return { ...outcome, name: nameOf(this.#store.pathOf(film)!) };
+    return { ...outcome, name: nameOf(this.#store.pathOf(film)!), key: this.#keyOf(film) };
   }
 
   async #readImport(): Promise<ImportResult> {
@@ -449,22 +459,21 @@ export class Projects {
     suggestedName: string,
     format: ExportFormat,
     film: number | null,
-  ): Promise<SaveResult | null> {
+  ): Promise<ExportResult | null> {
     const filter = exportFilters[format];
     if (!filter) throw new Error('Unknown format');
     const path = await this.#askWhere(join(this.#exportsFor(film), `${safeFileName(suggestedName)}.${filter.extensions[0]}`), filter);
     if (!path) return null;
     try {
       await safeWrite(path, contents);
-      return { kind: 'saved', at: Date.now(), name: basename(path), changedElsewhere: false };
+      return { kind: 'saved', name: basename(path) };
     } catch {
-      const message = "The file couldn't be saved there. If it's open in another app, close it first.";
-      return { kind: 'problem', reason: 'failed', message, isSafe: true };
+      return { kind: 'problem', message: "The file couldn't be saved there. If it's open in another app, close it first." };
     }
   }
 
   /** Puts several files in a folder you choose. Any name that's taken gets a number, so nothing's ever replaced. */
-  async #saveExports(files: ExportFile[], format: ExportFormat, film: number | null): Promise<SaveResult | null> {
+  async #saveExports(files: ExportFile[], format: ExportFormat, film: number | null): Promise<ExportResult | null> {
     const ending = exportFilters[format]?.extensions[0];
     if (!ending) throw new Error('Unknown format');
     const { filePaths } = await dialog.showOpenDialog(this.getWindow()!, {
@@ -476,10 +485,9 @@ export class Projects {
     if (!folder) return null;
     try {
       for (const { name, contents } of files) await safeWrite(await freePath(folder, safeFileName(name), ending), contents);
-      return { kind: 'saved', at: Date.now(), name: basename(folder), changedElsewhere: false };
+      return { kind: 'saved', name: basename(folder) };
     } catch {
-      const message = 'Some of the files couldn’t be saved there. Check there’s enough space, or try another folder.';
-      return { kind: 'problem', reason: 'failed', message, isSafe: true };
+      return { kind: 'problem', message: 'Some of the files couldn’t be saved there. Check there’s enough space, or try another folder.' };
     }
   }
 

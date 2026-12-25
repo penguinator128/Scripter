@@ -204,7 +204,7 @@ button.main:hover:not(:disabled) {
 .home .advice p {
   color: var(--quiet-text);
 }
-.home .advice button {
+.home .advice > button {
   display: block;
   margin-top: 0.8rem;
 }
@@ -269,6 +269,7 @@ button.main:hover:not(:disabled) {
   color: var(--quiet-text);
 }
 .home-archived,
+.home-elsewhere,
 .home-problems {
   margin-top: 2rem;
 }
@@ -1231,6 +1232,166 @@ input.project-name {
   height: 2.2rem;
   border-color: var(--problem);
   color: var(--problem);
+}
+
+/* Google Drive */
+
+.drive-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.2rem;
+  padding: 0 0.6rem;
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+button.drive-badge {
+  border-color: transparent;
+}
+.drive-badge .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.drive-badge[data-status='attention'] {
+  border-color: var(--problem);
+  color: var(--problem);
+}
+.drive-badge[data-status='here'] {
+  opacity: 0.7;
+}
+.card-drive {
+  display: inline-block;
+  margin-left: 0.7rem;
+  vertical-align: -0.35rem;
+}
+.card-drive .icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.card-drive[data-status='attention'] {
+  color: var(--problem);
+}
+.signing-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--quiet-text);
+}
+.drive-troubles li {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0.6rem 0;
+}
+.drive-troubles li + li {
+  border-top: 1px solid var(--divider);
+}
+.drive-troubles span {
+  flex: 1;
+  color: var(--quiet-text);
+}
+.drive-troubles button {
+  flex: none;
+}
+.home-elsewhere li {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0.7rem 0.4rem;
+  border-bottom: 1px solid var(--divider);
+}
+.home-elsewhere li > span {
+  flex: 1;
+}
+.home-elsewhere small {
+  display: block;
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.drive-person {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.drive-person small {
+  display: block;
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  background: var(--button);
+  color: var(--button-text);
+  font-weight: 600;
+}
+
+/* Two versions of a film, to choose from */
+
+.dialog.versions {
+  width: 150rem;
+  height: 100rem;
+  gap: 1rem;
+}
+.versions-wait {
+  flex: 1;
+}
+.versions-choices,
+.versions-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+}
+.versions-choices > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.versions-choices small {
+  display: block;
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.versions-choices .tag {
+  margin-left: 0.7rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--button);
+  color: var(--button-text);
+  font-size: var(--small);
+}
+.versions-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+}
+.versions-tools .steps > span {
+  min-width: 13rem;
+}
+.versions-others {
+  flex: 1 1 30rem;
+  color: var(--quiet-text);
+}
+.versions-others b {
+  color: var(--text);
+  font-weight: 600;
+}
+.versions-pages {
+  flex: 1;
+  min-height: 0;
+}
+.versions-pages > section {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--divider);
 }
 
 .tool-row {
@@ -4653,6 +4814,7 @@ legend {
   border-top: 1px solid var(--divider);
 }
 .popup-menu p {
+  max-width: 34rem;
   padding: 0.3rem 1rem;
   color: var(--quiet-text);
 }
@@ -4750,6 +4912,9 @@ legend {
 /* Room for all of the answers next to each other. */
 .dialog.small:has(footer > button:nth-of-type(3)) {
   width: 42rem;
+}
+.dialog.small:has(footer > button:nth-of-type(4)) {
+  width: 54rem;
 }
 .dialog.wide {
   width: 100rem;

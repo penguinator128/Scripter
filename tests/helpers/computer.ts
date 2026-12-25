@@ -6,7 +6,7 @@ import type { DriveState, FilmInDrive } from '../../src/shared/drive/state';
 import { DriveSync } from '../../src/shared/drive/sync';
 import { lookInside, packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, newFilm, readIndex, scriptIn, writeIndex } from '../../src/shared/film/film';
-import { indexPart } from '../../src/shared/film/parts';
+import { indexPart, scriptPart } from '../../src/shared/film/parts';
 import type { PretendGoogle } from './google';
 import { script } from './script';
 
@@ -111,7 +111,18 @@ export class Computer {
     this.write(name, words);
     const { bytes } = this.files.get(this.open!)!;
     const { id, revision } = lookInside(bytes);
-    this.sync.saved(id, revision, bytes.length, true);
+    this.sync.saved({ id, key: this.open!, revision, size: bytes.length }, true);
+  }
+
+  /** Changes some words in a film, and leaves the rest of it just as it was. */
+  rewrite(name: string, before: string, after: string): void {
+    const file = this.files.get(this.#keyOf(name)!)!;
+    const parts = unpackFilm(file.bytes);
+    const index = readIndex(parts);
+    const script = scriptPart(index.open);
+    const words = new TextDecoder().decode(parts[script]).replace(before, after);
+    const revision = `${this.device.replace(/\W/g, '')}${this.#clock++}`;
+    file.bytes = packFilm({ ...parts, [script]: new TextEncoder().encode(words), [indexPart]: writeIndex({ ...index, revision, editedAt: Date.now() }) });
   }
 
   rename(from: string, to: string): void {
@@ -132,9 +143,9 @@ export class Computer {
 
   /** Closes the film that's open. */
   close(): void {
-    const { id } = lookInside(this.files.get(this.open!)!.bytes);
+    const key = this.open!;
     this.open = null;
-    this.sync.hurry(id);
+    this.sync.hurry(key);
   }
 
   /** What the window does at a good moment, when there's a newer version of the film that's open. */

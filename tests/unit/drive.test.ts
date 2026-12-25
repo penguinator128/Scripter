@@ -5,6 +5,7 @@ import { GoogleDrive } from '../../src/shared/drive/google-drive';
 import { DriveError } from '../../src/shared/drive/problems';
 import { lookInside, packFilm, unpackFilm } from '../../src/shared/film/file';
 import { readIndex } from '../../src/shared/film/film';
+import { scriptPart } from '../../src/shared/film/parts';
 import { Computer, filmFile, fromTheFuture, wordsIn } from '../helpers/computer';
 import { type Asked, PretendGoogle, refusal } from '../helpers/google';
 
@@ -179,11 +180,11 @@ describe('keeping films the same in both places', () => {
     expect(pc.films).toMatchObject({ [name]: words });
   };
 
-  /** The version in Google Drive that a computer shows you when you're choosing. */
+  /** The two versions a computer shows you when you're choosing. */
   const seenBy = async (computer: Computer) => {
     const seen = await computer.sync.look('Boat');
     if (seen.kind === 'problem') throw new Error(seen.message);
-    return { words: wordsIn(packFilm(seen.parts)), version: seen.version };
+    return { here: wordsIn(packFilm(seen.here)), words: wordsIn(packFilm(seen.there)), version: seen.version };
   };
 
   /** The same film changed on both, without either seeing the other's first. The PC finds out. */
@@ -233,7 +234,7 @@ describe('keeping films the same in both places', () => {
     expect(pc.films).toEqual({ Boat: 'Hail. And wind.' });
     expect(inDrive()).toEqual({ 'Boat.scripter': 'Snow.' });
     expect(pc.backups).toEqual(both);
-    expect(await seenBy(pc)).toEqual({ words: 'Snow.', version: trouble.version });
+    expect(await seenBy(pc)).toEqual({ here: 'Hail. And wind.', words: 'Snow.', version: trouble.version });
   });
 
   test('choosing the one here sends it', async () => {
@@ -541,13 +542,14 @@ describe('keeping films the same in both places', () => {
 
   test('a save that only reached the safety copy isn’t called synced', async () => {
     await shared();
-    mac.sync.saved('Boat', 'newer', 100, false);
+    const boat = { id: 'Boat', key: 'Films/Boat', size: 100 };
+    mac.sync.saved({ ...boat, revision: 'newer' }, false);
     expect(mac.film('Boat')?.status).toBe('syncing');
     await mac.sync.sync();
     expect(mac.film('Boat')?.status).toBe('syncing');
     // Moving the cursor saves the film too, without a new version.
     const { revision } = lookInside([...mac.files.values()][0]!.bytes);
-    mac.sync.saved('Boat', revision, 100, true);
+    mac.sync.saved({ ...boat, revision }, true);
     await mac.sync.sync();
     expect(mac.film('Boat')?.status).toBe('synced');
   });
@@ -591,6 +593,31 @@ describe('keeping films the same in both places', () => {
     await mac.sync.sync();
     expect([mac.film('Boat')?.status, mac.film('Boat copy')?.status]).toEqual(['synced', 'copy']);
     expect(inDrive()).toEqual({ 'Boat.scripter': 'Rain.' });
+
+    // Writing in the copy doesn't make the film itself look busy.
+    mac.open = 'Films/Boat copy';
+    mac.type('Still only in the copy.');
+    expect([mac.film('Boat')?.status, mac.film('Boat copy')?.status]).toEqual(['synced', 'copy']);
+    await mac.sync.sync();
+    mac.close();
+    await mac.sync.sync();
+    expect([mac.film('Boat')?.status, mac.film('Boat copy')?.status]).toEqual(['synced', 'copy']);
+    expect(inDrive()).toEqual({ 'Boat.scripter': 'Rain.' });
+  });
+
+  test('a version with something wrong inside it never takes the place of a good one', async () => {
+    await shared();
+    const parts = unpackFilm(filmFile('Boat', 'Hail.', 'broken'));
+    const broken = packFilm({ ...parts, [scriptPart(readIndex(parts).open)]: new TextEncoder().encode('{"type":"doc","content":[{"type":"nonsense"}]}') });
+    const drive = new GoogleDrive({ token: async () => google.token() }, google.fetch);
+    await drive.save({ file: google.films[0]!.id }, { bytes: broken, label: { film: 'Boat', revision: 'broken', editedAt: 9, from: 'Mac' } });
+    await pc.sync.sync();
+    expect(pc.films).toEqual({ Boat: 'Rain.' });
+    expect(pc.film('Boat')).toMatchObject({ status: 'attention', trouble: { kind: 'problem', message: expect.stringMatching(/damaged/) } });
+    // It isn't open here either, so there's nothing to swap in.
+    pc.open = [...pc.files.keys()][0]!;
+    await pc.sync.sync();
+    expect(pc.film('Boat')?.status).toBe('attention');
   });
 
   test('a film from a newer version of the app is left alone, wherever it is', async () => {

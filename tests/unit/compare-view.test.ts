@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { describe, expect, test } from 'vitest';
 import { bringBack, bringBackScene, moveBack } from '../../src/renderer/editor/compare-commands';
 import { type ComparedRow, type ComparedScene, compareScripts } from '../../src/shared/script/compare';
-import { bringBackable, entriesOf } from '../../src/shared/script/compare-view';
+import { bringBackable, entriesOf, placesOf } from '../../src/shared/script/compare-view';
 import { listScenes } from '../../src/shared/script/scenes';
 import { schema, type ScriptSettings } from '../../src/shared/script/schema';
 import { TestEditor } from '../helpers/editor';
@@ -54,6 +54,31 @@ const shed: TestLine[] = [
   ['character', 'ABEL'],
   ['dialogue', 'You found it.'],
 ];
+
+test('each change has a place in both drafts, even when it’s only in one of them', () => {
+  const { older, editor, comparison } = drafts([...kitchen, ...porch, ...shed], [
+    ...shed,
+    ...kitchen.with(1, ['action', 'The kettle sings.']).slice(0, 5),
+    ['action', 'NELL turns it off herself.'],
+  ]);
+  const text = (doc: Node, id: string) => {
+    let found = '';
+    doc.descendants((node) => void (node.attrs.id === id && (found = node.textContent)));
+    return found;
+  };
+  const places = Array.from({ length: comparison.changes }, (_, change) => {
+    const { older: before, newer: after } = placesOf(comparison, change);
+    return [before.map((id) => text(older, id)), after.map((id) => text(editor.doc, id))];
+  });
+  expect(places).toEqual([
+    // The shed's the scene that moved, because it's shorter.
+    [['INT. SHED - NIGHT'], ['INT. SHED - NIGHT']],
+    [['The kettle screams.'], ['The kettle sings.']],
+    [['Nobody does.'], ['NELL turns it off herself.']],
+    // The porch is gone, so it's just after the last thing they share.
+    [['EXT. PORCH - DAY', 'A bike lies on its side.'], ['NELL turns it off herself.']],
+  ]);
+});
 
 describe('what to show', () => {
   const lines = (count: number): TestLine[] => Array.from({ length: count }, (_, index) => ['action', `Step ${index + 1}.`]);

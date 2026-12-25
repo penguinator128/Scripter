@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model';
-import type { SaveResult } from '../shared/bridge';
+import type { FileName, SaveResult } from '../shared/bridge';
 import type { FilmDetails } from '../shared/film/details';
 import {
   type FilmIndex, filmSettingsOf, hasAnything, newScriptEntry, readIndex, type Reading, readPart, scriptIn, type ScriptEntry, type Sight,
@@ -40,6 +40,8 @@ const encode = (text: string) => new TextEncoder().encode(text);
 export class Session {
   /** The film's title. */
   readonly name: Store<string>;
+  /** Stands for its file, the same as on its card on the first screen. */
+  readonly key: Store<string>;
   /** What's in the film, apart from the words. */
   readonly index: Store<FilmIndex>;
   readonly status: Store<SaveStatus>;
@@ -116,7 +118,7 @@ export class Session {
   constructor(
     readonly film: number,
     parts: Parts,
-    fileName: string,
+    file: FileName,
     private readonly preferences: Store<Preferences>,
     status: SaveStatus = null,
   ) {
@@ -128,7 +130,8 @@ export class Session {
         ([part]) => ![indexPart, filmPart, scriptPart(index.open)].includes(part) && !isPicture(part),
       ),
     );
-    this.name = new Store(titleFor(index.title, fileName));
+    this.name = new Store(titleFor(index.title, file.name));
+    this.key = new Store(file.key);
     this.index = new Store(index);
     this.status = new Store(status);
     this.#text = writeScript(doc).text;
@@ -174,6 +177,24 @@ export class Session {
   inspect(what: Inspected): void {
     if (what.kind === 'cursor' && this.inspected.value.kind === 'cursor') return;
     this.inspected.set(what);
+  }
+
+  /** Starts off showing the same things, in the same places, as another version of the film that it's taking over from. */
+  startLike(before: Session): void {
+    const { place } = before.editor;
+    if (this.index.value.scripts.some(({ id }) => id === before.script)) this.openScript(before.script);
+    if (place && this.script === before.script) this.editor.goToPlace(place);
+    this.showBeside(before.index.value.beside);
+    this.inspected.set(before.inspected.value);
+    this.itemView.set(before.itemView.value);
+    this.exporting.set(before.exporting.value);
+    this.castView.set(before.castView.value);
+    this.board.set(before.board.value);
+    this.boardView.set(before.boardView.value);
+    this.following.set(before.following.value);
+    this.outlineZoom.set(before.outlineZoom.value);
+    this.besideShare.set(before.besideShare.value);
+    this.comparing.set(before.comparing.value);
   }
 
   /** Puts the cursor where you were last writing, even if scripts usually open at the start. */
@@ -518,7 +539,7 @@ export class Session {
       this.#savedChanges = changes;
       for (const [name, from] of made) this.#sent.set(name, from);
     }
-    if (result.kind === 'saved') this.#nameIs(result.name);
+    if (result.kind === 'saved') this.#fileIs(result);
     this.status.set(result);
     if (this.#changes !== changes) this.#scheduleSave();
     // The file itself still has to be written, even if you've stopped typing.
@@ -526,9 +547,10 @@ export class Session {
     return result;
   }
 
-  /** Its file has this name now. */
-  #nameIs(fileName: string): void {
-    this.name.set(titleFor(this.index.value.title, fileName));
+  /** What its file is called now. */
+  #fileIs({ name, key }: FileName): void {
+    this.name.set(titleFor(this.index.value.title, name));
+    this.key.set(key);
   }
 
   /** Changes the film's title, and its file's name to match. Gives back a message if it couldn't. */
@@ -536,7 +558,7 @@ export class Session {
     const result = await window.bridge.renameFilm(this.film, title);
     if (result.kind === 'problem') return result.message;
     this.#changeIndex({ title });
-    this.#nameIs(result.name);
+    this.#fileIs(result);
     return null;
   }
 

@@ -10,6 +10,7 @@ import type { Preferences } from '../../src/shared/preferences';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { Parts } from '../../src/shared/film/parts';
+import { PretendGoogle } from './google';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -51,23 +52,42 @@ export interface OpenOptions {
   args?: string[];
   /** Settings to start with, the first time a folder is used. */
   preferences?: Partial<Preferences>;
+  /** Without one, the app has no way to sign in, just like a copy that was built without an ID. */
+  google?: PretendGoogle;
 }
 
 /** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
-export async function start({ folder = newFolder(), args = [], preferences }: OpenOptions): Promise<OpenApp> {
+export async function start({ folder = newFolder(), args = [], preferences, google }: OpenOptions): Promise<OpenApp> {
   const settings = join(folder, 'settings.json');
   if (!existsSync(settings)) {
     mkdirSync(folder, { recursive: true });
     writeFileSync(settings, JSON.stringify({ projectsFolder: projectsFolder({ folder }), ...preferences }));
   }
   const all = [`--user-data-dir=${folder}`, ...args];
+  if (google) all.push(`--google-stand-in=${await google.listen()}`);
   if (!installedCopy) all.unshift('.');
   // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked.
   if (process.platform === 'linux') all.push('--no-sandbox');
   const app = await _electron.launch({ executablePath: installedCopy, args: all });
   const page = await app.firstWindow();
   page.setDefaultTimeout(patience);
+  // Google's page isn't really shown in the web browser. `signIn` visits it instead.
+  if (google) {
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async (page) => void Object.assign(globalThis, { signInPage: page });
+    });
+  }
   return { isWebsite: false, app, page, folder };
+}
+
+/** Signs in to the pretend Google, the way you would in your web browser. */
+export async function signIn(opened: OpenApp, act = () => opened.page.getByRole('button', { name: 'Sign in with Google' }).click()): Promise<void> {
+  const { app, page } = opened;
+  await app.evaluate(() => Object.assign(globalThis, { signInPage: '' }));
+  await act();
+  await page.getByText('Carry on in your web browser…').waitFor();
+  await fetch(await app.evaluate(() => (globalThis as unknown as { signInPage: string }).signInPage));
+  await page.getByText('Signed in as robin@example.com.').waitFor();
 }
 
 /** Opens the website in a new tab. */
@@ -109,6 +129,8 @@ export async function closeApp(opened: OpenApp): Promise<void> {
 
 /** Opens the app with its own empty settings folder, so tests never touch real projects. */
 export const test = base.extend<{
+  /** Somewhere to sign in that's nothing to do with the real one. */
+  google: PretendGoogle;
   openApp: (options?: OpenOptions) => Promise<OpenApp>;
   /** Opens a film's file, and goes to its script unless you'd like to stay on the film's own page. */
   openFile: (path: string, options?: OpenOptions & { staysOnFilmPage?: boolean }) => Promise<OpenApp>;
@@ -127,6 +149,11 @@ export const test = base.extend<{
     },
     { scope: 'worker' },
   ],
+  google: async ({}, use) => {
+    const google = new PretendGoogle();
+    await use(google);
+    await google.stop();
+  },
   openApp: async ({ visitor, baseURL }, use) => {
     if (visitor) {
       const contexts = new Map<string, BrowserContext>();

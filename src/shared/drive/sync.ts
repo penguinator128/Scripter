@@ -1,4 +1,4 @@
-import { FilmFileError, lookInside, packFilm, unpackFilm } from '../film/file';
+import { checkFilm, FilmFileError, lookInside, packFilm, unpackFilm } from '../film/file';
 import { readIndex, separateFilm } from '../film/film';
 import { nextStep, type Step } from './decide';
 import type { DriveFile, FilmLabel, GoogleDrive } from './google-drive';
@@ -90,7 +90,7 @@ export class DriveSync {
   readonly #looked = new Map<string, { head: string; label: FilmLabel | null }>();
   /** Versions in Google Drive that this version of the app can't open. */
   readonly #unreadable = new Map<string, { head: string; message: string }>();
-  /** The newest version of each film that's open, which might not have reached its file. */
+  /** The newest version of each film that's open, by its key. It might not have reached its file. */
   readonly #newest = new Map<string, string>();
   /** Films deleted from both places since the last look began. */
   readonly #deleted = new Set<string>();
@@ -170,12 +170,12 @@ export class DriveSync {
   }
 
   /** A film that's open has been saved. `isInFile` is false when only its safety copy has the newest words. */
-  saved(film: string, revision: string, size: number, isInFile: boolean): void {
+  saved({ id, key, revision, size }: { id: string; key: string; revision: string; size: number }, isInFile: boolean): void {
     if (!this.#state.account) return;
-    this.#newest.set(film, revision);
-    const status = this.#find(film)?.status;
-    if (status === 'off' || this.#notes.films[film]?.revision === revision) return;
-    if (status === 'synced') this.#setFilm(film, { status: 'syncing' });
+    this.#newest.set(key, revision);
+    const status = this.#state.films.find((film) => film.key === key)?.status;
+    if (status === 'off' || status === 'copy' || this.#notes.films[id]?.revision === revision) return;
+    if (status === 'synced') this.#setFilm(id, { status: 'syncing' });
     if (!isInFile) return;
     const [, pause, longest] = pauses.find(([most]) => size < most)!;
     const now = Date.now();
@@ -184,10 +184,10 @@ export class DriveSync {
     this.#syncIn(this.#dueAt - now);
   }
 
-  /** A film's been closed, or something's changed on the first screen, so there's nothing to wait for. */
+  /** The film with that key has been closed, or something's changed on the first screen, so there's nothing to wait for. */
   hurry(closed?: string): void {
     if (closed) this.#newest.delete(closed);
-    if (closed && this.#ready?.here.id === closed) this.#ready = null;
+    if (closed && this.#ready?.here.key === closed) this.#ready = null;
     if (this.#state.account) this.#syncIn(300);
   }
 
@@ -234,15 +234,17 @@ export class DriveSync {
       else notes.choices[film] = false;
       forgetFilm(notes, film);
     });
-    this.hurry(film);
+    this.hurry();
   }
 
-  /** Reads the version in Google Drive of a film that was changed in both places. */
+  /** Reads both versions of a film that was changed in both places. */
   async look(film: string): Promise<LookResult> {
     try {
       return await this.#inTurn(async () => {
-        const { other } = await this.#choosing(film);
-        return { kind: 'read', parts: unpackFilm(await this.#readOther(other)), version: other.head };
+        const { here, other } = await this.#choosing(film);
+        const mine = await this.need.films.read(here);
+        if (!mine) throw new MovedOn();
+        return { kind: 'read', here: unpackFilm(mine), there: unpackFilm(await this.#readOther(other)), version: other.head };
       });
     } catch (error) {
       return { kind: 'problem', message: error instanceof MovedOn ? 'It isn’t different any more.' : this.#explain(error) };
@@ -258,7 +260,8 @@ export class DriveSync {
       if (error instanceof MovedOn) return 'It’s been changed again since then, so have another look before you choose.';
       return this.#explain(error);
     } finally {
-      void this.sync();
+      // The one you chose is about to be swapped into the window, and then it syncs.
+      if (this.#ready?.here.id !== film) void this.sync();
     }
   }
 
@@ -320,11 +323,11 @@ export class DriveSync {
     return this.#other.bytes;
   }
 
-  /** Reads a film from Google Drive, as long as this version of the app can open it. */
+  /** Reads a film from Google Drive, as long as all of it can be opened here. */
   async #fetch(file: DriveFile): Promise<Uint8Array> {
     const bytes = await this.need.drive.read(file);
     try {
-      lookInside(bytes);
+      checkFilm(bytes);
     } catch (error) {
       this.#unreadable.set(file.id, { head: file.head, message: this.#explain(error) });
       throw error;
@@ -334,11 +337,11 @@ export class DriveSync {
 
   /**
    * Swaps in the newer version of the film that's open, now that the window says it's a good moment.
-   * `swap` gives back null if the film's changed since.
+   * `from` is what it was changed on. `swap` gives back null if the film's changed since.
    */
   async take(
     key: string,
-    swap: (newer: { bytes: Uint8Array; version: string; name: string }) => Promise<{ key: string; name: string } | null>,
+    swap: (newer: { bytes: Uint8Array; version: string; name: string; from: string }) => Promise<{ key: string; name: string } | null>,
   ): Promise<boolean> {
     const ready = this.#ready;
     if (ready?.here.key !== key) return false;
@@ -348,9 +351,9 @@ export class DriveSync {
     // If it's been renamed there too, it gets its new name at the same time.
     const isRenamed = note && other.now && other.now.name !== note.nameThere && here.name === note.nameHere;
     const name = isRenamed ? other.now!.name : here.name;
-    const now = await swap({ bytes, version: here.revision, name });
+    const now = await swap({ bytes, version: here.revision, name, from: other.label.from });
     if (now) {
-      this.#newest.delete(here.id);
+      this.#newest.delete(here.key);
       this.#change((notes) => {
         markSame(notes, { ...here, ...now }, other);
         if (isRenamed) Object.assign(notes.films[here.id]!, { nameHere: now.name, nameThere: name });
@@ -519,8 +522,8 @@ export class DriveSync {
   }
 
   /** Whether nothing newer is on its way to a film's file. */
-  #isNewest({ id, revision }: Pick<LocalFilm, 'id' | 'revision'>): boolean {
-    return (this.#newest.get(id) ?? revision) === revision;
+  #isNewest({ key, revision }: Pick<LocalFilm, 'key' | 'revision'>): boolean {
+    return (this.#newest.get(key) ?? revision) === revision;
   }
 
   /** Does whatever's needed to bring one film into step. */
@@ -546,7 +549,7 @@ export class DriveSync {
       case 'upload':
         if (isFull) throw new DriveError('full');
         // You're still writing in it, so it waits for you to pause.
-        if (this.#newest.has(id) && Date.now() < this.#dueAt) return;
+        if (this.#newest.has(here!.key) && Date.now() < this.#dueAt) return;
         return this.#upload(here!, there);
       case 'download': {
         const made = await this.#changing(this.need.films.add(there!.name, await this.#fetch(there!)));
@@ -599,7 +602,7 @@ export class DriveSync {
       if (isNamed) Object.assign(notes.films[id]!, { nameHere: name, nameThere: saved.name });
       if (there) notes.unchecked[id] = { file: saved.id, before: there.head, mine: saved.head };
     });
-    this.#setFilm(id, { status: this.#isNewest({ id, revision: label.revision }) ? 'synced' : 'syncing', trouble: null });
+    this.#setFilm(id, { status: this.#isNewest({ key: here.key, revision: label.revision }) ? 'synced' : 'syncing', trouble: null });
     await this.#checkUpload(here);
     await this.#matchNames(here, saved);
   }
@@ -673,7 +676,7 @@ export class DriveSync {
       this.#setFilm(here.id, { status: 'newer', trouble: null });
     }
     if (result === 'done') {
-      this.#newest.delete(here.id);
+      this.#newest.delete(here.key);
       this.#change((notes) => markSame(notes, here, other));
       this.#set({ changes: this.#state.changes + 1 });
       this.#setFilm(here.id, { status: 'synced', trouble: null });

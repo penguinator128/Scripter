@@ -15,6 +15,7 @@ import { ColumnDialog } from './ColumnDialog';
 import { ChoiceQuestionDialog, MessageDialog, ProgressDialog, QuestionDialog, TextQuestionDialog } from './Dialog';
 import { ExportDialog } from './export/ExportDialog';
 import { DockView } from './DockView';
+import { useIsOnlyHere } from './DriveParts';
 import { FilmPage } from './FilmPage';
 import { formatDay } from './format';
 import { HomeScreen } from './HomeScreen';
@@ -30,6 +31,7 @@ import { StatusBar } from './StatusBar';
 import { TitlePageDialog } from './TitlePageDialog';
 import { Tooltips } from './Tooltips';
 import { TopBar } from './TopBar';
+import { VersionsDialog } from './VersionsDialog';
 import { WorkspaceDialog } from './WorkspaceDialog';
 
 export function Shell({ app }: { app: App }) {
@@ -81,7 +83,7 @@ function Workspace({ app, session }: { app: App; session: Session }) {
   return (
     <div className="workspace">
       {!isFocused && <TopBar app={app} session={session} />}
-      {!isFocused && <CopyReminder app={app} />}
+      {!isFocused && <CopyReminder app={app} session={session} />}
       <DockView app={app} session={session} />
       <StatusBar app={app} session={session} />
       <ScriptMenu app={app} session={session} />
@@ -91,9 +93,10 @@ function Workspace({ app, session }: { app: App; session: Session }) {
 }
 
 /** Browsers can lose what they've kept, so the website suggests keeping a copy somewhere else. */
-function CopyReminder({ app }: { app: App }) {
+function CopyReminder({ app, session }: { app: App; session: Session }) {
   const reminder = useStore(app.copyReminder);
-  if (!reminder) return null;
+  const isOnlyHere = useIsOnlyHere(app, useStore(session.key));
+  if (!reminder || !isOnlyHere) return null;
   const { since } = reminder;
   return (
     <p className="reminder" role="status">
@@ -186,6 +189,8 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
       return session && <CleanupDialog app={app} session={session} pasted={dialog.pasted} onClose={close} />;
     case 'save-workspace':
       return <WorkspaceDialog app={app} onClose={close} />;
+    case 'versions':
+      return <VersionsDialog app={app} film={dialog.film} onClose={close} />;
     case 'restore-backup':
       return <BackupsDialog app={app} session={session} onClose={close} />;
     case 'settings':

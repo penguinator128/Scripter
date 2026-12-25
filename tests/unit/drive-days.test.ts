@@ -81,7 +81,7 @@ class Day {
     if (what < 0.45) {
       write(name, wordsIn(bytes));
       const { id, revision } = lookInside(computer.files.get(key)!.bytes);
-      if (isOpen) computer.sync.saved(id, revision, 100, true);
+      if (isOpen) computer.sync.saved({ id, key, revision, size: 100 }, true);
     } else if (what < 0.5 && !isOpen) {
       say('renames');
       computer.rename(name, `${name}!`);

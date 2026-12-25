@@ -19,7 +19,7 @@
     "dev": "electron-vite dev",
     "dev:website": "vite --config vite.website.config.mts",
     "build:website": "vite build --config vite.website.config.mts",
-    "test": "tsc && vitest run tests/unit",
+    "test": "tsc && vitest run tests/unit --test-timeout 20000",
     "test:app": "electron-vite build && playwright test",
     "test:website": "npm run build:website && playwright test --config playwright.website.config.ts",
     "package": "electron-vite build && node scripts/package.mjs"

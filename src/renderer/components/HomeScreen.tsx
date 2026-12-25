@@ -6,6 +6,7 @@ import { isWebsite } from '../../shared/platform';
 import type { App } from '../app';
 import { useStore } from '../store';
 import { CommandButton, commandTip, tip } from './controls';
+import { CardDrive, FilmsElsewhere, FilmsToSort, HomeDrive, keepChoice, useDrive } from './DriveParts';
 import { formatCount, formatDay, formatDeadline, formatWhen } from './format';
 import { Icon } from './Icon';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
@@ -18,6 +19,7 @@ export function HomeScreen({ app }: { app: App }) {
   const { filmOrder, filmView, pinnedFilms, archivedFilms } = useStore(app.preferences);
   const [search, setSearch] = useState('');
   const { version, advice } = app.info;
+  const isInDrive = Boolean(useDrive(app)?.account);
 
   const { pinned, others, archived, latest } = useMemo(() => {
     const films = home?.films ?? [];
@@ -49,12 +51,14 @@ export function HomeScreen({ app }: { app: App }) {
           <h1>{productName}</h1>
           <span className="quiet">Version {version}</span>
           <span className="spring" />
+          <HomeDrive app={app} />
           <CommandButton app={app} command="settings">
             Settings
           </CommandButton>
         </header>
         {advice && <p className="advice">{advice}</p>}
         <KeptSafe app={app} />
+        <FilmsToSort app={app} />
 
         <div className="home-start">
           <button className="main" onClick={() => app.run('new', 'button')} {...commandTip(app, 'new')}>
@@ -130,6 +134,7 @@ export function HomeScreen({ app }: { app: App }) {
             )}
           </section>
         )}
+        {home && <FilmsElsewhere app={app} />}
         {home && home.problems.length > 0 && (
           <details className="home-problems">
             <summary>{formatCount(home.problems.length, 'file')} couldn’t be read</summary>
@@ -144,7 +149,13 @@ export function HomeScreen({ app }: { app: App }) {
         )}
 
         <footer>
-          {isWebsite && (
+          {isWebsite && isInDrive && (
+            <p>
+              Your films are saved in this browser, and the ones with a cloud are in your Google Drive as well. Any others
+              would go if you cleared your browser’s data, so download a copy of those now and then.
+            </p>
+          )}
+          {isWebsite && !isInDrive && (
             <p>
               Your films are saved in this browser, on this device only. Clearing your browser’s data would delete them,
               and some browsers do that by themselves if you don’t visit for a while. Download a copy now and then to
@@ -227,17 +238,21 @@ function Film({ app, film }: { app: App; film: FilmCard }) {
     event.preventDefault();
     setMenu(at);
   };
+  const keep = keepChoice(app, film);
+  const trouble = app.drive?.filmAt(key);
   const choices: MenuChoice[] = [
     { name: 'Open', run: () => void app.open({ from: 'home', key }) },
     { name: 'Continue Writing', run: () => void app.continueWriting(film) },
     ...(isArchived
       ? []
       : [{ name: isPinned ? 'Unpin' : 'Pin to Top', separate: true, run: () => app.switchFilm('pinnedFilms', film) }]),
+    ...(trouble?.trouble ? [{ name: 'Choose What to Do…', separate: true, run: () => void app.drive!.choose([trouble]) }] : []),
     { name: 'Rename…', separate: isArchived, run: () => void app.renameFilm(film) },
     { name: 'Duplicate', run: () => void app.duplicateFilm(film) },
     ...(isWebsite
       ? []
       : [{ name: app.info.isMac ? 'Show in Finder' : 'Show in File Explorer', run: () => window.bridge.showFilm(key) }]),
+    ...(keep ? [keep] : []),
     { name: isArchived ? 'Take Out of Archived' : 'Archive', separate: true, run: () => app.switchFilm('archivedFilms', film) },
     { name: 'Delete…', run: () => void app.deleteFilm(film) },
   ];
@@ -254,7 +269,10 @@ function Film({ app, film }: { app: App; film: FilmCard }) {
           <small>
             {[scripts.length > 1 && formatCount(scripts.length, 'script'), pages].filter(Boolean).join(' · ')}
           </small>
-          <small>{formatWhen(editedAt)}</small>
+          <small>
+            {formatWhen(editedAt)}
+            <CardDrive app={app} filmKey={key} />
+          </small>
           {(status || deadline || (folder && filmView === 'list')) && (
             <small>{[status, deadline, filmView === 'list' && folder].filter(Boolean).join(' · ')}</small>
           )}

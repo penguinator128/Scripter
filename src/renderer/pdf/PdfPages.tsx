@@ -2,7 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { TextLayer } from 'pdfjs-dist/legacy/build/pdf.min.mjs';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { App } from '../app';
-import { useScrollTogether } from '../scroll-together';
+import { keepPlace, useScrollTogether } from '../scroll-together';
 import { useStore } from '../store';
 import { type OpenPdf, openPdf, whyNot } from './open-pdf';
 
@@ -48,11 +48,15 @@ export default function PdfPages({ app, bytes, name }: { app: App; bytes: Uint8A
   // A point is a 72nd of an inch, and there are 96 of the screen's pixels in one.
   const widest = Math.max(1, ...(file?.sizes ?? []).map(({ width }) => width)) * (96 / 72);
   const scale = Math.max(0.25, Math.min(zoom, (room - 40) / widest)) * (96 / 72);
+  const pages = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (pages.current) keepPlace(desk.current!, () => pages.current!.style.setProperty('--total-scale-factor', String(scale)));
+  }, [file, scale]);
   return (
     <div className="desk reading" ref={desk} tabIndex={0} role="document" aria-label={name}>
       {problem ? <p className="quiet">{problem}</p> : !file && <p className="quiet">Opening the pages…</p>}
       {file && (
-        <div className={darkPage ? 'pages pdf-pages dark' : 'pages pdf-pages'} style={{ '--total-scale-factor': scale } as object}>
+        <div ref={pages} className={darkPage ? 'pages pdf-pages dark' : 'pages pdf-pages'}>
           {file.sizes.map((size, index) => (
             <Page key={index} pdf={file.pdf} number={index + 1} size={size} scale={scale} />
           ))}
@@ -61,6 +65,8 @@ export default function PdfPages({ app, bytes, name }: { app: App; bytes: Uint8A
     </div>
   );
 }
+
+const scaled = (length: number) => `calc(var(--total-scale-factor) * ${length}px)`;
 
 /** One page. It's only drawn while it's on the screen, or about to be, so a long script stays light. */
 function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: number; size: Size; scale: number }) {
@@ -135,7 +141,7 @@ function Page({ pdf, number, size, scale }: { pdf: PDFDocumentProxy; number: num
   }, [isNear, pdf, number]);
 
   return (
-    <section ref={element} className="pdf-page" aria-label={`Page ${number}`} aria-busy={isNear && state === 'waiting'} style={{ width: size.width * scale, height: size.height * scale }}>
+    <section ref={element} className="pdf-page" aria-label={`Page ${number}`} aria-busy={isNear && state === 'waiting'} style={{ width: scaled(size.width), height: scaled(size.height) }}>
       <div ref={picture} aria-hidden="true" />
       <div ref={words} className="pdf-words" />
       {state === 'broken' && <p className="quiet">This page couldn’t be drawn, but the rest of the file’s fine.</p>}

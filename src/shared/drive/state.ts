@@ -68,7 +68,7 @@ export const signedOut: DriveState = {
  */
 export type Settled = 'here' | 'there' | 'both' | 'put-back' | 'keep-here' | 'remove-here';
 
-export type LookResult = { kind: 'read'; parts: Parts; version: string } | { kind: 'problem'; message: string };
+export type LookResult = { kind: 'read'; here: Parts; there: Parts; version: string } | { kind: 'problem'; message: string };
 
 /** What the window can ask for. The desktop app and the website each have their own way of doing it. */
 export interface DriveBridge {
@@ -85,7 +85,7 @@ export interface DriveBridge {
   wake(): void;
   /** Keeps a film in Google Drive from now on, or only on this device. */
   keep(film: string, isOn: boolean): Promise<void>;
-  /** The version in Google Drive of a film that was changed in both places. */
+  /** Both versions of a film that was changed in both places. */
   look(film: string): Promise<LookResult>;
   /** Your answer about a film, and which version in Google Drive you saw. Gives back a message if it couldn't be done. */
   settle(film: string, answer: Settled, version?: string): Promise<string | null>;

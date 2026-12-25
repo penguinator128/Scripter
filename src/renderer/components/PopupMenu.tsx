@@ -81,7 +81,13 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);
   useEffect(() => {
-    if (isFocused) (element.current!.querySelector<HTMLElement>(':scope > [aria-checked=true]') ?? element.current!).focus();
+    if (!isFocused) return;
+    const before = document.activeElement as HTMLElement | null;
+    (element.current!.querySelector<HTMLElement>(':scope > [aria-checked=true]') ?? element.current!).focus();
+    // Once it's gone you can carry on typing where you were, unless what you chose has moved you somewhere else.
+    return () => {
+      if (document.activeElement === document.body && before?.isConnected) before.focus({ preventScroll: true });
+    };
   }, [element, isFocused]);
 
   const buttons = () => [...element.current!.querySelectorAll<HTMLButtonElement>(':scope > button:enabled')];

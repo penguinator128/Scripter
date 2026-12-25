@@ -5,8 +5,10 @@ import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { tip } from '../controls';
 import { Dialog } from '../Dialog';
+import { useDrive } from '../DriveParts';
 import { Icon } from '../Icon';
 import { aboutSection } from './about';
+import { accountSection } from './account';
 import { appearanceSection } from './appearance';
 import { filesSection } from './files';
 import { type Group, type Row, type Scope, type Section, SettingRow } from './rows';
@@ -24,7 +26,8 @@ const scopes: Record<Scope, { name: string; hint: string }> = {
 export function SettingsDialog(props: { app: App; session: Session | null; section?: string; onClose: () => void }) {
   const { app, session, onClose } = props;
   const preferences = useStore(app.preferences);
-  const [chosen, setChosen] = useState(props.section ?? lastSection);
+  const drive = useDrive(app);
+  const [chosen, setChosen] = useState(() => (lastSection = props.section ?? lastSection));
   const [search, setSearch] = useState('');
   const [undo, setUndo] = useState<{ section: string; before: Partial<Preferences> } | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -35,6 +38,7 @@ export function SettingsDialog(props: { app: App; session: Session | null; secti
     appearanceSection(details),
     writingSection(details),
     filesSection(details),
+    ...(drive ? [accountSection(details, drive)] : []),
     topBarSection(details),
     shortcutsSection(details),
     aboutSection(details),

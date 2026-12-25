@@ -82,8 +82,14 @@ export type OpenSource =
   /** On the website, your answer when the film in a file is here already. */
   | { from: 'chosen-file'; as: 'here' | 'separate' };
 
+/** What a film's file is called, and the key its card has. */
+export interface FileName {
+  name: string;
+  key: string;
+}
+
 export type OpenResult =
-  | { kind: 'opened'; film: number; parts: Parts; name: string; isRecovered: boolean; note?: string }
+  | ({ kind: 'opened'; film: number; parts: Parts; isRecovered: boolean; note?: string } & FileName)
   | { kind: 'cancelled' }
   /** On the website, the film in the file is here already, with newer changes. */
   | { kind: 'newer-here'; name: string; savedAt: number }
@@ -104,10 +110,12 @@ export interface ExportFile {
 
 export type SaveResult =
   /** `newId` is there when it's now a film of its own, separate from the one it was saved from. */
-  | { kind: 'saved'; at: number; name: string; changedElsewhere: boolean; newId?: string }
+  | ({ kind: 'saved'; at: number; changedElsewhere: boolean; newId?: string } & FileName)
   /** Only the safety copy was written. The file itself comes a little later. */
   | { kind: 'kept'; at: number }
   | { kind: 'problem'; reason: 'no-file' | 'missing' | 'failed'; message: string; isSafe: boolean };
+
+export type ExportResult = { kind: 'saved'; name: string } | { kind: 'problem'; message: string };
 
 export type UpdateAnswer =
   /** The page with new versions has opened, outside the app. */
@@ -131,13 +139,13 @@ export interface Bridge {
   /** Reads another film without opening it, by its own ID. */
   lookAtFilm(id: string): Promise<{ kind: 'read'; name: string; parts: Parts } | { kind: 'problem'; message: string }>;
   /** Makes a new film in your projects folder. `isNew` means it can go again if it's left blank. */
-  createFilm(parts: Parts, name: string, isNew: boolean): Promise<{ film: number; name: string; result: SaveResult }>;
+  createFilm(parts: Parts, name: string, isNew: boolean): Promise<{ film: number; result: SaveResult } & FileName>;
   openFilm(source: OpenSource): Promise<OpenResult>;
   /** Saves what's changed. Without `isFull`, only the safety copy is written, which is quicker. */
   save(film: number, change: FilmChange, isFull: boolean): Promise<SaveResult>;
   /** Asks where to save. Null means you changed your mind. */
   saveAs(film: number, change: FilmChange, suggestedName: string): Promise<SaveResult | null>;
-  renameFilm(film: number, name: string): Promise<{ kind: 'renamed'; name: string } | { kind: 'problem'; message: string }>;
+  renameFilm(film: number, name: string): Promise<({ kind: 'renamed' } & FileName) | { kind: 'problem'; message: string }>;
   closeFilm(film: number, isBlank: boolean): Promise<void>;
   listBackups(): Promise<CopyInfo[]>;
   /** Keeps a safety copy right now, before a big change. */
@@ -146,9 +154,9 @@ export interface Bridge {
   /** Asks for a script from another app, and gives back the file just as it is. */
   readImport(): Promise<ImportResult>;
   /** Asks where to put a copy in another format. Null means you changed your mind. */
-  saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat, film: number | null): Promise<SaveResult | null>;
+  saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat, film: number | null): Promise<ExportResult | null>;
   /** Puts several in a folder you choose, without replacing anything that's there. The website downloads them together. */
-  saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat, film: number | null): Promise<SaveResult | null>;
+  saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat, film: number | null): Promise<ExportResult | null>;
   changePreferences(change: Partial<Preferences>): Promise<void>;
   getPlaces(): Promise<Places>;
   /** Asks which folder to use from now on. The answer is false if you changed your mind. */

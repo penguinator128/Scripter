@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import { flushSync } from 'react-dom';
 import { description, productName } from '../../package.json';
 import { coloursFor, lookOf } from '../shared/appearance';
-import type { FilmAction, FilmCard, Home, OpenSource, StartInfo } from '../shared/bridge';
+import type { FilmAction, FilmCard, Home, OpenResult, OpenSource, StartInfo } from '../shared/bridge';
 import { type CheckKind, checkKinds } from '../shared/checks';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { exportScript, type ScriptFormat } from '../shared/convert';
@@ -32,6 +32,7 @@ import {
   omitScene,
   restoreScene,
 } from './editor/scene-commands';
+import { DriveView } from './drive';
 import { formatDay } from './components/format';
 import { roomBeside } from './components/page-parts';
 import { restoreOriginal } from './editor/cleanup-commands';
@@ -44,7 +45,7 @@ import type { Pasted } from './editor/script-editor';
 import { type ElementChoices, type ExportPart, withPart } from './export/contents';
 import type { ExportTab } from './components/export/ExportDialog';
 import { type Brought, chooseImport, type ImportPlace, type ToCheck, turnIntoScript } from './importing';
-import { keepPlaces } from './scroll-together';
+import { beside } from './scroll-together';
 import type { Inspected } from './inspected';
 import { isInFilm } from './components/passed-on';
 import { isTextField, stepField, watchFields } from './field-history';
@@ -70,7 +71,9 @@ export type Dialog =
   | { kind: 'side-by-side'; first?: Sight; second?: Sight }
   | ({ kind: 'check-import' } & ToCheck)
   | { kind: 'progress'; title: string; page: Store<number>; pages: number; onClose: () => void }
-  | { kind: 'message'; title: string; text: string }
+  | { kind: 'message'; title: string; text: string; isFromSettings?: boolean }
+  /** A film that was changed in two places, to choose which one to carry on with. */
+  | { kind: 'versions'; film: string; isFromSettings?: boolean }
   | ({ kind: 'question' } & Question)
   | ({ kind: 'choice-question' } & ChoiceQuestion)
   | ({ kind: 'text-question' } & TextQuestion);
@@ -156,6 +159,8 @@ export class App {
   readonly copyReminder = new Store<{ since: number | null } | null>(null);
   /** A film that was open when the app stopped, and didn't open by itself this time. */
   readonly interrupted: Store<string | null>;
+  /** Google Drive. Null until the app has an ID for signing in, and then nothing about it is shown. */
+  readonly drive: DriveView | null;
 
   #lastRun = { command: '' as Command | '', source: '', at: 0 };
   #lastMenu = '';
@@ -180,6 +185,7 @@ export class App {
     this.interrupted = new Store(info.interrupted && !info.interrupted.isAutomatic ? info.interrupted.name : null);
     this.#followed = this.preferences.value;
     this.shortcuts.set(shortcutsWith(preferences.shortcuts));
+    this.drive = window.bridge.drive && info.drive && new DriveView(this, window.bridge.drive, info.drive);
     this.#showLook();
     this.#systemDark.addEventListener('change', () => {
       this.#showLook();
@@ -222,7 +228,7 @@ export class App {
   }
 
   async start(): Promise<void> {
-    await this.#refreshHome();
+    await this.refreshHome();
     await this.open({ from: 'outside' });
     const { interrupted } = this.info;
     if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' }, { view: rememberedView() });
@@ -230,7 +236,7 @@ export class App {
     this.#updateMenu();
   }
 
-  async #refreshHome(): Promise<void> {
+  async refreshHome(): Promise<void> {
     this.home.set(await window.bridge.getHome());
   }
 
@@ -262,7 +268,7 @@ export class App {
   /** Gives a new film its own file straight away, so there's nothing to remember to save. */
   async #create(parts: Parts, name: string, isNew: boolean): Promise<void> {
     const made = await window.bridge.createFilm(parts, name, isNew);
-    await this.#show(new Session(made.film, parts, made.name, this.preferences, made.result), 'film');
+    await this.#show(new Session(made.film, parts, made, this.preferences, made.result), 'film');
     if (made.result.kind === 'problem') this.say(made.result.message);
   }
 
@@ -401,25 +407,61 @@ export class App {
       // Opening the last film is only a convenience, so if it's gone, the first screen is fine.
       if (result.kind === 'problem' && source.from !== 'last') this.#explainOpening(result.message);
       if (result.kind !== 'opened') return;
-      const { film, parts, name, isRecovered } = result;
-      let session: Session;
-      try {
-        session = new Session(film, parts, name, this.preferences);
-      } catch {
-        await window.bridge.closeFilm(film, false);
-        return this.#explainOpening('Part of this project is damaged, so it can’t be opened safely.');
-      }
+      const session = await this.#sessionFor(result);
+      if (!session) return;
       const wasWriting = ['interrupted', 'recovery', 'last'].includes(source.from);
       if (how.isContinuing) session.goToPlace();
       await this.#show(session, how.view ?? (wasWriting ? 'script' : 'film'));
       if (result.note) this.say(result.note);
-      if (!isRecovered) return;
+      if (!result.isRecovered) return;
       // Puts anything that only reached the safety copy back into the film's own file.
       session.keepSafe();
-      this.say(`${productName} stopped suddenly last time, so here’s “${name}” just as you left it.`);
+      this.say(`${productName} stopped suddenly last time, so here’s “${result.name}” just as you left it.`);
     } finally {
       this.#isOpening = false;
-      await this.#refreshHome();
+      await this.refreshHome();
+    }
+  }
+
+  /** Null when part of the film is damaged, once that's been explained. */
+  async #sessionFor(opened: OpenResult & { kind: 'opened' }): Promise<Session | null> {
+    try {
+      return new Session(opened.film, opened.parts, opened, this.preferences);
+    } catch {
+      await window.bridge.closeFilm(opened.film, false);
+      this.#explainOpening('Part of this project is damaged, so it can’t be opened safely.');
+      return null;
+    }
+  }
+
+  /**
+   * Swaps in the newer version of the film that's open, from Google Drive, with everything else just as
+   * it was. The version from before goes to Backups. False if it couldn't be done just now.
+   */
+  async takeNewer(note?: string): Promise<boolean> {
+    const before = this.session.value;
+    if (!before || this.#isOpening || this.#isLeaving) return false;
+    this.#isOpening = true;
+    const isWriting = before.editor.view.hasFocus();
+    const { topLine } = before.editor;
+    // Nothing you type or click can go astray while they're swapped, which only takes a moment.
+    document.body.inert = true;
+    try {
+      await before.save();
+      const result = await window.bridge.openFilm({ from: 'drive', film: before.film });
+      if (result.kind !== 'opened') return false;
+      const session = await this.#sessionFor(result);
+      if (!session) return false;
+      session.startLike(before);
+      await this.#use(session);
+      if (topLine) session.editor.keepTopLine(topLine);
+      this.say(note ?? result.note ?? '');
+      return true;
+    } finally {
+      document.body.inert = false;
+      this.#isOpening = false;
+      if (isWriting) this.session.value?.editor.focus();
+      await this.refreshHome();
     }
   }
 
@@ -428,14 +470,19 @@ export class App {
   }
 
   async #show(session: Session, view: 'film' | 'script'): Promise<void> {
-    const before = this.session.value;
-    this.#stopWatchingFilm();
     this.isFinding.set(false);
     this.isFocused.set(false);
     this.dialog.set(null);
     this.interrupted.set(null);
     this.view.set(view);
     if (session.index.value.beside.length === 0 || !groupWith(this.preferences.value.dock, 'beside')) this.#putPanelsBack();
+    await this.#use(session);
+  }
+
+  /** Puts a film in the window, in place of the one before. */
+  async #use(session: Session): Promise<void> {
+    const before = this.session.value;
+    this.#stopWatchingFilm();
     this.session.set(session);
     session.onRoughPaste = (pasted) => this.dialog.set({ kind: 'cleanup', pasted });
     const updateTitle = () => window.bridge.setTitle(session.name.value);
@@ -494,7 +541,7 @@ export class App {
     window.bridge.setTitle(productName);
     await session.close();
     forgetPictures();
-    await this.#refreshHome();
+    await this.refreshHome();
   }
 
   // The scripts in a film
@@ -597,7 +644,7 @@ export class App {
     const panel = (['beside', 'compare'] as const).find((one) => groupWith(dock, one));
     if (!panel) return this.run('side-by-side', 'button');
     const isTogether = groupWith(dock, panel)!.tabs.includes('script');
-    keepPlaces(() => {
+    beside.keepPlaces(() => {
       if (isTogether) session.showBeside(session.index.value.beside.toReversed());
       else this.changeDock((now) => swapPanels(now, 'script', panel));
     });
@@ -665,22 +712,30 @@ export class App {
 
   async deleteFilm(film: FilmCard): Promise<void> {
     const bin = this.info.isMac ? 'the Bin' : 'the Recycle Bin';
+    const isInDrive = this.drive?.isKept(film.key) ?? false;
+    const text = isWebsite
+      ? 'It goes from this browser. Its last version stays in Backups for a while, in case you want it back.'
+      : `Its file goes to ${bin}, so you can still get it back from there.`;
     const answer = await this.ask({
       title: `Delete “${film.name}”?`,
-      text: isWebsite
-        ? 'It goes from this browser. Its last version stays in Backups for a while, in case you want it back.'
-        : `Its file goes to ${bin}, so you can still get it back from there.`,
-      choices: [['cancel', 'Cancel'], ['delete', isWebsite ? 'Delete' : `Move to ${this.info.isMac ? 'Bin' : 'Recycle Bin'}`]],
+      text: isInDrive ? `${text} It’s in your Google Drive too, where it can stay for your other devices.` : text,
+      choices: [
+        ['cancel', 'Cancel'],
+        ...(isInDrive ? [['everywhere', 'Delete Everywhere'] satisfies [string, string]] : []),
+        ['here', isInDrive ? 'Delete Only Here' : isWebsite ? 'Delete' : `Move to ${this.info.isMac ? 'Bin' : 'Recycle Bin'}`],
+      ],
       onCancel: 'cancel',
     });
-    if (answer !== 'delete' || !(await this.#changeFilm(film, { kind: 'delete', isEverywhere: false }))) return;
-    this.say(isWebsite ? `Deleted “${film.name}”. Its last version is in Backups.` : `“${film.name}” is in ${bin}.`);
+    const isEverywhere = answer === 'everywhere';
+    if (answer === 'cancel' || !(await this.#changeFilm(film, { kind: 'delete', isEverywhere }))) return;
+    const said = isWebsite ? `Deleted “${film.name}”. Its last version is in Backups.` : `“${film.name}” is in ${bin}.`;
+    this.say(!isInDrive ? said : isEverywhere ? `${said} The one in Google Drive goes to its bin.` : `${said} It’s still in Google Drive.`);
   }
 
   async #changeFilm({ key }: FilmCard, action: FilmAction): Promise<boolean> {
     const problem = await window.bridge.changeFilm(key, action);
     if (problem) this.dialog.set({ kind: 'message', title: 'That didn’t work', text: problem });
-    await this.#refreshHome();
+    await this.refreshHome();
     return problem === null;
   }
 
@@ -773,7 +828,7 @@ export class App {
       this.copyReminder.set(null);
       this.say(`Downloaded a copy of “${result.name}”. Keep it somewhere safe.`);
     }
-    await this.#refreshHome();
+    await this.refreshHome();
     return result?.kind === 'saved';
   }
 
@@ -800,7 +855,7 @@ export class App {
     if (!session || !name.trim() || name.trim() === session.name.value) return;
     const problem = await session.rename(name);
     if (problem) this.dialog.set({ kind: 'message', title: 'It kept its old name', text: problem });
-    await this.#refreshHome();
+    await this.refreshHome();
   }
 
   async restoreBackup(key: string, isThisProject: boolean): Promise<void> {
@@ -1123,6 +1178,8 @@ export class App {
   }
 
   #run(command: Command): void {
+    // Another version of the film is being swapped in.
+    if (document.body.inert) return;
     if (command === 'new') return void this.newFilm();
     if (command === 'open') return void this.open({ from: 'dialog' });
     if (command === 'import') return void this.importScript();

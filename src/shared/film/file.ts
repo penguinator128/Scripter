@@ -3,7 +3,7 @@ import { productName } from '../../../package.json';
 import { newId } from '../id';
 import type { Revision } from '../script/schema';
 import { upgradeTitlePage } from '../script/title-page';
-import { fileFormat, fileVersion, type FilmIndex, newFilm, newScriptEntry, readIndex, writeIndex } from './film';
+import { fileFormat, fileVersion, type FilmIndex, newFilm, newScriptEntry, readFilmSettings, readIndex, readPart, writeIndex } from './film';
 import { indexPart, isBig, type Parts, pictureName, readDataAddress, readJson, scriptPart, writeJson } from './parts';
 
 /** A problem worth showing, in plain English. */
@@ -45,6 +45,17 @@ const oldRevision = (parts: Parts) => `old${summaryOf(parts[indexPart]!)}`;
 export function unpackFilm(bytes: Uint8Array): Parts {
   const { parts, data } = unzip(bytes, false);
   return isOld(data) ? fromOneScript(data, oldRevision(parts)) : parts;
+}
+
+/** Reads everything in a film, to be sure that all of it can be opened. */
+export function checkFilm(bytes: Uint8Array): void {
+  const parts = unpackFilm(bytes);
+  try {
+    readFilmSettings(parts);
+    for (const { id } of readIndex(parts).scripts) readPart(parts, scriptPart(id));
+  } catch {
+    throw new FilmFileError('Part of this project is damaged, so it can’t be opened safely.');
+  }
 }
 
 /** Which film is in a file, and which version of it, without reading the rest. */

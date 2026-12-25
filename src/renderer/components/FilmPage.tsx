@@ -11,6 +11,7 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { readPicture, unreadable } from '../title-art';
 import { CommandButton, commandTip, tip } from './controls';
+import { FilmDrive } from './DriveParts';
 import { formatCount, formatDate, formatWhen } from './format';
 import { Icon } from './Icon';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
@@ -37,6 +38,7 @@ export function FilmPage({ app, session }: Props) {
       <header className="title-row">
         <BackButton app={app} label="Home" command="home" />
         <SaveState app={app} session={session} />
+        <FilmDrive app={app} session={session} />
         <span className="spring" />
         <CommandButton app={app} command="settings" />
       </header>

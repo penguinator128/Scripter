@@ -79,6 +79,12 @@ export interface ScriptMenu {
   suggestions: string[] | null;
 }
 
+/** A line, and how far under the top of the desk it is, in pixels. */
+export interface TopLine {
+  id: string;
+  down: number;
+}
+
 interface EditorOptions {
   doc: Node;
   /** Read each time it's needed, so changing a setting works straight away. */
@@ -345,6 +351,29 @@ export class ScriptEditor {
     const line = this.view.nodeDOM($head.before());
     if (line instanceof HTMLElement) line.scrollIntoView({ block: 'center' });
     return true;
+  }
+
+  /** The line at the top of what's in view, and how far down it is. Null when the script isn't showing. */
+  get topLine(): TopLine | null {
+    const desk = this.view.dom.closest('.desk');
+    if (!desk?.clientHeight) return null;
+    const { left, width } = this.view.dom.getBoundingClientRect();
+    const { top } = desk.getBoundingClientRect();
+    const found = this.view.posAtCoords({ left: left + width / 2, top: top + 20 });
+    if (!found) return null;
+    const $at = this.doc.resolve(found.pos);
+    const pos = $at.depth > 0 ? $at.before() : $at.pos;
+    const id = this.doc.nodeAt(pos)?.attrs.id;
+    const element = this.view.nodeDOM(pos);
+    return id && element instanceof HTMLElement ? { id, down: element.getBoundingClientRect().top - top } : null;
+  }
+
+  /** Scrolls until that line's the same way down again. */
+  keepTopLine({ id, down }: TopLine): void {
+    const desk = this.view.dom.closest('.desk');
+    const found = this.#find(id);
+    const element = found && this.view.nodeDOM(found.pos);
+    if (desk && element instanceof HTMLElement) desk.scrollTop += element.getBoundingClientRect().top - desk.getBoundingClientRect().top - down;
   }
 
   #scrollToSelection(block: ScrollLogicalPosition = 'start'): void {

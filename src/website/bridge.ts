@@ -1,7 +1,7 @@
 import { zipSync } from 'fflate';
 import { homepage, productName, version } from '../../package.json';
 import type {
-  Bridge, CopyInfo, ExportFile, ExportFormat, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
+  Bridge, CopyInfo, ExportFile, ExportFormat, ExportResult, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
   UpdateAnswer,
 } from '../shared/bridge';
 import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
@@ -29,6 +29,7 @@ interface OpenFilm {
 }
 
 const day = 24 * 60 * 60 * 1000;
+const fileNameOf = ({ id, name }: FilmRecord) => ({ name, key: id });
 const exportTypes: Record<ExportFormat, string> = {
   pdf: 'application/pdf',
   csv: 'text/csv',
@@ -149,7 +150,7 @@ export class BrowserBridge implements Bridge {
     const open = await this.#add(parts, name, isNew);
     void navigator.storage?.persist?.().catch(() => {});
     const film = this.#open(open);
-    return { film, name: open.record.name, result: await this.#write(open) };
+    return { film, ...fileNameOf(open.record), result: await this.#write(open) };
   }
 
   async openFilm(source: OpenSource): Promise<OpenResult> {
@@ -218,14 +219,14 @@ export class BrowserBridge implements Bridge {
   async renameFilm(film: number, name: string) {
     const open = this.#films.get(film)!;
     const wanted = safeFileName(name);
-    if (wanted === open.record.name) return { kind: 'renamed' as const, name: wanted };
+    if (wanted === open.record.name) return { kind: 'renamed' as const, ...fileNameOf(open.record) };
     if (await this.#isTaken(wanted, open.record.id)) {
       return { kind: 'problem' as const, message: `There’s already a film called “${wanted}” in this browser.` };
     }
     open.record = { ...open.record, name: wanted, isNew: false };
     try {
       await this.#kept.write(open.record, {}, []);
-      return { kind: 'renamed' as const, name: wanted };
+      return { kind: 'renamed' as const, ...fileNameOf(open.record) };
     } catch (error) {
       return { kind: 'problem' as const, message: explain(error) };
     }
@@ -272,20 +273,20 @@ export class BrowserBridge implements Bridge {
     }
   }
 
-  async saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat): Promise<SaveResult> {
+  async saveExport(contents: Uint8Array, suggestedName: string, format: ExportFormat): Promise<ExportResult> {
     const name = `${safeFileName(suggestedName)}.${format}`;
     download(contents, name, exportTypes[format]);
-    return { kind: 'saved', at: Date.now(), name, changedElsewhere: false };
+    return { kind: 'saved', name };
   }
 
   /** Browsers don't like several downloads at once, so they come in one zip file. */
-  async saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat): Promise<SaveResult> {
+  async saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat): Promise<ExportResult> {
     const names = differentNames(files.map(({ name }) => safeFileName(name)));
     // PDFs are already as small as they'll go.
     const packed = zipSync(Object.fromEntries(files.map(({ contents }, index) => [`${names[index]}.${format}`, contents])), { level: 0 });
     const name = `${safeFileName(suggestedName)}.zip`;
     download(packed, name, 'application/zip');
-    return { kind: 'saved', at: Date.now(), name, changedElsewhere: false };
+    return { kind: 'saved', name };
   }
 
   // The window
@@ -430,7 +431,7 @@ export class BrowserBridge implements Bridge {
       open.release();
       return { kind: 'problem', message: saved.message };
     }
-    return { kind: 'opened', film: this.#open(open), parts, name: open.record.name, isRecovered: false };
+    return { kind: 'opened', film: this.#open(open), parts, ...fileNameOf(open.record), isRecovered: false };
   }
 
   async #openHere(id: string, tries = 0): Promise<OpenResult> {
@@ -446,7 +447,7 @@ export class BrowserBridge implements Bridge {
     const film = this.#open(open, tries);
     // If it stays open for a while, opening it by itself again after a reload is safe.
     if (tries > 0) setTimeout(() => tabNote.read()?.id === id && tabNote.write({ id, tries: 0 }), 20_000);
-    return { kind: 'opened', film, parts, name: record.name, isRecovered: false };
+    return { kind: 'opened', film, parts, ...fileNameOf(record), isRecovered: false };
   }
 
   /** A film with a new ID, so it and the one it came from never get in each other's way. */
@@ -505,7 +506,7 @@ export class BrowserBridge implements Bridge {
       open.lastBackup = at;
       void this.#library!.tidy(backupLimits(this.#preferences)).catch(() => {});
     }
-    return { kind: 'saved', at, name: record.name, changedElsewhere: false };
+    return { kind: 'saved', at, ...fileNameOf(record), changedElsewhere: false };
   }
 
   async #isTaken(name: string, exceptId: string): Promise<boolean> {

@@ -34,7 +34,7 @@ export function filesSection({ app, preferences, change }: Details): Section {
             words: 'folder location storage browser',
             isHidden: !isWebsite,
             isWide: true,
-            control: <InThisBrowser />,
+            control: <InThisBrowser isInDrive={Boolean(app.drive?.state.value.account)} />,
           },
           {
             name: 'When Scripter opens',
@@ -192,11 +192,11 @@ function Folder({ name }: { name: Exclude<FolderName, 'backups'> }) {
   );
 }
 
-function InThisBrowser() {
+function InThisBrowser({ isInDrive }: { isInDrive: boolean }) {
   const [places] = usePlaces();
   return (
     <p className="quiet">
-      In this browser, on this device only
+      {isInDrive ? 'In this browser, and in your Google Drive if you keep them there' : 'In this browser, on this device only'}
       {places?.used ? `. The website is using about ${formatSize(places.used)}` : ''}. File › Download a Copy puts a film in
       a file you can keep anywhere, or open in the desktop app.
     </p>

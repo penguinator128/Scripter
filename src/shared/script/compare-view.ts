@@ -69,6 +69,32 @@ export function entriesOf({ scenes }: Comparison, isEverything = false): Entry[]
   return entries;
 }
 
+/**
+ * The lines a change is about in each script, by ID. When it's only in one of them, the other one has
+ * the last line above it that they share.
+ */
+export function placesOf({ scenes }: Comparison, change: number): { older: string[]; newer: string[] } {
+  const above: { older: string[]; newer: string[] } = { older: [], newer: [] };
+  for (const { rows, change: move, older, newer } of scenes) {
+    if (move === change && older && newer) return { older: [older.id], newer: [newer.id] };
+    if (!rows.some((row) => row.change === change)) {
+      for (const { kind, line, partner } of rows) {
+        if (kind !== 'removed') above.newer = [line.id];
+        if (kind !== 'added') above.older = [(kind === 'same' ? partner! : line).id];
+      }
+      continue;
+    }
+    const lines = (kind: ComparedRow['kind']) => rows.filter((row) => row.change === change && row.kind === kind).map(({ line }) => line.id);
+    const [removed, added] = [lines('removed'), lines('added')];
+    const last = rows.slice(0, rows.findIndex((row) => row.change === change)).findLast(({ kind }) => kind === 'same');
+    return {
+      older: removed.length > 0 ? removed : last ? [last.partner!.id] : above.older,
+      newer: added.length > 0 ? added : last ? [last.line.id] : above.newer,
+    };
+  }
+  return above;
+}
+
 /** Whether anything about the line itself has changed, not only which side of the page it's on. */
 const isRewritten = ({ line, partner, pieces }: ComparedRow) =>
   partner !== null && (pieces.some(({ isChanged }) => isChanged) || line.type !== partner.type || line.tones.join() !== partner.tones.join() || partner.text !== line.text);

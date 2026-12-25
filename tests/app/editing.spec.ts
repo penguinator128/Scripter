@@ -292,3 +292,19 @@ test('the icon for the line you are on is lit, and clicking one changes the line
   await page.keyboard.press('Enter');
   await expect(page.locator('.line').nth(1)).toHaveAttribute('data-type', 'transition');
 });
+
+test('you can carry on typing after choosing something from a menu, or closing it', async ({ openFile }) => {
+  const opened = await openFile(makeProject('Menus', script([['action', 'One']])));
+  const { page } = opened;
+  await goToRowEnd(opened);
+  await page.getByRole('button', { name: 'Text size, 100%' }).click();
+  await page.getByRole('menuitemradio', { name: '125%' }).click();
+  await expect(page.getByRole('button', { name: 'Text size, 125%' })).toBeVisible();
+  await page.keyboard.type(' two');
+  await page.getByRole('button', { name: 'Text size, 125%' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.type(' three');
+  await expect(page.getByText('One two three')).toBeVisible();
+});
