@@ -29,6 +29,8 @@ export interface FilmInDrive {
    * film that's synced already. "newer" is open, and there's a newer version ready to swap in.
    */
   status: DriveStatus | 'off' | 'copy' | 'away' | 'newer';
+  /** Whether there's a version of it in Google Drive already, even if it isn't the newest. */
+  isThere: boolean;
   trouble: FilmTrouble | null;
 }
 
@@ -44,7 +46,7 @@ export interface FilmElsewhere {
 export interface DriveState {
   /** Who's signed in. Null when nobody is. */
   account: DriveAccount | null;
-  /** Waiting for you to finish signing in, in your web browser. */
+  /** Waiting for you to finish signing in, on Google's page. */
   isSigningIn: boolean;
   status: DriveStatus;
   /** What's stopping all of it, if something is. */

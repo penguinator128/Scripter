@@ -64,7 +64,7 @@ class Mac {
 
   async signIn(): Promise<this> {
     await mkdir(this.projects, { recursive: true });
-    await this.sync.signedIn(() => {});
+    await this.sync.signedIn(google.account, () => {});
     await this.sync.sync();
     return this;
   }

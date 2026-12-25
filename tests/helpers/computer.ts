@@ -80,7 +80,7 @@ export class Computer {
 
   /** Signs in, and waits for the first look at both places. */
   async signIn(): Promise<this> {
-    await this.sync.signedIn(() => {});
+    await this.sync.signedIn(this.google.account, () => {});
     await this.sync.sync();
     return this;
   }
@@ -138,7 +138,7 @@ export class Computer {
     const { bytes } = this.files.get(key)!;
     this.bin.push({ name, words: wordsIn(bytes) });
     this.files.delete(key);
-    this.sync.removed(lookInside(bytes).id, isEverywhere);
+    this.sync.removed({ id: lookInside(bytes).id, key }, isEverywhere);
   }
 
   /** Closes the film that's open. */

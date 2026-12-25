@@ -16,6 +16,11 @@ const messages = {
 
 export type DriveProblem = keyof typeof messages;
 
+/** You closed Google's page, pressed Cancel, or said no. That isn't a problem, so nothing's said about it. */
+export class ChangedMind extends Error {}
+
+export const signInFailed = 'Google couldn’t finish signing you in. Try once more, and if it happens again, wait a little while.';
+
 export class DriveError extends Error {
   constructor(
     readonly kind: DriveProblem,

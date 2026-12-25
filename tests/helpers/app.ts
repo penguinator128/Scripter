@@ -10,7 +10,9 @@ import type { Preferences } from '../../src/shared/preferences';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { Parts } from '../../src/shared/film/parts';
+import { websiteWithGoogle } from './addresses';
 import { PretendGoogle } from './google';
+import { pretendInBrowser } from './google-in-browser';
 
 // GitHub sets APP_PATH to test a copy that's been downloaded and installed.
 // Without it, these tests open the version built from this folder.
@@ -80,13 +82,20 @@ export async function start({ folder = newFolder(), args = [], preferences, goog
   return { isWebsite: false, app, page, folder };
 }
 
-/** Signs in to the pretend Google, the way you would in your web browser. */
+/** Signs in to the pretend Google: in a window of its own on the website, and in your web browser from the desktop app. */
 export async function signIn(opened: OpenApp, act = () => opened.page.getByRole('button', { name: 'Sign in with Google' }).click()): Promise<void> {
-  const { app, page } = opened;
-  await app.evaluate(() => Object.assign(globalThis, { signInPage: '' }));
-  await act();
-  await page.getByText('Carry on in your web browser…').waitFor();
-  await fetch(await app.evaluate(() => (globalThis as unknown as { signInPage: string }).signInPage));
+  const { isWebsite, page } = opened;
+  if (isWebsite) {
+    const opening = page.waitForEvent('popup');
+    await act();
+    await (await opening).getByRole('button', { name: 'Continue' }).click();
+  } else {
+    const { app } = opened;
+    await app.evaluate(() => Object.assign(globalThis, { signInPage: '' }));
+    await act();
+    await page.getByText('Carry on in your web browser…').waitFor();
+    await fetch(await app.evaluate(() => (globalThis as unknown as { signInPage: string }).signInPage));
+  }
   await page.getByText('Signed in as robin@example.com.').waitFor();
 }
 
@@ -157,9 +166,14 @@ export const test = base.extend<{
   openApp: async ({ visitor, baseURL }, use) => {
     if (visitor) {
       const contexts = new Map<string, BrowserContext>();
-      await use(async ({ folder = newFolder(), preferences } = {}) => {
+      await use(async ({ folder = newFolder(), preferences, google } = {}) => {
         const isFirst = !contexts.has(folder);
-        if (isFirst) contexts.set(folder, await visitor.newContext({ baseURL, viewport: { width: 1320, height: 860 } }));
+        if (isFirst) {
+          const site = google ? websiteWithGoogle.address : baseURL;
+          const context = await visitor.newContext({ baseURL: site, viewport: { width: 1320, height: 860 } });
+          contexts.set(folder, context);
+          if (google) await pretendInBrowser(context, google);
+        }
         return visit(contexts.get(folder)!, folder, isFirst ? preferences : undefined);
       });
       for (const context of contexts.values()) await context.close();

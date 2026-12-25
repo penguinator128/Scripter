@@ -55,6 +55,8 @@ export class DriveView {
     for (const kind of ['keydown', 'input', 'pointerdown', 'pointerup', 'wheel', 'touchmove', 'dragover']) {
       document.addEventListener(kind, touched, { capture: true, passive: true });
     }
+    // The website's just been opened again by Google's page, so this finishes signing in.
+    if (isWebsite && start.isSigningIn) void this.signIn();
   }
 
   // How it's going
@@ -63,10 +65,22 @@ export class DriveView {
     return this.state.value.films.find((film) => film.key === key) ?? null;
   }
 
-  /** Whether a film's in Google Drive as well as here. */
+  /** Whether a film's kept the same here and in Google Drive. */
   isKept(key: string): boolean {
     const film = this.filmAt(key);
     return film !== null && !['off', 'copy', 'away'].includes(film.status) && film.trouble?.kind !== 'deleted';
+  }
+
+  /** Whether there's a version of a film in Google Drive, even if it isn't the newest. */
+  isThere(key: string): boolean {
+    const film = this.filmAt(key);
+    return film !== null && film.isThere && film.status !== 'copy';
+  }
+
+  /** Whether Google has to be asked again who you are, before anything can sync. */
+  get needsSignIn(): boolean {
+    const { problem } = this.state.value;
+    return problem !== null && signInProblems.has(problem.kind);
   }
 
   /** How all your films are going. Null when nobody's signed in. */
@@ -116,7 +130,7 @@ export class DriveView {
 
   #badgeForAll(): Badge {
     const { status, problem } = this.state.value;
-    return this.#badge(status, problem!.message, signInProblems.has(problem!.kind) ? { name: 'Sign In Again', run: () => void this.signIn() } : null);
+    return this.#badge(status, problem!.message, this.needsSignIn ? { name: 'Sign In Again', run: () => void this.signIn() } : null);
   }
 
   #badgeForFilm(film: FilmInDrive): Badge {
@@ -167,9 +181,12 @@ export class DriveView {
   // What you can do
 
   async signIn(): Promise<void> {
+    // The website sometimes has to leave this page for Google's. There's no waiting for this first,
+    // because browsers only let a window open straight after a click.
+    void this.app.session.value?.save();
     const message = await this.bridge.signIn();
-    const { account, problem } = this.state.value;
-    const isIn = account !== null && !(problem && signInProblems.has(problem.kind));
+    const { account } = this.state.value;
+    const isIn = account !== null && !this.needsSignIn;
     if (message) {
       const isFromSettings = this.app.dialog.value?.kind === 'settings';
       this.app.dialog.set({ kind: 'message', title: isIn ? 'You’re signed in' : 'That didn’t work', text: message, isFromSettings });
@@ -183,6 +200,7 @@ export class DriveView {
 
   /** What you've just written goes too. */
   async syncNow(): Promise<void> {
+    if (this.needsSignIn) return this.signIn();
     await this.app.session.value?.save();
     await this.bridge.sync();
   }

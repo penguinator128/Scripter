@@ -1,7 +1,7 @@
 import { checkFilm, FilmFileError, lookInside, packFilm, unpackFilm } from '../film/file';
 import { readIndex, separateFilm } from '../film/film';
 import { nextStep, type Step } from './decide';
-import type { DriveFile, FilmLabel, GoogleDrive } from './google-drive';
+import type { DriveAccount, DriveFile, FilmLabel, GoogleDrive } from './google-drive';
 import type { LocalFilm, LocalFilms } from './local-films';
 import { type AccountNotes, forgetFilm, type MemoryStore, noNotes, noteFilm } from './memory';
 import { DriveError, type DriveProblem } from './problems';
@@ -124,11 +124,10 @@ export class DriveSync {
     this.#set({ isSigningIn });
   }
 
-  /** Someone's just signed in. `change` makes theirs the account that's used, once nothing's using the one before. */
-  async signedIn(change: () => void | Promise<void>): Promise<void> {
+  /** Someone's just signed in. `change` makes theirs the sign-in that's used, once nothing's using the one before. */
+  async signedIn(account: DriveAccount, change: () => void): Promise<void> {
     await this.#inTurn(async () => {
-      await change();
-      const account = await this.need.drive.account();
+      change();
       this.need.memory.change((memory) => {
         if (memory.account?.id !== account.id) memory.lastSynced = null;
         memory.account = account;
@@ -224,8 +223,10 @@ export class DriveSync {
   }
 
   /** You've deleted a film here, and maybe from Google Drive as well. */
-  removed(film: string, isEverywhere: boolean): void {
+  removed({ id: film, key }: { id: string; key: string }, isEverywhere: boolean): void {
     if (!this.#state.account) return;
+    // Another copy of a film that's still here has nothing to do with the one in Google Drive.
+    if (this.#state.films.some((one) => one.key === key && one.status === 'copy')) return this.hurry();
     if (isEverywhere) this.#deleted.add(film);
     this.#change((notes) => {
       const file = notes.films[film]?.file;
@@ -383,6 +384,7 @@ export class DriveSync {
     let isFull = false;
     let isUnfinished = false;
     try {
+      if (this.#state.films.length === 0) await this.#showKnown();
       const entries = await this.#findAll();
       if (hasLeft()) return;
       this.#hasLooked = true;
@@ -481,34 +483,48 @@ export class DriveSync {
     return { step: nextStep({ here, there: there && { file: there.id, revision: there.label!.revision }, note, isKept }), problem: null };
   }
 
+  /** Until Google Drive can be reached, shows how each film was doing last time. */
+  async #showKnown(): Promise<void> {
+    const { films: notes } = this.#notes;
+    const films = (await this.#pairUp()).flatMap((entry) => {
+      const { id, here, step } = entry;
+      const note = notes[id];
+      const isSame = here !== null && note?.revision === here.revision && this.#isNewest(here);
+      return this.#describe(entry, Boolean(note), step === 'leave' ? 'off' : isSame ? 'synced' : 'syncing');
+    });
+    this.#set({ films });
+  }
+
   /** Shows how each film's going, before any of them move. */
   #show(entries: Entry[]): void {
-    const films: FilmInDrive[] = [];
-    const elsewhere: FilmElsewhere[] = [];
-    const coming = entries.filter(({ step }) => step === 'download').length;
-    for (const { id, here, there, step, copies, problem } of entries) {
-      if (!here) {
-        if (there && step === 'leave') elsewhere.push({ id, name: there.name, editedAt: there.label!.editedAt, problem });
-        continue;
-      }
-      const { key, name } = here;
-      const isSame = step === 'same' || step === 'note';
+    const films = entries.flatMap((entry) => {
+      const { id, here, there, step, problem } = entry;
+      const isThere = there !== null;
+      if (problem) return this.#describe(entry, isThere, 'attention', { kind: 'problem', message: problem });
+      if (step === 'leave') return this.#describe(entry, isThere, 'off');
+      if (step === 'same' || step === 'note') return this.#describe(entry, isThere, here && this.#isNewest(here) ? 'synced' : 'syncing');
+      // Something that needed you still does, until it's been looked at again.
       const before = this.#find(id);
-      const now = ((): Pick<FilmInDrive, 'status' | 'trouble'> => {
-        if (here.isAway) return { status: 'away', trouble: null };
-        if (problem) return { status: 'attention', trouble: { kind: 'problem', message: problem } };
-        if (step === 'leave') return { status: 'off', trouble: null };
-        if (isSame) return { status: this.#isNewest(here) ? 'synced' : 'syncing', trouble: null };
-        // Something that needed you still does, until it's been looked at again.
-        if (before?.status === 'attention' || before?.status === 'newer') return before;
-        return { status: 'syncing', trouble: null };
-      })();
-      films.push({ id, key, name, status: now.status, trouble: now.trouble });
-      for (const copy of copies) films.push({ id, key: copy.key, name: copy.name, status: 'copy', trouble: null });
-    }
+      const isWaiting = before?.status === 'attention' || before?.status === 'newer';
+      return isWaiting ? this.#describe(entry, isThere, before.status, before.trouble) : this.#describe(entry, isThere, 'syncing');
+    });
+    const elsewhere = entries.flatMap(({ id, here, there, step, problem }): FilmElsewhere[] =>
+      !here && there && step === 'leave' ? [{ id, name: there.name, editedAt: there.label!.editedAt, problem }] : [],
+    );
+    const coming = entries.filter(({ step }) => step === 'download').length;
     // It's been reached, so whatever was wrong isn't now. Only sending something shows whether it's still full.
     const { problem } = this.#state;
     this.#set({ films, elsewhere, coming, problem: problem?.kind === 'full' ? problem : null });
+  }
+
+  /** A film that's here, and any copies of it, ready to show. */
+  #describe({ id, here, copies }: Entry, isThere: boolean, status: FilmInDrive['status'], trouble: FilmInDrive['trouble'] = null): FilmInDrive[] {
+    if (!here) return [];
+    const film: FilmInDrive = { id, key: here.key, name: here.name, isThere, status, trouble };
+    return [
+      here.isAway ? { ...film, status: 'away', trouble: null } : film,
+      ...copies.map(({ key, name }): FilmInDrive => ({ id, key, name, isThere, status: 'copy', trouble: null })),
+    ];
   }
 
   #showProblem({ id, here, there }: Entry, message: string): void {
@@ -555,7 +571,7 @@ export class DriveSync {
         const made = await this.#changing(this.need.films.add(there!.name, await this.#fetch(there!)));
         this.#change((notes) => noteFilm(notes, id, made, there!, there!.label!.revision));
         const { films, coming } = this.#state;
-        return this.#set({ films: [...films, { id, ...made, status: 'synced', trouble: null }], coming: Math.max(0, coming - 1) });
+        return this.#set({ films: [...films, { id, ...made, isThere: true, status: 'synced', trouble: null }], coming: Math.max(0, coming - 1) });
       }
       case 'replace': {
         const isReady = this.#ready?.here.id === id && this.#ready.other.head === there!.head;
@@ -567,7 +583,7 @@ export class DriveSync {
       case 'conflict':
         return this.#askAbout(here!, this.#otherOf({ id, there }));
       case 'deleted':
-        return this.#setFilm(id, { status: 'attention', trouble: { kind: 'deleted' } });
+        return this.#setFilm(id, { isThere: false, status: 'attention', trouble: { kind: 'deleted' } });
     }
   }
 
@@ -602,7 +618,7 @@ export class DriveSync {
       if (isNamed) Object.assign(notes.films[id]!, { nameHere: name, nameThere: saved.name });
       if (there) notes.unchecked[id] = { file: saved.id, before: there.head, mine: saved.head };
     });
-    this.#setFilm(id, { status: this.#isNewest({ key: here.key, revision: label.revision }) ? 'synced' : 'syncing', trouble: null });
+    this.#setFilm(id, { isThere: true, status: this.#isNewest({ key: here.key, revision: label.revision }) ? 'synced' : 'syncing', trouble: null });
     await this.#checkUpload(here);
     await this.#matchNames(here, saved);
   }

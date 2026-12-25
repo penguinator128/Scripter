@@ -5,19 +5,26 @@ import type {
   UpdateAnswer,
 } from '../shared/bridge';
 import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
+import { swappedIn } from '../shared/drive/words';
 import { backupLimits } from '../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../shared/film/file';
-import { readIndex, writeIndex } from '../shared/film/film';
+import { readIndex, separateFilm, writeIndex } from '../shared/film/film';
 import { differentNames, extension, filmName, safeFileName, titleFor } from '../shared/film/names';
-import { applyChange, type FilmChange, indexPart, isBig, type Parts } from '../shared/film/parts';
-import { summaryOf } from '../shared/film/summary';
+import { applyChange, type FilmChange, indexPart, type Parts, sizeOf } from '../shared/film/parts';
 import { newId } from '../shared/id';
 import type { Preferences } from '../shared/preferences';
+import { BrowserDrive } from './drive';
+import { explain } from './explain';
 import { download, pickFile, readFile } from './files';
+import { detailsOf } from './films-here';
+import { GoogleSignIn } from './google';
 import { type FilmRecord, Library } from './library';
 import { claimFilm } from './locks';
 import { changeSettings, readSettings } from './settings';
 import { clearNote, notedFilms, noteUnsaved, readNote } from './unsaved';
+
+/** What Google knows the website by, from the settings it was built with. Blank when there isn't one, and then there's no Google Drive. */
+declare const __GOOGLE_ID__: string;
 
 interface OpenFilm {
   record: FilmRecord;
@@ -26,10 +33,14 @@ interface OpenFilm {
   stored: Parts;
   lastBackup: number;
   release: () => void;
+  /** A newer version has taken over from this one, so anything this one still saves only goes to Backups. */
+  isReplaced?: boolean;
 }
 
 const day = 24 * 60 * 60 * 1000;
 const fileNameOf = ({ id, name }: FilmRecord) => ({ name, key: id });
+const gone = 'That film isn’t in this browser any more.';
+const taken = (name: string) => `There’s already a film called “${name}” in this browser.`;
 const exportTypes: Record<ExportFormat, string> = {
   pdf: 'application/pdf',
   csv: 'text/csv',
@@ -49,15 +60,31 @@ export class BrowserBridge implements Bridge {
   #dropped: File | null = null;
   /** A file whose film is here already, while you're asked which one you'd like. */
   #chosen: { parts: Parts; name: string } | null = null;
-  readonly drive = null;
+  /** What's being saved right now. */
+  readonly #writing = new Set<Promise<unknown>>();
+  #queue: Promise<unknown> = Promise.resolve();
+  /** Made straight away, because it reads what Google's page has brought back from the address. */
+  readonly #google = __GOOGLE_ID__ ? new GoogleSignIn(__GOOGLE_ID__) : null;
+  /** There from the start, once the website has an ID and somewhere to keep films. */
+  drive: BrowserDrive | null = null;
 
   async start(): Promise<StartInfo> {
     let advice: string | null = null;
     try {
       this.#library = await Library.open();
-      await this.#recoverUnsaved();
+      // The one this tab had open is about to be opened again, and gets its last words back then.
+      await this.#recoverUnsaved(tabNote.read()?.id);
       await this.#removeBlank();
-      void this.#library.tidy(backupLimits(this.#preferences)).catch(() => {});
+      void this.#tidy();
+      if (__GOOGLE_ID__) this.drive = new BrowserDrive(this.#google!, this.#library, {
+        inTurn: (work) => this.#inTurn(work),
+        isOpen: (id) => this.#isOpen(id),
+        recover: () => this.#inTurn(() => this.#recoverUnsaved()),
+        tidy: () => this.#tidy(),
+        saving: async () => {
+          while (this.#writing.size > 0) await Promise.allSettled(this.#writing);
+        },
+      });
     } catch {
       advice = `This browser isn’t letting ${productName} save anything. Check that it allows this website to store data, then reload the page.`;
     }
@@ -69,7 +96,7 @@ export class BrowserBridge implements Bridge {
       preferences: this.#preferences,
       advice,
       interrupted: film ? { name: film.name, isAutomatic: !open.tries } : null,
-      drive: null,
+      drive: this.drive?.state ?? null,
     };
   }
 
@@ -96,35 +123,41 @@ export class BrowserBridge implements Bridge {
 
   /** Renames, duplicates or deletes a film from the first screen. */
   async changeFilm(id: string, action: FilmAction): Promise<string | null> {
+    try {
+      return await this.#inTurn(() => this.#changeFilm(id, action));
+    } catch (error) {
+      return explain(error);
+    }
+  }
+
+  async #changeFilm(id: string, action: FilmAction): Promise<string | null> {
     // A film that's open in another tab is that tab's to change.
     const release = await claimFilm(id, 0);
     if (!release) return 'That film is open in another tab or window. Close it there first.';
     try {
-      const record = await this.#kept.film(id);
-      if (!record) return 'That film isn’t in this browser any more.';
-      const parts = await this.#kept.partsOfFilm(record);
+      const found = await this.#kept.read(id);
+      if (!found) return gone;
+      const { record, parts } = found;
       if (action.kind === 'delete') {
-        // Its last version stays with the backups, so it can still come back.
-        await this.#kept.keepBackup(record, parts);
-        await this.#kept.remove(id);
+        await this.#kept.retire(record, parts);
+        this.drive?.syncing.removed({ id, key: id }, action.isEverywhere);
       } else if (action.kind === 'duplicate') {
         const title = `${titleFor(record.index.title, record.name)} copy`;
-        const index = { ...record.index, id: newId(), title };
-        const copy = await this.#add({ ...parts, [indexPart]: writeIndex(index) }, title, false);
+        const copy = await this.#add(separateFilm(parts, title), title, false);
         const saved = await this.#write(copy);
         copy.release();
         if (saved.kind === 'problem') return saved.message;
       } else {
         const title = action.name.trim();
         const name = safeFileName(title);
-        if (await this.#isTaken(name, id)) return `There’s already a film called “${name}” in this browser.`;
-        const index = { ...record.index, title };
+        if (await this.#kept.isTaken(name, id)) return taken(name);
+        // A title that can't all be a file's name has to go to your other devices inside the film.
+        const index = { ...record.index, title, ...(title !== name && { revision: newId() }) };
         const summary = { ...record.summary, title };
         await this.#kept.write({ ...record, name, index, summary, isNew: false }, { [indexPart]: writeIndex(index) }, []);
       }
+      this.drive?.syncing.hurry();
       return null;
-    } catch (error) {
-      return explain(error);
     } finally {
       release();
     }
@@ -134,10 +167,10 @@ export class BrowserBridge implements Bridge {
   showFilm(): void {}
 
   async lookAtFilm(id: string) {
-    const record = await this.#library?.film(id).catch(() => undefined);
-    if (!record) return { kind: 'problem' as const, message: 'That film isn’t in this browser any more.' };
     try {
-      const parts = await this.#kept.partsOfFilm(record);
+      const found = await this.#kept.read(id);
+      if (!found) return { kind: 'problem' as const, message: gone };
+      const { record, parts } = found;
       return { kind: 'read' as const, name: titleFor(record.index.title, record.name), parts };
     } catch (error) {
       return { kind: 'problem' as const, message: explain(error) };
@@ -147,47 +180,55 @@ export class BrowserBridge implements Bridge {
   // Films
 
   async createFilm(parts: Parts, name: string, isNew: boolean) {
-    const open = await this.#add(parts, name, isNew);
     void navigator.storage?.persist?.().catch(() => {});
-    const film = this.#open(open);
-    return { film, ...fileNameOf(open.record), result: await this.#write(open) };
+    const made = await this.#inTurn(async () => {
+      const open = await this.#add(parts, name, isNew);
+      return { film: this.#open(open), ...fileNameOf(open.record), result: await this.#write(open) };
+    });
+    if (!isNew) this.drive?.syncing.hurry();
+    return made;
   }
 
   async openFilm(source: OpenSource): Promise<OpenResult> {
     try {
-      switch (source.from) {
-        case 'home':
-          return await this.#openHere(source.key);
-        case 'recent':
-          return await this.#openHere(this.#listed[source.index]!);
-        case 'last':
-          return this.#listed[0] ? await this.#openHere(this.#listed[0]) : { kind: 'cancelled' };
-        case 'interrupted': {
-          const { id, tries } = tabNote.read()!;
-          return await this.#openHere(id, tries + 1);
-        }
-        case 'backup': {
-          const { copy, parts } = await this.#kept.readBackup(source.key);
-          return await this.#openSeparate(parts, `${copy.projectName} (backup)`);
-        }
-        case 'chosen-file': {
-          const { parts, name } = this.#chosen!;
-          this.#chosen = null;
-          return source.as === 'here' ? await this.#openHere(readIndex(parts).id) : await this.#openSeparate(parts, name);
-        }
-        case 'outside': {
-          const file = this.#dropped;
-          this.#dropped = null;
-          return file ? await this.#openFile(file) : { kind: 'cancelled' };
-        }
-        default: {
-          const file = await pickFile([`.${extension}`]);
-          return file ? await this.#openFile(file) : { kind: 'cancelled' };
-        }
-      }
+      const dropped = this.#dropped;
+      if (source.from === 'outside') this.#dropped = null;
+      const file = source.from === 'outside' ? dropped : source.from === 'dialog' ? await pickFile([`.${extension}`]) : null;
+      const result = await this.#inTurn(() => (file ? this.#openFile(file) : this.#find(source)));
+      // There might be a newer version waiting, from another device.
+      if (result.kind === 'opened' && source.from !== 'drive') this.drive?.syncing.hurry();
+      return result;
     } catch (error) {
       if (source.from === 'interrupted') tabNote.clear();
       return { kind: 'problem', message: explain(error) };
+    }
+  }
+
+  async #find(source: OpenSource): Promise<OpenResult> {
+    switch (source.from) {
+      case 'home':
+        return this.#openHere(source.key);
+      case 'recent':
+        return this.#openHere(this.#listed[source.index]!);
+      case 'last':
+        return this.#listed[0] ? this.#openHere(this.#listed[0]) : { kind: 'cancelled' };
+      case 'interrupted': {
+        const { id, tries } = tabNote.read()!;
+        return this.#openHere(id, tries + 1);
+      }
+      case 'backup': {
+        const { copy, parts } = await this.#kept.readBackup(source.key);
+        return this.#openNew(separateFilm(parts), `${copy.projectName} (backup)`);
+      }
+      case 'chosen-file': {
+        const { parts, name } = this.#chosen!;
+        this.#chosen = null;
+        return source.as === 'here' ? this.#openHere(readIndex(parts).id) : this.#openNew(separateFilm(parts), name);
+      }
+      case 'drive':
+        return this.#takeNewer(source.film);
+      default:
+        return { kind: 'cancelled' };
     }
   }
 
@@ -200,7 +241,10 @@ export class BrowserBridge implements Bridge {
     }
     open.parts = parts;
     open.record = { ...open.record, isNew: false };
-    return this.#write(open);
+    const result = await this.#write(open);
+    const { id, index } = open.record;
+    if (!open.isReplaced) this.drive?.saved({ id, key: id, revision: index.revision, size: sizeOf(parts) }, result.kind === 'saved');
+    return result;
   }
 
   /** On the website, Save As downloads a copy. The film itself stays in this browser. */
@@ -220,12 +264,11 @@ export class BrowserBridge implements Bridge {
     const open = this.#films.get(film)!;
     const wanted = safeFileName(name);
     if (wanted === open.record.name) return { kind: 'renamed' as const, ...fileNameOf(open.record) };
-    if (await this.#isTaken(wanted, open.record.id)) {
-      return { kind: 'problem' as const, message: `There’s already a film called “${wanted}” in this browser.` };
-    }
-    open.record = { ...open.record, name: wanted, isNew: false };
     try {
+      if (await this.#kept.isTaken(wanted, open.record.id)) return { kind: 'problem' as const, message: taken(wanted) };
+      open.record = { ...open.record, name: wanted, isNew: false };
       await this.#kept.write(open.record, {}, []);
+      this.drive?.syncing.hurry();
       return { kind: 'renamed' as const, ...fileNameOf(open.record) };
     } catch (error) {
       return { kind: 'problem' as const, message: explain(error) };
@@ -237,9 +280,11 @@ export class BrowserBridge implements Bridge {
     if (!open) return;
     this.#films.delete(film);
     const { id, isNew } = open.record;
-    const isStillOpen = [...this.#films.values()].some(({ record }) => record.id === id);
-    if (!isStillOpen && tabNote.read()?.id === id) tabNote.clear();
-    if (!isStillOpen && isNew && isBlank) await this.#library?.remove(id).catch(() => {});
+    if (!this.#isOpen(id)) {
+      if (tabNote.read()?.id === id) tabNote.clear();
+      if (isNew && isBlank) await this.#library?.remove(id).catch(() => {});
+      this.drive?.syncing.hurry(id);
+    }
     open.release();
   }
 
@@ -293,9 +338,8 @@ export class BrowserBridge implements Bridge {
 
   async changePreferences(change: Partial<Preferences>): Promise<void> {
     this.#preferences = changeSettings(change);
-    if (change.backupLimitMB || change.backupCount) {
-      await this.#library?.tidy(backupLimits(this.#preferences)).catch(() => {});
-    }
+    if (change.backupLimitMB || change.backupCount) await this.#tidy();
+    if (change.keepInDrive !== undefined) this.drive?.syncing.hurry();
   }
 
   async getPlaces(): Promise<Places> {
@@ -380,7 +424,7 @@ export class BrowserBridge implements Bridge {
     const hide = () => {
       const unsaved = listener();
       const open = unsaved && this.#films.get(unsaved.film);
-      if (open) noteUnsaved(open.record.id, unsaved.change);
+      if (open && !open.isReplaced) noteUnsaved(open.record.id, unsaved.change);
     };
     window.addEventListener('pagehide', () => {
       hide();
@@ -399,29 +443,35 @@ export class BrowserBridge implements Bridge {
     return this.#library;
   }
 
+  /** Opening films, and changing ones that aren't open, happen one at a time, so neither can get in the other's way. */
+  #inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+    const result = this.#queue.then(work);
+    this.#queue = result.catch(() => {});
+    return result;
+  }
+
+  /** Whether this tab has a film open. */
+  #isOpen(id: string): boolean {
+    return [...this.#films.values()].some(({ record }) => record.id === id);
+  }
+
+  #tidy(): Promise<void> {
+    return this.#library?.tidy(backupLimits(this.#preferences)).catch(() => {}) ?? Promise.resolve();
+  }
+
   #open(film: OpenFilm, tries = 0): number {
     this.#films.set(++this.#last, film);
     tabNote.write({ id: film.record.id, tries });
     return this.#last;
   }
 
-  async #add(parts: Parts, name: string, isNew: boolean, copied: FilmRecord['copied'] = null): Promise<OpenFilm> {
-    const index = readIndex(parts);
+  async #add(parts: Parts, wanted: string, isNew: boolean, copied: FilmRecord['copied'] = null): Promise<OpenFilm> {
+    const details = detailsOf(parts);
+    const { id } = details.index;
+    const name = (await this.#library?.freeName(safeFileName(wanted))) ?? safeFileName(wanted);
     const now = Date.now();
-    const record: FilmRecord = {
-      id: index.id,
-      name: await this.#freeName(safeFileName(name)),
-      index,
-      summary: summaryOf(parts, index),
-      createdAt: now,
-      openedAt: now,
-      savedAt: now,
-      pictures: [],
-      isNew,
-      copied,
-    };
-    const release = await claimFilm(index.id);
-    return { record, parts, stored: {}, lastBackup: 0, release: release ?? (() => {}) };
+    const record = { id, name, ...details, createdAt: now, openedAt: now, savedAt: now, isNew, copied };
+    return { record, parts, stored: {}, lastBackup: 0, release: (await claimFilm(id)) ?? (() => {}) };
   }
 
   async #openNew(parts: Parts, name: string, copied: FilmRecord['copied'] = null): Promise<OpenResult> {
@@ -434,25 +484,52 @@ export class BrowserBridge implements Bridge {
     return { kind: 'opened', film: this.#open(open), parts, ...fileNameOf(open.record), isRecovered: false };
   }
 
-  async #openHere(id: string, tries = 0): Promise<OpenResult> {
-    const found = await this.#kept.film(id);
-    if (!found) return { kind: 'problem', message: 'That film isn’t in this browser any more.' };
-    const release = await claimFilm(id);
-    if (!release) {
-      return { kind: 'problem', message: `“${found.name}” is already open in another tab or window. Close it there first.` };
-    }
-    const open = await this.#withUnsaved({ ...found, openedAt: Date.now() }, release);
-    const { record, parts } = open;
-    await this.#kept.write(record, {}, []);
-    const film = this.#open(open, tries);
-    // If it stays open for a while, opening it by itself again after a reload is safe.
-    if (tries > 0) setTimeout(() => tabNote.read()?.id === id && tabNote.write({ id, tries: 0 }), 20_000);
-    return { kind: 'opened', film, parts, ...fileNameOf(record), isRecovered: false };
+  /**
+   * Swaps the newer version from Google Drive into the film that's open, once the one that's there is
+   * with the backups. It comes back as if it had just been opened.
+   */
+  async #takeNewer(film: number): Promise<OpenResult> {
+    const before = this.#films.get(film)!;
+    const { id } = before.record;
+    let result: OpenResult = { kind: 'cancelled' };
+    await this.drive?.syncing.take(id, async ({ bytes, version, name: wanted, from }) => {
+      if (readIndex(before.parts).revision !== version) return null;
+      const parts = unpackFilm(bytes);
+      const details = detailsOf(parts);
+      const name = await this.#kept.freeName(safeFileName(wanted), id);
+      const record = { ...before.record, ...details, name, savedAt: details.index.editedAt || Date.now() };
+      if (!(await this.#kept.replace(record, parts, version))) return null;
+      before.isReplaced = true;
+      clearNote(id, Infinity);
+      void this.#tidy();
+      const open = { record, parts, stored: parts, lastBackup: 0, release: (await claimFilm(id)) ?? (() => {}) };
+      const note = swappedIn(titleFor(record.index.title, name), from);
+      result = { kind: 'opened', film: this.#open(open), parts, ...fileNameOf(record), isRecovered: false, note };
+      return fileNameOf(record);
+    });
+    return result;
   }
 
-  /** A film with a new ID, so it and the one it came from never get in each other's way. */
-  #openSeparate(parts: Parts, name: string): Promise<OpenResult> {
-    return this.#openNew({ ...parts, [indexPart]: writeIndex({ ...readIndex(parts), id: newId() }) }, name);
+  async #openHere(id: string, tries = 0): Promise<OpenResult> {
+    const release = await claimFilm(id);
+    if (!release) {
+      const { name = 'That film' } = (await this.#kept.film(id)) ?? {};
+      return { kind: 'problem', message: `“${name}” is already open in another tab or window. Close it there first.` };
+    }
+    try {
+      const open = await this.#withUnsaved(id, release);
+      if (!open) throw new FilmFileError(gone);
+      open.record = { ...open.record, openedAt: Date.now() };
+      const { record, parts } = open;
+      await this.#kept.write(record, {}, []);
+      const film = this.#open(open, tries);
+      // If it stays open for a while, opening it by itself again after a reload is safe.
+      if (tries > 0) setTimeout(() => tabNote.read()?.id === id && tabNote.write({ id, tries: 0 }), 20_000);
+      return { kind: 'opened', film, parts, ...fileNameOf(record), isRecovered: false };
+    } catch (error) {
+      release();
+      throw error;
+    }
   }
 
   /** Opens a file from this device. If the film's here already, nothing you've written is ever lost. */
@@ -486,60 +563,58 @@ export class BrowserBridge implements Bridge {
   }
 
   async #write(open: OpenFilm): Promise<SaveResult> {
+    const writing = this.#writeNow(open);
+    this.#writing.add(writing);
+    try {
+      return await writing;
+    } finally {
+      this.#writing.delete(writing);
+    }
+  }
+
+  async #writeNow(open: OpenFilm): Promise<SaveResult> {
     const { parts, stored } = open;
     const at = Date.now();
     const changed = Object.fromEntries(Object.entries(parts).filter(([name, bytes]) => stored[name] !== bytes));
     const removed = Object.keys(stored).filter((name) => !(name in parts));
     const isBackupDue = stored[indexPart] !== undefined && at - open.lastBackup >= backupLimits(this.#preferences).every;
-    const index = readIndex(parts);
-    const summary = summaryOf(parts, index);
-    const record = { ...open.record, index, summary, savedAt: at, pictures: Object.keys(parts).filter(isBig) };
+    const details = { ...detailsOf(parts), savedAt: at };
+    const record = { ...open.record, ...details };
     try {
-      await this.#kept.write(record, changed, removed, isBackupDue ? stored : undefined);
+      if (open.isReplaced) await this.#kept.keepBackup(record, parts);
+      else await this.#kept.write(record, changed, removed, isBackupDue ? stored : undefined);
     } catch (error) {
       return { kind: 'problem', reason: 'failed', message: explain(error), isSafe: false };
     }
     open.stored = parts;
-    open.record = { ...open.record, index, summary, savedAt: at, pictures: record.pictures };
-    clearNote(record.id, at);
+    open.record = { ...open.record, ...details };
+    if (!open.isReplaced) clearNote(record.id, at);
     if (isBackupDue) {
       open.lastBackup = at;
-      void this.#library!.tidy(backupLimits(this.#preferences)).catch(() => {});
+      void this.#tidy();
     }
     return { kind: 'saved', at, ...fileNameOf(record), changedElsewhere: false };
   }
 
-  async #isTaken(name: string, exceptId: string): Promise<boolean> {
-    return (await this.#library?.films())?.some((other) => other.name === name && other.id !== exceptId) ?? false;
-  }
-
-  async #freeName(name: string): Promise<string> {
-    const taken = new Set((await this.#library?.films())?.map((film) => film.name));
-    for (let number = 1; ; number++) {
-      const free = number === 1 ? name : `${name} ${number}`;
-      if (!taken.has(free)) return free;
-    }
-  }
-
-  /** Puts back the last words from other tabs that closed before they could save them. */
-  async #recoverUnsaved(): Promise<void> {
-    const mine = tabNote.read()?.id;
+  /** Puts back the last words from tabs that closed before they could save them. */
+  async #recoverUnsaved(except?: string): Promise<void> {
     for (const id of notedFilms()) {
-      if (id === mine) continue;
+      if (id === except || this.#isOpen(id)) continue;
       const release = await claimFilm(id, 0);
       if (!release) continue;
-      const record = await this.#kept.film(id);
-      if (record) await this.#withUnsaved(record, release);
+      await this.#withUnsaved(id, release);
       clearNote(id, Infinity);
       release();
     }
   }
 
-  /** Reads a film, with any words that were noted down as its tab closed. Those are saved now. */
-  async #withUnsaved(record: FilmRecord, release: () => void): Promise<OpenFilm> {
-    const stored = await this.#kept.partsOfFilm(record);
+  /** Reads a film, with any words that were noted down as its tab closed. Those are saved now. Null if it's gone. */
+  async #withUnsaved(id: string, release: () => void): Promise<OpenFilm | null> {
+    const found = await this.#kept.read(id);
+    if (!found) return null;
+    const { record, parts: stored } = found;
     const open: OpenFilm = { record, parts: stored, stored, lastBackup: 0, release };
-    const note = readNote(record.id);
+    const note = readNote(id);
     if (!note || note.at <= record.savedAt) return open;
     const keep = note.change.keep.filter((name) => note.change.parts[name] ?? stored[name]);
     open.parts = applyChange(stored, { ...note.change, keep })!;
@@ -585,14 +660,3 @@ const tabNote = {
     }
   },
 };
-
-function explain(error: unknown): string {
-  if (error instanceof FilmFileError) return error.message;
-  if (error instanceof DOMException && error.name === 'QuotaExceededError') {
-    return 'There’s no room left for this website on your device. Make some space, then try again.';
-  }
-  if (error instanceof DOMException && error.name === 'InvalidStateError') {
-    return `A newer version of ${productName} is open in another tab. Reload this page to carry on.`;
-  }
-  return `That didn’t work (${error instanceof Error ? error.message : error}).`;
-}

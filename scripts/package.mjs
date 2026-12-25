@@ -42,7 +42,7 @@ await build({
     appId: 'io.github.penguinator128.scripter',
     artifactName: `\${productName}-\${version}-${download.fileName}.\${ext}`,
     // The website is built into the same folder, and isn't part of the app.
-    files: ['out/**', '!out/website/**'],
+    files: ['out/**', '!out/website*/**'],
     // Kept as an ordinary file, so it opens in a text editor.
     asarUnpack: ['out/licences.txt'],
     fileAssociations: [

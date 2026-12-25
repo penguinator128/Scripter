@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { ChangedMind, GoogleSignIn, type SignIn } from '../../src/main/google';
-import { DriveError } from '../../src/shared/drive/problems';
+import { GoogleSignIn, type SignIn } from '../../src/main/google';
+import { ChangedMind, DriveError } from '../../src/shared/drive/problems';
 import { appIds, driveScope, type PretendGoogle, PretendGoogle as Google, refusal } from '../helpers/google';
 
 let google: PretendGoogle;

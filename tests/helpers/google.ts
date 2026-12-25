@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { websiteWithGoogle } from './addresses';
 
 // A pretend Google, so signing in and Google Drive can be tried without an account, the internet, or
 // anyone's real files. It only knows the parts the app uses, and it's as fussy about them as Google is.
@@ -89,6 +90,12 @@ export class PretendGoogle {
   #server: Server | null = null;
 
   // For tests
+
+  /** Whoever signs in, the way the app keeps them. */
+  get account(): { id: string; name: string; email: string } {
+    const { permissionId: id, displayName: name, emailAddress: email } = this.person;
+    return { id, name, email };
+  }
 
   /** What's in Google Drive, apart from the bin. */
   get films(): PretendFile[] {
@@ -188,23 +195,37 @@ export class PretendGoogle {
     return this.#drive(asked, url);
   }
 
-  /** Google's page says who you are and what the app wants, then sends you back. This one doesn't wait to be asked. */
+  /** Google's page says who you are and what the app wants, then sends you back. For the desktop app, this one doesn't wait for you. */
   #signInPage(url: URL): Answered {
     const wanted = Object.fromEntries(url.searchParams);
+    if (!wanted.scope?.split(' ').includes(driveScope)) return refusal(400, 'invalid_scope');
+    if (wanted.client_id === appIds.website) return this.#websitePage(wanted);
     const back = new URL(wanted.redirect_uri ?? '');
-    if (!wanted.scope?.split(' ').includes(driveScope) || !wanted.state) return refusal(400, 'invalid_request');
-    if (wanted.response_type === 'code') {
-      const isRight = wanted.client_id === appIds.desktop && wanted.code_challenge_method === 'S256' && back.hostname === '127.0.0.1';
-      if (!isRight || !wanted.code_challenge) return refusal(400, 'invalid_request');
-      const code = newKey();
-      this.#codes.set(code, { challenge: wanted.code_challenge, redirect: wanted.redirect_uri!, client: wanted.client_id! });
-      back.search = String(new URLSearchParams(this.isDenied ? { error: 'access_denied', state: wanted.state } : { code, state: wanted.state, scope: this.scope }));
-    } else {
-      if (wanted.client_id !== appIds.website) return refusal(400, 'invalid_request');
-      const given = { access_token: this.token(), token_type: 'Bearer', expires_in: String(this.lasts), scope: this.scope, state: wanted.state };
-      back.hash = String(new URLSearchParams(this.isDenied ? { error: 'access_denied', state: wanted.state } : given));
-    }
+    const isRight = wanted.client_id === appIds.desktop && wanted.response_type === 'code' && wanted.state && back.hostname === '127.0.0.1';
+    if (!isRight || wanted.code_challenge_method !== 'S256' || !wanted.code_challenge) return refusal(400, 'invalid_request');
+    const code = newKey();
+    this.#codes.set(code, { challenge: wanted.code_challenge, redirect: wanted.redirect_uri!, client: wanted.client_id! });
+    back.search = String(new URLSearchParams(this.isDenied ? { error: 'access_denied', state: wanted.state! } : { code, state: wanted.state!, scope: this.scope }));
     return { status: 302, headers: { location: String(back) }, body: Buffer.from('') };
+  }
+
+  /**
+   * For the website there's a real page, to press Continue or Cancel on. It's in a window of its own,
+   * which passes the answer to the page that opened it, or it's come instead of that page and goes back.
+   */
+  #websitePage({ response_type = '', redirect_uri = '', client_id, state, login_hint }: Record<string, string | undefined>): Answered {
+    const window = /^storagerelay:\/\/http\/localhost:4174\?id=(auth\d+)$/.exec(redirect_uri)?.[1];
+    const isRight = response_type.split(' ').includes('token') && (window || (redirect_uri === `${websiteWithGoogle.address}/` && state));
+    if (!isRight) return refusal(400, 'redirect_uri_mismatch');
+    const given = { access_token: this.token(), token_type: 'Bearer', expires_in: String(this.lasts), scope: this.scope };
+    const answer = (authResult: object) =>
+      window
+        ? `opener.postMessage(${JSON.stringify(JSON.stringify({ params: { id: window, clientId: client_id, type: 'authResult', authResult } }))}, '*'); window.close()`
+        : `location.replace(${JSON.stringify(`${redirect_uri}#${new URLSearchParams({ ...authResult, state: state! })}`)})`;
+    const button = (name: string, act: string) => `<button onclick="${act.replaceAll('"', '&quot;')}">${name}</button>`;
+    const page = `<!doctype html><title>Pretend Google</title><p>${login_hint ?? 'Choose an account'}</p>
+      ${button('Continue', answer(given))} ${button('Cancel', answer({ error: 'access_denied' }))}`;
+    return { status: 200, headers: { 'content-type': 'text/html' }, body: Buffer.from(page) };
   }
 
   #exchange(wanted: URLSearchParams): Answered {

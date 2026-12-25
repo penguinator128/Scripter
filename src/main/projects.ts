@@ -236,7 +236,7 @@ export class Projects {
         const id = this.#shelf.idAt(path);
         // It goes to the Bin, so you can always get it back.
         await shell.trashItem(path);
-        if (id) this.drive?.sync.removed(id, action.isEverywhere);
+        if (id) this.drive?.sync.removed({ id, key }, action.isEverywhere);
         await this.#moved(path, null);
       }
       this.drive?.sync.hurry();

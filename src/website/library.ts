@@ -1,7 +1,7 @@
 import type { CopyInfo } from '../shared/bridge';
 import { type BackupLimits, copiesToRemove } from '../shared/film/backups';
 import type { FilmIndex } from '../shared/film/film';
-import { isBig, type Parts } from '../shared/film/parts';
+import { isBig, type Parts, sizeOf } from '../shared/film/parts';
 import type { FilmSummary } from '../shared/film/summary';
 
 /** What's known about a film without opening it. */
@@ -43,7 +43,6 @@ const answerTo = <T>(request: IDBRequest<T>) =>
   });
 
 const partsOf = (owner: string) => IDBKeyRange.bound([owner], [owner, []]);
-const sizeOf = (parts: Parts) => Object.values(parts).reduce((sum, bytes) => sum + bytes.length, 0);
 
 /** The films and backups kept in this browser. Nothing here ever leaves the device. */
 export class Library {
@@ -74,8 +73,25 @@ export class Library {
     return this.#read(['films'], ({ films }) => answerTo<FilmRecord | undefined>(films.get(id)));
   }
 
-  partsOfFilm({ id, pictures }: FilmRecord): Promise<Parts> {
-    return this.#partsWith(id, pictures);
+  /** A whole film, all as it was at one moment. */
+  read(id: string): Promise<{ record: FilmRecord; parts: Parts } | null> {
+    return this.#read(['films', 'parts', 'pictures'], async (stores) => {
+      const record = await answerTo<FilmRecord | undefined>(stores.films.get(id));
+      return record ? { record, parts: await partsWith(stores, id, record.pictures) } : null;
+    });
+  }
+
+  async isTaken(name: string, exceptId: string): Promise<boolean> {
+    return (await this.films()).some((other) => other.name === name && other.id !== exceptId);
+  }
+
+  /** That name, or one like it if there's a film with that name already. */
+  async freeName(name: string, exceptId = ''): Promise<string> {
+    const taken = new Set((await this.films()).flatMap((film) => (film.id === exceptId ? [] : film.name)));
+    for (let number = 1; ; number++) {
+      const free = number === 1 ? name : `${name} ${number}`;
+      if (!taken.has(free)) return free;
+    }
   }
 
   /** Some pictures by name, for the first screen. */
@@ -95,10 +111,38 @@ export class Library {
     });
   }
 
+  /** Puts in a film from somewhere else. False if it's here already. */
+  add(film: FilmRecord, parts: Parts): Promise<boolean> {
+    return this.#change(['films', 'parts', 'pictures'], async (stores) => {
+      if (await answerTo<FilmRecord | undefined>(stores.films.get(film.id))) return false;
+      stores.films.put(film);
+      putParts(stores, film.id, parts);
+      return true;
+    });
+  }
+
+  /** Puts another version in place of the one that's here, which goes with the backups. False if that isn't the version that's expected. */
+  replace(film: FilmRecord, parts: Parts, revision: string): Promise<boolean> {
+    return this.#change(['films', 'parts', 'pictures', 'backups'], async (stores) => {
+      const before = await answerTo<FilmRecord | undefined>(stores.films.get(film.id));
+      if (before?.index.revision !== revision) return false;
+      addBackup(stores, before, await partsWith(stores, film.id, before.pictures));
+      removeFilm(stores, film.id);
+      stores.films.put(film);
+      putParts(stores, film.id, parts);
+      return true;
+    });
+  }
+
   remove(id: string): Promise<void> {
-    return this.#change(['films', 'parts'], ({ films, parts }) => {
-      films.delete(id);
-      parts.delete(partsOf(id));
+    return this.#change(['films', 'parts'], (stores) => removeFilm(stores, id));
+  }
+
+  /** Takes a film away. Its last version stays with the backups, so it can still come back. */
+  retire(film: FilmRecord, last: Parts): Promise<void> {
+    return this.#change(['films', 'parts', 'pictures', 'backups'], (stores) => {
+      addBackup(stores, film, last);
+      removeFilm(stores, film.id);
     });
   }
 
@@ -109,13 +153,15 @@ export class Library {
     return all.sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  async readBackup(key: string): Promise<{ copy: CopyInfo; parts: Parts }> {
-    const copy = await this.#read(['backups'], ({ backups }) => answerTo<BackupRecord | undefined>(backups.get(key)));
-    if (!copy) throw new Error('That copy is no longer there.');
-    return { copy, parts: await this.#partsWith(key, copy.pictures) };
+  readBackup(key: string): Promise<{ copy: CopyInfo; parts: Parts }> {
+    return this.#read(['backups', 'parts', 'pictures'], async (stores) => {
+      const copy = await answerTo<BackupRecord | undefined>(stores.backups.get(key));
+      if (!copy) throw new Error('That copy is no longer there.');
+      return { copy, parts: await partsWith(stores, key, copy.pictures) };
+    });
   }
 
-  keepBackup(film: FilmRecord, parts: Parts): Promise<void> {
+  keepBackup(film: Pick<FilmRecord, 'id' | 'name'>, parts: Parts): Promise<void> {
     return this.#change(['parts', 'pictures', 'backups'], (stores) => addBackup(stores, film, parts));
   }
 
@@ -139,18 +185,6 @@ export class Library {
 
   // The database itself
 
-  #partsWith(owner: string, pictureNames: string[]): Promise<Parts> {
-    return this.#read(['parts', 'pictures'], async ({ parts, pictures }) => {
-      const [words, found] = await Promise.all([
-        answerTo<PartRecord[]>(parts.getAll(partsOf(owner))),
-        Promise.all(pictureNames.map((name) => answerTo<Uint8Array | undefined>(pictures.get(name)))),
-      ]);
-      const all: Parts = Object.fromEntries(words.map(({ name, bytes }) => [name, bytes]));
-      pictureNames.forEach((name, index) => found[index] && (all[name] = found[index]));
-      return all;
-    });
-  }
-
   #open(names: StoreName[], mode: 'readonly' | 'readwrite') {
     // "strict" waits until it's really on the disk, so a flat battery straight after can't undo it.
     const transaction = this.database.transaction(names, mode, { durability: mode === 'readwrite' ? 'strict' : 'default' });
@@ -162,14 +196,30 @@ export class Library {
     return work(this.#open(names, 'readonly').stores);
   }
 
-  async #change(names: StoreName[], work: (stores: Stores) => void | Promise<void>): Promise<void> {
+  async #change<Result>(names: StoreName[], work: (stores: Stores) => Result | Promise<Result>): Promise<Result> {
     const { transaction, stores } = this.#open(names, 'readwrite');
     const finished = new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error ?? new Error('The browser stopped it.'));
     });
-    await Promise.all([finished, work(stores)]);
+    const [result] = await Promise.all([work(stores), finished]);
+    return result;
   }
+}
+
+async function partsWith({ parts, pictures }: Stores, owner: string, pictureNames: string[]): Promise<Parts> {
+  const [words, found] = await Promise.all([
+    answerTo<PartRecord[]>(parts.getAll(partsOf(owner))),
+    Promise.all(pictureNames.map((name) => answerTo<Uint8Array | undefined>(pictures.get(name)))),
+  ]);
+  const all: Parts = Object.fromEntries(words.map(({ name, bytes }) => [name, bytes]));
+  pictureNames.forEach((name, index) => found[index] && (all[name] = found[index]));
+  return all;
+}
+
+function removeFilm({ films, parts }: Stores, id: string): void {
+  films.delete(id);
+  parts.delete(partsOf(id));
 }
 
 function putParts({ parts, pictures }: Stores, owner: string, changed: Parts): void {
@@ -179,8 +229,11 @@ function putParts({ parts, pictures }: Stores, owner: string, changed: Parts): v
   }
 }
 
-function addBackup(stores: Stores, { id, name }: FilmRecord, parts: Parts): void {
-  const savedAt = Date.now();
+/** When the last backup was made. Each one's at least a moment later, so two at once can't have the same key. */
+let lastBackup = 0;
+
+function addBackup(stores: Stores, { id, name }: Pick<FilmRecord, 'id' | 'name'>, parts: Parts): void {
+  const savedAt = (lastBackup = Math.max(Date.now(), lastBackup + 1));
   const key = `${savedAt} ${id}`;
   const pictures = Object.keys(parts).filter(isBig);
   const words = Object.fromEntries(Object.entries(parts).filter(([part]) => !isBig(part)));

@@ -52,6 +52,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:website
+      # And one with a pretend Google to sign in to.
+      - run: npm run build:website -- --mode tests
       - run: npx playwright test --config playwright.website.config.ts --project=${{ matrix.project }}
       - name: Show what was on the screen when something went wrong
         if: failure()

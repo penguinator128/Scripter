@@ -712,7 +712,7 @@ export class App {
 
   async deleteFilm(film: FilmCard): Promise<void> {
     const bin = this.info.isMac ? 'the Bin' : 'the Recycle Bin';
-    const isInDrive = this.drive?.isKept(film.key) ?? false;
+    const isInDrive = this.drive?.isThere(film.key) ?? false;
     const text = isWebsite
       ? 'It goes from this browser. Its last version stays in Backups for a while, in case you want it back.'
       : `Its file goes to ${bin}, so you can still get it back from there.`;

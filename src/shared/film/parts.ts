@@ -38,6 +38,9 @@ export function pictureName(id: string, type: string): string {
 }
 export const pictureType = (name: string) => pictureTypes[name.slice(name.lastIndexOf('.') + 1)] ?? 'image/png';
 
+/** How much room some parts take up. */
+export const sizeOf = (parts: Parts): number => Object.values(parts).reduce((sum, bytes) => sum + bytes.length, 0);
+
 /** Every picture mentioned in some saved text. */
 export const picturesIn = (text: string): string[] => [...new Set(text.match(/pictures\/[a-z0-9]+\.[a-z]+/g) ?? [])];
 

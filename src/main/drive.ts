@@ -2,11 +2,11 @@ import { join } from 'node:path';
 import { app, type BrowserWindow, ipcMain, net, powerMonitor, shell } from 'electron';
 import { type Fetch, GoogleDrive } from '../shared/drive/google-drive';
 import type { LocalFilms } from '../shared/drive/local-films';
-import { DriveError } from '../shared/drive/problems';
+import { ChangedMind, DriveError } from '../shared/drive/problems';
 import type { DriveState, Settled } from '../shared/drive/state';
 import { DriveSync } from '../shared/drive/sync';
 import type { Answer } from './answer';
-import { ChangedMind, type GoogleDetails, GoogleSignIn } from './google';
+import { type GoogleDetails, GoogleSignIn } from './google';
 import { DriveMemoryFile } from './storage/drive-memory';
 import { secretFile } from './storage/secret';
 
@@ -56,6 +56,7 @@ interface Needs {
 /** Google Drive in the desktop app: signing in, when to sync, and telling the window how it's going. */
 export class Drive {
   readonly sync: DriveSync;
+  readonly #fetch: Fetch;
   readonly #signIn: GoogleSignIn;
   readonly #memory: DriveMemoryFile;
   /** Whether it's looked at both places since the app started. */
@@ -66,6 +67,7 @@ export class Drive {
     const file = (name: string) => join(folder, `${name}${google.isPretend ? '-pretend' : ''}`);
     // The computer's own network settings are used, so it works wherever your browser does.
     const fetch: Fetch = (address, init) => net.fetch(address, { ...init, credentials: 'omit' });
+    this.#fetch = fetch;
     this.#memory = new DriveMemoryFile(`${file('drive')}.json`);
     this.#signIn = new GoogleSignIn({
       google, fetch, openPage: (page) => shell.openExternal(page), secret: secretFile(file('google'), google),
@@ -129,15 +131,10 @@ export class Drive {
     this.sync.setSigningIn(true);
     try {
       const next = await this.#signIn.signIn();
-      const before = this.#signIn.current;
-      try {
-        await this.sync.signedIn(() => {
-          this.#signIn.current = next;
-        });
-      } catch (error) {
-        this.#signIn.current = before;
-        throw error;
-      }
+      const account = await new GoogleDrive({ token: async () => next.token }, this.#fetch, this.need.google.drive).account();
+      await this.sync.signedIn(account, () => {
+        this.#signIn.current = next;
+      });
       // You're still in your web browser.
       app.focus({ steal: true });
       this.need.getWindow()?.focus();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DriveState, FilmInDrive } from '../../shared/drive/state';
+import { isWebsite } from '../../shared/platform';
 import type { App } from '../app';
 import { type Badge, type DriveView, statusNames, thisDevice, troubleWords } from '../drive';
 import type { Session } from '../session';
@@ -128,11 +129,11 @@ export function SignInButton({ drive }: { drive: DriveView }) {
   );
 }
 
-/** While you're on Google's page, in your web browser. */
+/** While you're on Google's page. */
 export function SigningIn({ drive }: { drive: DriveView }) {
   return (
     <span className="signing-in" role="status">
-      Carry on in your web browser…
+      Carry on in {isWebsite ? 'Google’s window' : 'your web browser'}…
       <button onClick={() => drive.bridge.openSignIn()}>Open It Again</button>
       <button onClick={() => drive.bridge.cancelSignIn()}>Cancel</button>
     </span>
@@ -220,5 +221,5 @@ export function FilmsElsewhere({ app }: { app: App }) {
 /** Whether a film's words are only on this device, for the website to say so. */
 export function useIsOnlyHere(app: App, key: string): boolean {
   useDrive(app);
-  return !app.drive?.isKept(key);
+  return !(app.drive?.isKept(key) && app.drive.isThere(key));
 }

@@ -3,7 +3,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { productName } from '../../package.json';
 import { driveScope, type Fetch, type SignedIn } from '../shared/drive/google-drive';
-import { DriveError, type DriveProblem } from '../shared/drive/problems';
+import { ChangedMind, DriveError, type DriveProblem, signInFailed } from '../shared/drive/problems';
 import type { Secret } from './storage/secret';
 
 /** What Google knows this app by, and where Google is. Tests use a pretend one. */
@@ -29,9 +29,6 @@ interface Needs {
   openPage: (address: string) => Promise<void>;
   secret: Secret;
 }
-
-/** You closed the page, pressed Cancel, or said no. That isn't a problem, so nothing's said about it. */
-export class ChangedMind extends Error {}
 
 const minutes = 60_000;
 const longest = 10 * minutes;
@@ -204,8 +201,6 @@ export class GoogleSignIn implements SignedIn {
     throw known ? new DriveError(known) : new DriveError('failed', signInFailed);
   }
 }
-
-const signInFailed = 'Google couldn’t finish signing you in. Try once more, and if it happens again, wait a little while.';
 
 /** The page you see in your browser at the end. It has nothing in it but these words. */
 function show(response: ServerResponse, title: string, text: string): void {
