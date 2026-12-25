@@ -69,7 +69,7 @@ test('if Google’s window can’t open, its page comes instead and brings you s
   await expect(page.getByText('Signed in as robin@example.com.')).toBeVisible();
   // What came back from Google isn't left in the address.
   expect(page.url()).toBe(home);
-  expect((await linesOnPage(opened))[0]).toBe('Fog. A foghorn.');
+  await expect.poll(async () => (await linesOnPage(opened))[0]).toBe('Fog. A foghorn.');
   await expect.poll(() => inDrive(google)).toEqual({ 'Untitled.scripter': 'Fog. A foghorn.' });
   await page.goBack();
   expect(page.url()).not.toContain('access_token');

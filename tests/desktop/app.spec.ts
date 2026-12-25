@@ -22,7 +22,7 @@ let opened: OpenApp;
 test.beforeAll(async () => {
   await new Promise<void>((ready) => recorder.listen(0, '127.0.0.1', ready));
   const { port } = recorder.address() as AddressInfo;
-  opened = await start({ args: [`--proxy-server=127.0.0.1:${port}`] });
+  opened = await start({ args: [`--proxy-server=127.0.0.1:${port}`], google: 'as built' });
 });
 
 test.afterAll(async () => {

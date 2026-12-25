@@ -2,7 +2,7 @@ import { formatCount } from '../shared/count';
 import type { DriveProblem } from '../shared/drive/problems';
 import type { DriveBridge, DriveState, DriveStatus, FilmInDrive, Settled } from '../shared/drive/state';
 import { placeWords } from '../shared/drive/words';
-import { isWebsite } from '../shared/platform';
+import { isWebsite, onThisDevice, thisDevice } from '../shared/platform';
 import { joinWithAnd } from '../shared/script/credits';
 import type { App } from './app';
 import { formatWhen } from './components/format';
@@ -23,8 +23,6 @@ export interface Badge {
 export const statusNames: Record<DriveStatus, string> = {
   synced: 'Synced', syncing: 'Syncing', offline: 'Offline', attention: 'Needs attention',
 };
-
-export const thisDevice = isWebsite ? 'this browser' : 'this computer';
 
 const second = 1000;
 /** How long everything has to be still before another version's swapped in. It's longer if you're in the middle of a box. */
@@ -113,7 +111,7 @@ export class DriveView {
         return { status: 'here', text: 'This is another copy of a film that’s already kept in Google Drive, so it only stays where it is.', fix: null };
       case 'off':
       case 'away':
-        return { status: 'here', text: `This film is only on ${thisDevice}. It isn’t kept in Google Drive.`, fix: null };
+        return { status: 'here', text: `This film is only ${onThisDevice}. It isn’t kept in Google Drive.`, fix: null };
       case 'synced':
         if (problem && problem.kind !== 'full') return this.#badgeForAll();
         return this.#badge('synced', 'The newest version is in your Google Drive.');
@@ -195,7 +193,7 @@ export class DriveView {
 
   async signOut(): Promise<void> {
     await this.bridge.signOut();
-    this.app.say(`Signed out. Your films are all still on ${thisDevice}, and in your Google Drive.`);
+    this.app.say(`Signed out. Your films are all still ${onThisDevice}, and in your Google Drive.`);
   }
 
   /** What you've just written goes too. */
@@ -207,7 +205,7 @@ export class DriveView {
 
   /** Keeps a film in Google Drive, or only on this device. */
   async keep({ id, name }: { id: string; name: string }, isOn: boolean): Promise<void> {
-    this.app.say(isOn ? `“${name}” is kept in Google Drive now.` : `“${name}” is only kept on ${thisDevice} now. The one in Google Drive stays as it is.`);
+    this.app.say(isOn ? `“${name}” is kept in Google Drive now.` : `“${name}” is only kept ${onThisDevice} now. The one in Google Drive stays as it is.`);
     await this.bridge.keep(id, isOn);
   }
 
@@ -226,7 +224,7 @@ export class DriveView {
     const names = joinWithAnd(films.map(({ name }) => `“${name}”`));
     const answer = await app.ask({
       title: `${isOne ? names : formatCount(films.length, 'film')} ${isOne ? 'isn’t' : 'aren’t'} in Google Drive any more`,
-      text: `${isOne ? 'It was' : `${names} were`} deleted there. ${isOne ? 'It’s' : 'They’re'} still on ${thisDevice}, just as you left ${isOne ? 'it' : 'them'}.`,
+      text: `${isOne ? 'It was' : `${names} were`} deleted there. ${isOne ? 'It’s' : 'They’re'} still ${onThisDevice}, just as you left ${isOne ? 'it' : 'them'}.`,
       choices: [
         ['later', 'Decide Later'],
         ['remove-here', 'Delete Here Too'],
@@ -274,6 +272,6 @@ export const whenWords = (at: number) => formatWhen(at).replace(/^(Today|Yesterd
 /** What's happened to a film that needs you. */
 export function troubleWords({ name, trouble }: FilmInDrive): string {
   if (trouble?.kind === 'conflict') return `“${name}” was changed here and ${placeWords(trouble.there)}. Both versions are safe, so choose which one to carry on with.`;
-  if (trouble?.kind === 'deleted') return `“${name}” was deleted from Google Drive. It’s still on ${thisDevice}.`;
+  if (trouble?.kind === 'deleted') return `“${name}” was deleted from Google Drive. It’s still ${onThisDevice}.`;
   return trouble?.message ?? '';
 }

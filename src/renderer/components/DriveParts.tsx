@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { DriveState, FilmInDrive } from '../../shared/drive/state';
-import { isWebsite } from '../../shared/platform';
+import { isWebsite, onThisDevice } from '../../shared/platform';
 import type { App } from '../app';
-import { type Badge, type DriveView, statusNames, thisDevice, troubleWords } from '../drive';
+import { type Badge, type DriveView, statusNames, troubleWords } from '../drive';
 import type { Session } from '../session';
 import { Store, useStore } from '../store';
 import { keepFocus, tip } from './controls';
@@ -33,7 +33,7 @@ export const BadgeWords = ({ badge: { status } }: { badge: Badge }) => (
 function BadgeButton({ drive, badge, choices }: { drive: DriveView; badge: Badge; choices: MenuChoice[] }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const { status, text, fix } = badge;
-  const name = status === 'here' ? `Only on ${thisDevice}` : statusNames[status];
+  const name = status === 'here' ? `Only ${onThisDevice}` : statusNames[status];
   return (
     <>
       <button
@@ -160,7 +160,7 @@ export function Troubles({ app }: { app: App }) {
   const rows: { films: FilmInDrive[]; text: string }[] = [
     ...troubled.filter(({ trouble }) => trouble!.kind !== 'deleted').map((film) => ({ films: [film], text: textFor(film) })),
     ...(gone.length > 1
-      ? [{ films: gone, text: `${formatCount(gone.length, 'film')} were deleted from Google Drive. They’re still on ${thisDevice}.` }]
+      ? [{ films: gone, text: `${formatCount(gone.length, 'film')} were deleted from Google Drive. They’re still ${onThisDevice}.` }]
       : gone.map((film) => ({ films: [film], text: textFor(film) }))),
   ];
   return (

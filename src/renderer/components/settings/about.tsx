@@ -1,5 +1,5 @@
 import { description, productName } from '../../../../package.json';
-import { isWebsite } from '../../../shared/platform';
+import { isWebsite, onThisDevice } from '../../../shared/platform';
 import type { Details, Section } from './rows';
 
 export function aboutSection({ app }: Details): Section {
@@ -33,9 +33,9 @@ export function aboutSection({ app }: Details): Section {
           },
           {
             name: 'Privacy',
-            hint: isWebsite
-              ? 'Everything stays in this browser. There’s no account, no tracking and no adverts.'
-              : 'Everything stays on this computer. There’s no account, no tracking and no adverts.',
+            hint: app.drive
+              ? `Everything stays ${onThisDevice}, and in your own Google Drive if you sign in. There’s no tracking, and no adverts.`
+              : `Everything stays ${onThisDevice}. There’s no account, no tracking and no adverts.`,
             words: 'data internet offline account tracking',
             control: null,
           },

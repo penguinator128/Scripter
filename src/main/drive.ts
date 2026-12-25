@@ -10,7 +10,7 @@ import { type GoogleDetails, GoogleSignIn } from './google';
 import { DriveMemoryFile } from './storage/drive-memory';
 import { secretFile } from './storage/secret';
 
-/** This app's sign-in ID, from the settings it was built with. Blank when there isn't one. */
+/** This app's sign-in ID and its secret, from the settings it was built with. Blank when there aren't any. */
 declare const __GOOGLE__: { id: string; secret: string };
 
 /** How often it looks for changes from your other computers, while you're using the app. */
@@ -25,11 +25,13 @@ export interface Google extends GoogleDetails {
 }
 
 /**
- * Where Google is, and what it knows this app by. Null until there's an ID, and then nothing about
- * Google Drive is shown. IDs are put in when the app's built, so they're never in its code.
+ * Where Google is, and what it knows this app by. Null until there's an ID and a secret, because it
+ * needs both, and then nothing about Google Drive is shown. They're put in when the app's built, so
+ * they're never in its code.
  */
 export function findGoogle(): Google | null {
   const standIn = app.commandLine.getSwitchValue('google-stand-in');
+  if (standIn === 'none') return null;
   // Only ever somewhere on this computer.
   if (/^http:\/\/127\.0\.0\.1:\d+$/.test(standIn)) {
     return {
@@ -37,7 +39,7 @@ export function findGoogle(): Google | null {
       signInPage: `${standIn}/o/oauth2/v2/auth`, tokens: `${standIn}/token`, drive: standIn,
     };
   }
-  if (!__GOOGLE__.id) return null;
+  if (!__GOOGLE__.id || !__GOOGLE__.secret) return null;
   return {
     ...__GOOGLE__, isPretend: false,
     signInPage: 'https://accounts.google.com/o/oauth2/v2/auth', tokens: 'https://oauth2.googleapis.com/token', drive: 'https://www.googleapis.com',

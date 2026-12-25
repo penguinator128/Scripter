@@ -98,9 +98,16 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # What Google knows the desktop app by. Until both are added, the app has nothing about Google
+          # Drive in it. GOOGLE-SETUP.md says how to make them and where they go.
+          GOOGLE_DESKTOP_ID: ${{ secrets.GOOGLE_DESKTOP_ID }}
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
       - name: Make the Windows download
         if: runner.os == 'Windows'
         run: npm run package -- ${{ matrix.download }}
+        env:
+          GOOGLE_DESKTOP_ID: ${{ secrets.GOOGLE_DESKTOP_ID }}
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
       - uses: actions/upload-artifact@v7
         with:
           name: download-${{ matrix.download }}

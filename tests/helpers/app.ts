@@ -54,8 +54,8 @@ export interface OpenOptions {
   args?: string[];
   /** Settings to start with, the first time a folder is used. */
   preferences?: Partial<Preferences>;
-  /** Without one, the app has no way to sign in, just like a copy that was built without an ID. */
-  google?: PretendGoogle;
+  /** Without one, the app has no way to sign in, even if it was built with an ID. 'as built' leaves it alone. */
+  google?: PretendGoogle | 'as built';
 }
 
 /** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
@@ -66,7 +66,7 @@ export async function start({ folder = newFolder(), args = [], preferences, goog
     writeFileSync(settings, JSON.stringify({ projectsFolder: projectsFolder({ folder }), ...preferences }));
   }
   const all = [`--user-data-dir=${folder}`, ...args];
-  if (google) all.push(`--google-stand-in=${await google.listen()}`);
+  if (google !== 'as built') all.push(`--google-stand-in=${google ? await google.listen() : 'none'}`);
   if (!installedCopy) all.unshift('.');
   // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked.
   if (process.platform === 'linux') all.push('--no-sandbox');
@@ -74,7 +74,7 @@ export async function start({ folder = newFolder(), args = [], preferences, goog
   const page = await app.firstWindow();
   page.setDefaultTimeout(patience);
   // Google's page isn't really shown in the web browser. `signIn` visits it instead.
-  if (google) {
+  if (google instanceof PretendGoogle) {
     await app.evaluate(({ shell }) => {
       shell.openExternal = async (page) => void Object.assign(globalThis, { signInPage: page });
     });
@@ -179,10 +179,11 @@ export const test = base.extend<{
       await use(async ({ folder = newFolder(), preferences, google } = {}) => {
         const isFirst = !contexts.has(folder);
         if (isFirst) {
-          const site = google ? websiteWithGoogle.address : baseURL;
+          const isPretend = google instanceof PretendGoogle;
+          const site = isPretend ? websiteWithGoogle.address : baseURL;
           const context = await visitor.newContext({ baseURL: site, viewport: { width: 1320, height: 860 } });
           contexts.set(folder, context);
-          if (google) await pretendInBrowser(context, google);
+          if (isPretend) await pretendInBrowser(context, google);
         }
         return visit(contexts.get(folder)!, folder, isFirst ? preferences : undefined);
       });

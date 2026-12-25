@@ -1,7 +1,6 @@
 import { productName } from '../../../../package.json';
 import type { DriveState } from '../../../shared/drive/state';
-import { isWebsite } from '../../../shared/platform';
-import { thisDevice } from '../../drive';
+import { isWebsite, onThisDevice } from '../../../shared/platform';
 import { BadgeWords, SigningIn, SignInButton, Troubles } from '../DriveParts';
 import { type Details, type Row, type Section, switchFor } from './rows';
 
@@ -52,7 +51,7 @@ export function accountSection({ app, preferences, change }: Details, state: Dri
     },
     {
       name: 'Sign out',
-      hint: `This never deletes a film. They all stay on ${thisDevice}, and in your Google Drive.`,
+      hint: `This never deletes a film. They all stay ${onThisDevice}, and in your Google Drive.`,
       words: 'google log out account leave',
       control: <button onClick={() => void drive.signOut()}>Sign Out</button>,
     },
@@ -76,7 +75,7 @@ export function accountSection({ app, preferences, change }: Details, state: Dri
         name: 'Google Drive',
         scope: 'app',
         note: account
-          ? `There’s always a full copy of each film on ${thisDevice}, so everything works without the internet.`
+          ? `There’s always a full copy of each film ${onThisDevice}, so everything works without the internet.`
           : `Keep your films in a ${productName} folder in your own Google Drive, and the same ones open on your Mac, your PC and the website. ${productName} can only see the files it makes itself. There’s always a full copy here, so everything still works without the internet, and you never have to sign in.`,
         rows: [...(isSigningIn ? [waiting] : []), ...(account ? signedIn : isSigningIn ? [] : signedOut)],
       },

@@ -9,7 +9,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 |---|---|---|
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
-| Stage 3: Settings | 23 of 26 | 3 not started |
+| Stage 3: Settings | 24 of 26 | 2 not started |
 | Stage 4: Home screen and film pages | 15 of 15 | Nothing |
 | Stage 5: The Inspector and smart formatting | 32 of 32 | Nothing |
 | Stage 6: Elements | 13 of 13 | Nothing |
@@ -20,7 +20,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 10: Side by side, comparing and PDF import | 16 of 16 | Nothing |
 | Stage 11: Notes and markup around the page | 13 of 13 | Nothing |
 | Stage 12: Exporting and watermarks | 20 of 20 | Nothing |
-| Stage 13: Google Drive | 0 of 14 | 14 not started |
+| Stage 13: Google Drive | 14 of 14 | Nothing |
 | Stage 14: Finish the website | 0 of 12 | 12 not started |
 | Stage 15: Updates | 0 of 9 | 9 not started |
 | Stage 16: Goals and stats | 0 of 6 | 6 not started |
@@ -80,8 +80,21 @@ Things I chose while you were asleep. Any of them can be changed.
 - It isn't online. It runs on this computer with `npm run dev:website`, and gets its finishing touches in Stage 14.
 - Browsers keep a few shortcuts for themselves, so on the website New Film is `Cmd+Option+N` (`Ctrl+Alt+N` on Windows) and Add Scene is `Cmd+Shift+Enter` (`Ctrl+Shift+Enter`). They're the same as before in the desktop app.
 - A film can be open in one tab at a time, so two tabs can never save over each other.
+- The first screen looks again when you come back to it, so films from another tab are already there. In the desktop app, so are any you've put in the folder yourself.
 - If you open a file and the website already has that film with newer changes, it asks which one you'd like. Neither is lost.
 - The website suggests downloading a copy after a week of changes, or a day for a film you've never downloaded. **Not Now** leaves it for three days.
+
+**Google Drive**
+
+- It's all built, but hidden until you've made an ID with Google. `GOOGLE-SETUP.md` has every click. I tested it with a pretend Google, so the first real sign-in will be yours.
+- Google asks who you are again each time you come back to the website, or after about an hour. It's one click. The way that lasts longer needs a server, and you wanted a website without one. There's a quieter way inside Google's own code, but it isn't in any of their guides, so I didn't use it.
+- Once you're signed in, films in your projects folder go to Google Drive by themselves. Anything you keep somewhere else, such as on an SSD, stays there until you turn on **Keep in Google Drive** for it.
+- Changes go up about 10 seconds after you stop writing. Films with lots of pictures wait a little longer, to go easy on your internet.
+- If a newer version of the film you're in arrives from another computer, it waits until you pause, then takes its place. The one you had goes to Backups.
+- If a film's deleted from Google Drive, Scripter asks before it does anything on your computer. If you delete one while you're signed out, it comes back when you sign in. That seemed like the safer way round.
+- Signing out only forgets you on that device. Your other devices stay signed in.
+- **Save As** makes a separate film now, so the two never get mixed up.
+- Scripter can't see films you drag into the folder yourself, because it only has the smallest permission. Open them in Scripter instead, and they go there by themselves.
 
 **Settings**
 
@@ -285,7 +298,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · Top bar icons and workspaces
 - [x] **Done** · Keyboard shortcuts: search, change, warn about clashes, reset
 - [x] **Done** · Shot list, element and watermark defaults
-- [ ] Not started · Account: Google Drive sign-in and sync (Stage 13)
+- [x] **Done** · Account: Google Drive sign-in and sync (Stage 13)
 - [ ] Not started · Updates (Stage 15)
 - [ ] Not started · Goals and stats (Stage 16)
 - [x] **Done** · About: version, licences and help **(extra)**
@@ -672,23 +685,34 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 13: Google Drive
 
-- [ ] Not started · **Sign in with Google**, using my normal web browser
-- [ ] Not started · Save my films to a Scripter folder in my own Google Drive
-- [ ] Not started · The same films open on my Mac, PC and the website
-- [ ] Not started · Ask Google only for access to files Scripter makes or I choose (`drive.file`)
-- [ ] Not started · Always keep a full copy on my computer, so everything works offline
-- [ ] Not started · Show: Synced, Syncing, Offline or Needs attention
-- [ ] Not started · Account settings: who's signed in, sync now, last synced, sign out
-- [ ] Not started · Signing out never deletes a film
-- [ ] Not started · If a film changed in both places, back up both, show them side by side and let me choose, or keep both
-- [ ] Not started · Films can also just live in a normal folder or on an SSD
+- [x] **Done** · **Sign in with Google**, using my normal web browser
+  - _It waits for an ID from Google. `GOOGLE-SETUP.md` has every click. The website uses Google's own window._
+- [x] **Done** · Save my films to a Scripter folder in my own Google Drive
+  - _New ones go there by themselves. A switch in **Settings → Account** changes that._
+- [x] **Done** · The same films open on my Mac, PC and the website
+  - _Tested between the desktop app, the website and a second computer, with a pretend Google._
+- [x] **Done** · Ask Google only for access to files Scripter makes or I choose (`drive.file`)
+  - _It can't see anything else in your Google Drive._
+- [x] **Done** · Always keep a full copy on my computer, so everything works offline
+- [x] **Done** · Show: Synced, Syncing, Offline or Needs attention
+  - _A small cloud on the first screen, on each film and beside its name. Click it for more._
+- [x] **Done** · Account settings: who's signed in, sync now, last synced, sign out
+- [x] **Done** · Signing out never deletes a film
+  - _It only forgets you on that device._
+- [x] **Done** · If a film changed in both places, back up both, show them side by side and let me choose, or keep both
+  - _Both go to Backups before it asks, and every difference is picked out._
+- [x] **Done** · Films can also just live in a normal folder or on an SSD
+  - _Those stay put until you turn on **Keep in Google Drive** for one._
 
 **Building it before there is a Google sign-in ID**
 
-- [ ] Not started · I haven't made a Google sign-in ID yet. Build it with a stand-in for testing, and keep the button hidden until an ID is added.
-- [ ] Not started · Use Google's current sign-in method for each version: desktop apps (with PKCE) and websites
-- [ ] Not started · On the desktop, keep sign-in tokens in the computer's secure storage. On the website, use the safest option Google recommends. Never put them in the repo or a film file.
-- [ ] Not started · Write a beginner's guide called `GOOGLE-SETUP.md`, with every click I need to make
+- [x] **Done** · I haven't made a Google sign-in ID yet. Build it with a stand-in for testing, and keep the button hidden until an ID is added.
+  - _Without an ID, nothing in Scripter mentions Google._
+- [x] **Done** · Use Google's current sign-in method for each version: desktop apps (with PKCE) and websites
+- [x] **Done** · On the desktop, keep sign-in tokens in the computer's secure storage. On the website, use the safest option Google recommends. Never put them in the repo or a film file.
+  - _Google's longest-lasting way for websites needs a server, so this is its way for sites without one. Nothing's kept once you close the tab._
+- [x] **Done** · Write a beginner's guide called `GOOGLE-SETUP.md`, with every click I need to make
+  - _The steps come from Google's own guides, so a button's name here or there might be different._
 
 ### Stage 14: Finish the website
 

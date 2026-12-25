@@ -4,7 +4,7 @@ Screenwriting and pre-production for short films.
 
 **Write → Clean up → Plan → Shot list → Export**
 
-- Works offline, with no account
+- Works offline, and you never need an account
 - No AI, and no tracking
 - It only ever formats what you write. It never adds or rewrites your words.
 - [PROGRESS.md](PROGRESS.md) lists what's done and what's next
@@ -50,7 +50,7 @@ Expect to do this once for each new version. Apple explains it here: [Safely ope
 - These details may help them:
   - App ID: `io.github.penguinator128.scripter`
   - Signature: ad-hoc, and not notarised by Apple
-  - Internet: the app makes no connections of its own. **Help → Check for Updates** opens a page in your browser.
+  - Internet: the app makes no connections of its own, unless you sign in to keep your films in Google Drive. Then it only connects to Google. **Help → Check for Updates** opens a page in your browser.
 
 ---
 
@@ -279,12 +279,31 @@ You can compare anything you can read: two drafts from another app, or a PDF wit
 - Save one with **File → Export Final Draft** or **Export Fountain**
 - These formats don't have everything Scripter does. Audio and on-screen text keep their words but come back as Action, and the node board, outline and shot list stay in your `.scripter` file.
 
+### The same films on every computer
+
+You can keep your films in your own Google Drive, so the same ones open on your Mac, your PC and the website.
+
+> The app needs an ID from Google before you'll see this. [GOOGLE-SETUP.md](GOOGLE-SETUP.md) has every click. Until then, nothing in Scripter mentions Google.
+
+1. On the first screen, click **Sign in with Google**. Your web browser opens, and Google asks who you are.
+2. Go back to Scripter. Your films go into a **Scripter** folder in your Google Drive.
+3. Sign in on your other computer, or on the website, with the same account. Your films turn up there too.
+
+- **A small cloud** at the top says how it's going: **Synced**, **Syncing**, **Offline** or **Needs attention**. Click it for more.
+- **There's always a full copy on your computer,** so everything works without the internet and catches up by itself later
+- **If you change a film in two places** before they've synced, Scripter backs up both, shows them side by side, and lets you choose one or keep both
+- **If you delete a film,** it asks whether you mean only here or everywhere
+- **A film you keep somewhere else,** such as on an SSD, stays there until you click its cloud and turn on **Keep in Google Drive**
+- **Scripter only sees the files it makes itself.** To add a film from somewhere else, open it in Scripter rather than dragging it into the folder.
+- **Signing out never deletes a film.** It's in **Settings → Account**, along with who's signed in and when it last synced.
+
 ### Where your work is kept
 
 - **Your project** is one `.scripter` file, wherever you saved it. You can move it, copy it or back it up like any other file.
 - **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
 - **If the app stops suddenly**, it offers your unsaved work back the next time you open it
-- The same `.scripter` file opens on a Mac and on Windows
+- The same `.scripter` file opens on a Mac, on Windows and on the website
+- **Films can live in any folder, or on an SSD.** Use **File → Save As** for one film, or choose where new ones go in **Settings → Files & Saving**.
 - Backups are in `~/Library/Application Support/scripter` on a Mac, and `%APPDATA%\scripter` on Windows. Deleting that folder deletes the backups, but not your projects.
 
 ---

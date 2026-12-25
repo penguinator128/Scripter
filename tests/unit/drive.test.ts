@@ -166,6 +166,7 @@ describe('keeping films the same in both places', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     for (const computer of [mac, pc]) computer.sync.signOut();
   });
 
@@ -509,13 +510,21 @@ describe('keeping films the same in both places', () => {
 
   test('while you write, it waits for you to pause, but not for ever', async () => {
     await shared();
-    const { setTimeout: reallyWait } = globalThis;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     vi.setSystemTime(Date.now() + 60_000);
+    // Working out what a file comes to doesn't go by the pretend clock, so time stands still until that's done.
+    const { subtle } = crypto;
+    const digest = subtle.digest.bind(subtle);
+    let working = 0;
+    vi.spyOn(subtle, 'digest').mockImplementation((...given) => {
+      working += 1;
+      return digest(...given).finally(() => (working -= 1));
+    });
     const pass = async (seconds: number) => {
-      await vi.advanceTimersByTimeAsync(seconds * 1000);
-      // Working out what a file comes to doesn't go by the pretend clock.
-      await new Promise((resolve) => reallyWait(resolve, 10));
+      for (let left = seconds; left > 0; left -= 0.5) {
+        await vi.advanceTimersByTimeAsync(Math.min(left, 0.5) * 1000);
+        for (let quiet = 0; quiet < 20; quiet = working > 0 ? 0 : quiet + 1) await new Promise((resolve) => setImmediate(resolve));
+      }
     };
     mac.open = [...mac.files.keys()][0]!;
     mac.type('S');

@@ -103,6 +103,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   for (const { sync, memory } of computers.splice(0)) {
+    // Waits for anything it's still doing, so its folder isn't taken away while it's writing in it.
+    await sync.sync();
     sync.signOut();
     await memory.finish();
   }
