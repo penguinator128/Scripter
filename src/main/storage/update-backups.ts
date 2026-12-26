@@ -35,6 +35,10 @@ export interface SettingsFile {
   read(): Promise<Uint8Array | string | null>;
   /** Uses the settings in a copy of their file, and gives them back. */
   write(text: string): Promise<Preferences>;
+  /** What you've written each day, which is kept beside them. Null when there isn't anything. */
+  readWriting(): string | null;
+  /** Puts back any days that aren't here any more. */
+  bringBackWriting(text: string): Promise<void>;
 }
 
 interface SavedFilm extends FilmFile {
@@ -64,6 +68,7 @@ interface Making {
 
 const aboutFile = 'about.json';
 const settingsFile = 'settings.json';
+const writingFile = 'writing.json';
 const filmsFolder = 'Films';
 /** The end of a folder's name while it's still being made. */
 const unfinished = '.part';
@@ -182,7 +187,10 @@ export class UpdateBackups {
   }
 
   async #useSettings(key: string): Promise<Preferences> {
-    return this.settings.write(await readFile(join(this.folder, key, settingsFile), 'utf8'));
+    const settings = await this.settings.write(await readFile(join(this.folder, key, settingsFile), 'utf8'));
+    // Days are only ever added, so there's nothing here to go wrong or to undo.
+    await readFile(join(this.folder, key, writingFile), 'utf8').then((text) => this.settings.bringBackWriting(text)).catch(() => {});
+    return settings;
   }
 
   remove(key: string): Promise<void> {
@@ -253,6 +261,8 @@ export class UpdateBackups {
         }
       }
       if (settings !== null) await writeFile(join(making, settingsFile), settings);
+      const writing = settings === null ? null : this.settings.readWriting();
+      if (writing !== null) await writeFile(join(making, writingFile), writing);
       await writeFile(join(making, aboutFile), JSON.stringify(about, null, 2));
       await renameWhenFree(making, join(this.folder, key));
     } catch (error) {

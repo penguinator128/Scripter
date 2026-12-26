@@ -34,6 +34,7 @@ import {
   restoreScene,
 } from './editor/scene-commands';
 import { device, sizeOnTouch, watchDevice } from './device';
+import { Diary } from './diary';
 import { DriveView } from './drive';
 import { formatDay } from './components/format';
 import { roomBeside } from './components/page-parts';
@@ -173,6 +174,8 @@ export class App {
   /** Google Drive. Null until the app has an ID for signing in, and then nothing about it is shown. */
   readonly drive: DriveView | null;
   readonly updates: UpdateView;
+  /** What you've written each day. */
+  readonly diary: Diary;
 
   #lastRun = { command: '' as Command | '', source: '', at: 0 };
   #lastMenu = '';
@@ -199,6 +202,7 @@ export class App {
     this.shortcuts.set(shortcutsWith(preferences.shortcuts));
     this.drive = window.bridge.drive && info.drive && new DriveView(this, window.bridge.drive, info.drive);
     this.updates = new UpdateView(this, window.bridge.updates);
+    this.diary = new Diary(this);
     watchDevice();
     watchLongPresses();
     this.#showLook();
@@ -215,6 +219,7 @@ export class App {
     bridge.onFileReady((name) => this.#offerFile(name));
     bridge.onHide(() => {
       this.sendPreferences();
+      this.diary.keep();
       const session = this.session.value;
       const change = session?.unsavedChange();
       if (!session || !change) return null;
@@ -249,6 +254,7 @@ export class App {
   async start(): Promise<void> {
     // Nothing about updates can ever stop the app from opening.
     const updated = await window.bridge.updates.begin().catch(() => null);
+    void this.diary.look();
     await this.refreshHome();
     await this.open({ from: 'outside' });
     const { interrupted } = this.info;
@@ -508,6 +514,7 @@ export class App {
     this.#stopWatchingFilm();
     this.session.set(session);
     session.onRoughPaste = (pasted) => this.dialog.set({ kind: 'cleanup', pasted });
+    session.onEdit = (typed) => this.diary.add(session.id, typed);
     const updateTitle = () => window.bridge.setTitle(session.name.value);
     updateTitle();
     const updateMenu = () => this.#updateMenu();
@@ -775,6 +782,7 @@ export class App {
     }
     if (!(await this.canLeave())) return bridge.finishClosing('stay');
     this.sendPreferences();
+    this.diary.keep();
     // Saying it's closed is only a tidy-up, so it never keeps the window waiting.
     await Promise.race([this.session.value?.close(), new Promise((done) => setTimeout(done, 1000))]);
     bridge.finishClosing('close');

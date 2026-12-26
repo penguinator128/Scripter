@@ -168,7 +168,7 @@ Hover over any icon to see its shortcut.
 ### Plan your story
 
 - **Scenes** lists every scene. Click one to go there, drag to reorder, and filter by tag, status, storyline or character.
-- **Tracker** counts pages and scenes, and shows where each character and location appears
+- **Stats** shows how long your scenes are, how much is dialogue, and where each character and location appears
 
 **Node Board** is for ideas, beats, shots, scenes, characters, notes and pictures
 
@@ -318,6 +318,18 @@ You can compare anything you can read: two drafts from another app, or a PDF wit
   - **Save This One to Use Again** keeps it for other films, and **Settings → Writing** can put it on every new script
   - **A PDF for each person** makes a copy for every name you write, with their name on it
 - Each panel has an Export button at its top right, which opens the same window ready for that part
+
+### Goals and stats
+
+1. Open **Settings → Goals & Stats**, and fill in any box you like: words, pages or minutes, each day or each week
+2. Write. Your goal fills up along the bottom of the window.
+3. Click it to see your charts, or choose **View → Panels → Stats**
+
+- **Your Writing** goes back over a week, a month, 6 months or a year. A day off is only a blank space.
+- **The rest is about your script:** its scenes, dialogue, characters and locations
+- **Choose Stats** picks what's shown
+- Only what you type counts. Pasting doesn't, and cutting never takes anything away.
+- It's kept on your computer, never in a film or in Google Drive. You can switch it off, or forget it all, in the same place.
 
 ### Moving scripts between apps
 

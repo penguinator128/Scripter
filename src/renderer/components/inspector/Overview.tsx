@@ -10,7 +10,7 @@ import { useShots } from '../shot-parts';
 import type { PartProps } from './Inspector';
 import { Facts, Section } from './Section';
 
-/** The biggest parts. Everybody's in the Tracker. */
+/** The biggest parts. Everybody's in the Stats panel. */
 const mostRoles = 5;
 
 /** The whole script at a glance, for when you haven't clicked anything in particular. */

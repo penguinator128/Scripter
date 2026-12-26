@@ -140,7 +140,8 @@ export function gatherLocations(doc: Node, scenes: Scene[]): Location[] {
   return sorted;
 }
 
-function settingIn(scenes: Scene[]): Setting | '' {
+/** Whether some scenes are inside, outside or both, going by their headings. Blank when they don’t say. */
+export function settingIn(scenes: Scene[]): Setting | '' {
   const prefixes = scenes.map(({ heading }) => parseHeading(heading).prefix.toUpperCase());
   const isInside = prefixes.some((prefix) => prefix.startsWith('I') || prefix.includes('INT'));
   const isOutside = prefixes.some((prefix) => prefix.startsWith('EXT') || prefix.includes('EXT') || prefix === 'I/E');

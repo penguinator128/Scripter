@@ -7,6 +7,7 @@ import { filmFiles } from '../../src/main/storage/films-here';
 import { PreferenceFile } from '../../src/main/storage/preferences';
 import { Shelf } from '../../src/main/storage/shelf';
 import { type FilmFiles, UpdateBackups } from '../../src/main/storage/update-backups';
+import { WritingFile } from '../../src/main/storage/writing';
 import { backupLimits } from '../../src/shared/film/backups';
 import type { BringBackAnswer } from '../../src/shared/updates/state';
 import { filmFile, wordsIn } from '../helpers/computer';
@@ -16,9 +17,13 @@ let projects: string;
 let bin: string[];
 let recent: string[];
 let preferences: PreferenceFile;
+let writing: WritingFile;
 let store: FilmStore;
 let films: FilmFiles;
 let backups: UpdateBackups;
+const noSettings = {
+  read: async () => null, write: async () => preferences.current, readWriting: () => null, bringBackWriting: async () => {},
+};
 
 const placeOf = (name: string) => join(projects, `${name}.scripter`);
 const words = async (name: string) => wordsIn(await readFile(placeOf(name)));
@@ -41,6 +46,7 @@ beforeEach(async () => {
   recent = [];
   await writeFile(join(data, 'settings.json'), JSON.stringify({ theme: 'light', recent: [] }));
   preferences = new PreferenceFile(join(data, 'settings.json'));
+  writing = new WritingFile(join(data, 'writing.json'));
   store = new FilmStore(data, () => backupLimits(preferences.current));
   films = filmFiles({
     store,
@@ -55,6 +61,8 @@ beforeEach(async () => {
   backups = new UpdateBackups(join(data, 'Before Updates'), films, {
     read: () => readFile(preferences.path, 'utf8'),
     write: (text) => preferences.restore(text),
+    readWriting: () => writing.text,
+    bringBackWriting: (text) => writing.bringBack(text),
   });
   await put('Boat', 'boat', 'A paper boat.', 'b1');
   await put('Kettle', 'kettle', 'It boils.', 'k1');
@@ -132,6 +140,24 @@ test('brings back your settings, and undoes that too', async () => {
   expect(preferences.current.theme).toBe('dark');
 });
 
+test('what you’d written each day goes with your settings, and never takes anything away', async () => {
+  const wrote = (words: number) => ({ boat: { words, pages: 0, minutes: 0 } });
+  const nothingYet = await backups.make('0.2.0', '0.3.0');
+  expect(await readdir(join(backups.folder, nothingYet.key))).not.toContain('writing.json');
+  await writing.add({ '2026-12-24': wrote(300), '2026-12-25': wrote(40) });
+  const { key } = await backups.make('0.3.0', '0.3.1');
+  await writing.forget();
+  await writing.add({ '2026-12-25': wrote(60) });
+  // Only bringing back films leaves it alone.
+  await rm(placeOf('Boat'));
+  done(await backups.bringBack(key, { films: await everyFilm(key), settings: false }, '0.3.1'));
+  expect(writing.days).toEqual({ '2026-12-25': wrote(60) });
+  const { undo } = done(await backups.bringBack(key, { films: [], settings: true }, '0.3.1'));
+  expect(writing.days).toEqual({ '2026-12-24': wrote(300), '2026-12-25': wrote(60) });
+  done(await backups.undo(undo!));
+  expect(writing.days).toEqual({ '2026-12-24': wrote(300), '2026-12-25': wrote(60) });
+});
+
 test('finds a film you’ve renamed or moved since', async () => {
   const { key } = await backups.make('0.3.0', '0.3.1');
   await rename(placeOf('Boat'), placeOf('Ship'));
@@ -171,7 +197,7 @@ test('copies what it can, and says what it couldn’t', async () => {
       await films.copy(path, to);
     },
   };
-  const careful = new UpdateBackups(backups.folder, stubborn, { read: async () => null, write: async () => preferences.current });
+  const careful = new UpdateBackups(backups.folder, stubborn, noSettings);
   const set = await careful.make('0.3.0', '0.3.1');
   expect(set).toMatchObject({ films: 1, missed: ['Kettle'], hasSettings: false });
 
@@ -186,7 +212,7 @@ test('copies what it can, and says what it couldn’t', async () => {
 
 test('is all there or not there at all when the disk is full', async () => {
   const full: FilmFiles = { ...films, copy: () => Promise.reject(Object.assign(new Error('Full'), { code: 'ENOSPC' })) };
-  const unlucky = new UpdateBackups(backups.folder, full, { read: async () => null, write: async () => preferences.current });
+  const unlucky = new UpdateBackups(backups.folder, full, noSettings);
   await expect(unlucky.make('0.3.0', '0.3.1')).rejects.toThrow('Full');
   expect(await readdir(backups.folder)).toEqual([]);
   // One that stopped partway, such as in a power cut, is cleared away before the next.

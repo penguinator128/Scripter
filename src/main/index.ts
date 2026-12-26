@@ -23,6 +23,7 @@ import { installAdvice } from './install-advice';
 import { menuTemplate } from './menu';
 import { Projects } from './projects';
 import { PreferenceFile } from './storage/preferences';
+import { WritingFile } from './storage/writing';
 import { Updates } from './updates';
 
 const isMac = process.platform === 'darwin';
@@ -40,7 +41,8 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 }
 const dataFolder = app.getPath('userData');
 const preferences = new PreferenceFile(join(dataFolder, 'settings.json'));
-const projects = new Projects(dataFolder, preferences, () => window);
+const writing = new WritingFile(join(dataFolder, 'writing.json'));
+const projects = new Projects(dataFolder, preferences, writing, () => window);
 const updates = new Updates({
   folder: dataFolder,
   preferences,
@@ -48,7 +50,7 @@ const updates = new Updates({
   openFilm: () => projects.openNow,
   onChange: () => projects.drive?.sync.hurry(),
   getWindow: () => window,
-  finish: () => Promise.all([preferences.finish(), projects.drive?.finish(5000)]),
+  finish: () => Promise.all([preferences.finish(), writing.finish(), projects.drive?.finish(5000)]),
   leave: async () => {
     await projects.forgetOpen().catch(() => {});
     app.exit(0);
@@ -173,9 +175,10 @@ function createWindow(): void {
   }
 }
 
-/** The last setting you changed might still be on its way to the disk, so it gets a moment. */
+/** The last setting you changed and the last words you wrote might still be on their way to the disk, so they get a moment. */
 async function finishAndClose(closing: BrowserWindow): Promise<void> {
-  await Promise.race([preferences.finish(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+  const finished = Promise.all([preferences.finish(), writing.finish()]);
+  await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 1000))]);
   close(closing);
 }
 

@@ -1,6 +1,6 @@
 import { checkParts, FilmFileError } from '../shared/film/file';
 import { titleFor } from '../shared/film/names';
-import { readPreferences } from '../shared/preferences';
+import { type Preferences, readPreferences } from '../shared/preferences';
 import { setsToRemove } from '../shared/updates/keep';
 import type { BackedUpFilm, BackupSet, BringBackAnswer, Wanted } from '../shared/updates/state';
 import { explain } from './explain';
@@ -9,10 +9,11 @@ import type { FilmRecord, Library, SetRecord } from './library';
 import { claimFilm } from './locks';
 import { changeSettings, settingsText } from './settings';
 import { clearNote } from './unsaved';
+import { bringBackWriting, writingText } from './writing';
 
 const nameFor = ({ index, name }: FilmRecord) => titleFor(index.title, name);
 
-const describe = ({ films, settings, added: _added, ...about }: SetRecord): BackupSet => ({
+const describe = ({ films, settings, added: _added, writing: _writing, ...about }: SetRecord): BackupSet => ({
   ...about, films: films.length, hasSettings: settings !== null, missed: [],
 });
 
@@ -30,7 +31,7 @@ export class UpdateBackups {
 
   make(version: string | null, before: string): Promise<BackupSet> {
     return this.tab.inTurn(async () => {
-      const set = await this.library.makeSet({ version, before, settings: settingsText() });
+      const set = await this.library.makeSet({ version, before, settings: settingsText(), writing: writingText() });
       await this.#removeOld();
       return describe(set);
     });
@@ -66,7 +67,7 @@ export class UpdateBackups {
         for (const { id } of mine) clearNote(id, Infinity);
         const missed = others.map(nameFor);
         const films = chosen.map(nameFor).filter((name) => !missed.includes(name));
-        return { kind: 'done', films, missed, settings: settings === null ? null : useSettings(settings), undo: kept?.key ?? null };
+        return { kind: 'done', films, missed, settings: settings === null ? null : useSettings(set), undo: kept?.key ?? null };
       } finally {
         release();
       }
@@ -83,7 +84,7 @@ export class UpdateBackups {
         const isMine = new Set(mine.map(({ id }) => id));
         await this.library.undoBringBack({ ...set, films: set.films.filter(({ id }) => isMine.has(id)), added: set.added.filter((id) => isMine.has(id)) });
         for (const id of isMine) clearNote(id, Infinity);
-        return { kind: 'done', films: mine.map(nameFor), missed: others.map(nameFor), settings: set.settings === null ? null : useSettings(set.settings), undo: null };
+        return { kind: 'done', films: mine.map(nameFor), missed: others.map(nameFor), settings: set.settings === null ? null : useSettings(set), undo: null };
       } finally {
         release();
       }
@@ -134,4 +135,7 @@ export class UpdateBackups {
   }
 }
 
-const useSettings = (text: string) => changeSettings(readPreferences(JSON.parse(text)));
+function useSettings({ settings, writing }: SetRecord): Preferences {
+  if (writing) bringBackWriting(writing);
+  return changeSettings(readPreferences(JSON.parse(settings!)));
+}

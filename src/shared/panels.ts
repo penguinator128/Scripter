@@ -15,7 +15,8 @@ export const panels: Record<PanelName, Panel> = {
   scenes: { title: 'Scenes', home: 'left', hint: 'Every scene, in order. Drag one to move it.' },
   details: { title: 'Inspector', home: 'right', hint: 'Everything about what you’ve clicked' },
   notes: { title: 'Notes', home: 'right', hint: 'Notes on this scene, and in the script' },
-  tracker: { title: 'Tracker', home: 'left', hint: 'Pages, scenes, and where each character and location appears' },
+  /** It was called the Tracker first, and saved workspaces still go by that. */
+  tracker: { title: 'Stats', home: 'left', hint: 'Your goals, what you’ve written, and a tracker for scenes, dialogue, characters and locations' },
   checks: { title: 'Checks', home: 'right', hint: 'Spelling, formatting and anything else worth a second look' },
   shots: { title: 'Shot List', home: 'bottom', hint: 'Every shot you’ve written, as a table' },
   storyboard: { title: 'Storyboard', home: 'bottom', hint: 'A card for each shot, with a picture or a sketch' },

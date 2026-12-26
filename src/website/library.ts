@@ -31,6 +31,8 @@ interface BackupRecord extends CopyInfo {
 export interface SetRecord extends Omit<BackupSet, 'films' | 'hasSettings' | 'missed'> {
   films: FilmRecord[];
   settings: string | null;
+  /** What you'd written each day, which goes with your settings. */
+  writing?: string | null;
   /** Films that bringing back another set put here. Undoing that takes them away again. */
   added: string[];
 }
@@ -290,7 +292,7 @@ function putParts({ parts, pictures }: Stores, owner: string, changed: Parts): v
 let lastBackup = 0;
 const nextMoment = () => (lastBackup = Math.max(Date.now(), lastBackup + 1));
 
-type AboutSet = Pick<SetRecord, 'version' | 'before' | 'settings'>;
+type AboutSet = Pick<SetRecord, 'version' | 'before' | 'settings' | 'writing'>;
 
 /** Copies films into a set. Their pictures are shared, so only the words take up any more room. */
 async function addSet({ films, parts, sets }: Stores, about: AboutSet, only?: string[]): Promise<SetRecord> {

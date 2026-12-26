@@ -149,14 +149,15 @@ export function count(doc: Node): Counts {
   eachLine(doc, (line) => {
     const { type } = lineOf(line);
     if (type === 'scene') counts.scenes++;
-    if (type !== 'note') counts.words += wordCount(line);
+    if (type !== 'note') counts.words += lineWords(line);
   });
   return counts;
 }
 
 const wordCounts = new WeakMap<Node, number>();
 
-function wordCount(line: Node): number {
+/** How many words are in a line. They're only counted once. */
+export function lineWords(line: Node): number {
   let words = wordCounts.get(line);
   if (words === undefined) {
     words = textOf(line).match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’.-]*/gu)?.length ?? 0;

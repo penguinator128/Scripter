@@ -10,6 +10,7 @@ import { keepFocus } from './controls';
 import { formatCount, formatRunningTime } from './format';
 import { Icon } from './Icon';
 import { useCast } from './people-parts';
+import { GoalsHere } from './stats/Goals';
 import { SaveState } from './TopBar';
 
 /** How many characters are in the scene you're on. Clicking shows who they are. */
@@ -53,6 +54,7 @@ export function StatusBar({ app, session }: { app: App; session: Session }) {
       {statusBar.map((fact) => facts[fact] && <span key={fact}>{facts[fact]}</span>)}
       {scene && <ScenePeople app={app} session={session} />}
       <span className="spring" />
+      <GoalsHere app={app} />
       {isFocused && (
         <button data-tip="Bring back the top bar and panels" onClick={() => app.run('focus', 'button')}>
           Leave Focus

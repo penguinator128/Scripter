@@ -17,6 +17,7 @@ import type { Comparison } from '../shared/script/compare';
 import type { Move } from '../shared/script/plan';
 import { count } from '../shared/script/scenes';
 import { settingsOf } from '../shared/script/schema';
+import type { Typed } from '../shared/script/typed';
 import type { BoardView } from './board-view';
 import type { CastView } from './cast-view';
 import { type Pasted, ScriptEditor, type ScriptMenu } from './editor/script-editor';
@@ -89,6 +90,8 @@ export class Session {
   readonly changeShown = new Store<{ at: number } | null>(null);
   /** Called when you've pasted something that could be formatted. */
   onRoughPaste: (pasted: Pasted) => void = () => {};
+  /** Called each time you change something in the film, with what you've typed in the script. */
+  onEdit: (typed: Typed | null) => void = () => {};
   /** Panels with something typed but not yet passed on add themselves here. */
   readonly unfinished = new Set<() => void>();
   /** The script that's open. Opening another one in the film swaps in a new editor. */
@@ -164,7 +167,7 @@ export class Session {
     const editor: ScriptEditor = new ScriptEditor({
       doc,
       preferences: () => this.preferences.value,
-      onChange: () => this.#touch(),
+      onChange: (typed) => this.#touch(true, typed),
       onMenu: (menu) => void this.#showMenu(menu),
       onRoughPaste: (pasted) => this.onRoughPaste(pasted),
     });
@@ -387,10 +390,11 @@ export class Session {
   // Saving
 
   /** Notes that something's different, and saves it shortly. */
-  #touch(isEdit = true): void {
+  #touch(isEdit = true, typed: Typed | null = null): void {
     this.#changes++;
     this.#isEdited ||= isEdit;
     this.#scheduleSave();
+    if (isEdit) this.onEdit(typed);
   }
 
   /** Anything that isn't saved yet, for when the page might be about to go. */

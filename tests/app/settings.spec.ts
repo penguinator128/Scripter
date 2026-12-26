@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 import { markFromWords } from '../../src/shared/script/watermark';
 import {
-  clickMenu, closeApp, goHome, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press, savedScript, test,
+  clickMenu, closeApp, goHome, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press, savedScript, settingsMenu,
+  test,
 } from '../helpers/app';
 import { script } from '../helpers/script';
 
@@ -29,7 +30,7 @@ test('is one step away from anywhere', async ({ openApp }) => {
   await newScript(opened);
   await page.getByRole('button', { name: 'Settings' }).click();
   await done.click();
-  await clickMenu(opened, process.platform === 'darwin' && !opened.isWebsite ? 'Scripter > Settings…' : 'File > Settings…');
+  await clickMenu(opened, settingsMenu(opened));
   await expect(settings(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings(page)).toHaveCount(0);

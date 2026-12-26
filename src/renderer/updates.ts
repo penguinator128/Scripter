@@ -64,6 +64,7 @@ export class UpdateView {
     const { body } = document;
     // Nothing you type or click can go astray from here on.
     body.inert = true;
+    this.app.diary.keep();
     const answer = await this.bridge.install(this.app.view.value, withoutMissed).catch(() => null);
     if (answer?.kind === 'leaving') return [];
     body.inert = false;
@@ -122,7 +123,10 @@ export class UpdateView {
     const { app } = this;
     document.body.inert = true;
     const answer = await work().catch(() => null).finally(() => (document.body.inert = false));
-    if (answer?.kind === 'done' && answer.settings) app.takePreferences(answer.settings);
+    if (answer?.kind === 'done' && answer.settings) {
+      app.takePreferences(answer.settings);
+      void app.diary.look();
+    }
     await app.refreshHome();
     if (answer?.kind !== 'done') {
       app.dialog.set({ kind: 'message', title: 'That didn’t work', text: `${answer?.message ?? 'Something went wrong.'} Your films are still how they were.` });

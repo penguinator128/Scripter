@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
 import { productName, version } from '../../package.json' with { type: 'json' };
 import {
-  clickMenu, closeApp, filmCard, goHome, newScript, type OpenApp, openFromHome, type OpenOptions, savedFilms, savedSettings, test,
+  clickMenu, closeApp, filmCard, goHome, newScript, type OpenApp, openFromHome, type OpenOptions, savedFilms, savedSettings, settingsMenu,
+  test,
 } from '../helpers/app';
 
 const settingsOf = ({ page }: OpenApp) => page.getByRole('dialog', { name: 'Settings' });
@@ -12,7 +13,7 @@ const openUpdates = async (opened: OpenApp) => {
   return settings;
 };
 const useLight = async (opened: OpenApp) => {
-  await clickMenu(opened, 'File > Settings…');
+  await clickMenu(opened, settingsMenu(opened));
   const settings = settingsOf(opened);
   await settings.getByRole('button', { name: 'Appearance' }).click();
   await settings.getByRole('button', { name: 'Light', exact: true }).click();

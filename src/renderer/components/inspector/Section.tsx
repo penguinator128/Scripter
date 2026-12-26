@@ -29,6 +29,7 @@ export function Facts({ facts }: { facts: [string, ReactNode][] }) {
       {facts.map(
         ([name, value]) =>
           value !== null &&
+          value !== false &&
           value !== '' && (
             <div key={name}>
               <dt>{name}</dt>

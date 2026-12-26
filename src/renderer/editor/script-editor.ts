@@ -1,5 +1,5 @@
 import { baseKeymap, chainCommands, toggleMark } from 'prosemirror-commands';
-import { history, redo, undo } from 'prosemirror-history';
+import { history, isHistoryTransaction, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { Fragment, type Node, type ResolvedPos, Slice } from 'prosemirror-model';
 import {
@@ -20,6 +20,7 @@ import type { Layout } from '../../shared/script/layout';
 import { headingPrefix, listScenes, type Scene } from '../../shared/script/scenes';
 import { filmSettings, lineOf, newLine, schema, type ScriptSettings, settingsOf } from '../../shared/script/schema';
 import { listTones } from '../../shared/script/tones';
+import { type Typed, TypedCount } from '../../shared/script/typed';
 import { opensKeyboard } from '../device';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
@@ -90,7 +91,8 @@ interface EditorOptions {
   doc: Node;
   /** Read each time it's needed, so changing a setting works straight away. */
   preferences: () => Preferences;
-  onChange: () => void;
+  /** Something's changed, and what you've written if you were typing. */
+  onChange: (typed: Typed | null) => void;
   onMenu: (menu: ScriptMenu) => void;
   /** Some plain text has gone in, and at least one line of it looks like it could be formatted. */
   onRoughPaste: (pasted: Pasted) => void;
@@ -111,6 +113,7 @@ export class ScriptEditor {
   readonly view: EditorView;
   readonly snapshot: Store<ScriptSnapshot>;
   readonly #speller: Speller;
+  readonly #typed = new TypedCount();
 
   constructor(private readonly options: EditorOptions) {
     const { preferences } = options;
@@ -155,10 +158,11 @@ export class ScriptEditor {
       state,
       attributes: { 'aria-label': 'Script', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'false' },
       dispatchTransaction: (tr) => {
+        const { doc } = this.view.state;
         const next = this.view.state.apply(tr);
         this.view.updateState(next);
         this.snapshot.set(describe(next, this.snapshot.value));
-        if (tr.docChanged) options.onChange();
+        if (tr.docChanged) options.onChange(this.#typed.look(doc, next.doc, isTyping(tr)));
       },
       handleTextInput: (view, from, to, text) => {
         if (typeElement(view, from, to, text, isAutomatic())) return true;
@@ -458,6 +462,9 @@ function describe(state: EditorState, before: ScriptSnapshot | null): ScriptSnap
     find: findStateOf(state),
   };
 }
+
+/** Whether a change is you writing, instead of something being pasted, dropped, cut or undone. */
+const isTyping = (tr: Transaction) => !isHistoryTransaction(tr) && !['paste', 'drop', 'cut'].includes(tr.getMeta('uiEvent'));
 
 const linesIn = (text: string) => text.split(/\r\n?|\n/).map((part) => part.trimEnd());
 

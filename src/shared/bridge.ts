@@ -5,6 +5,7 @@ import type { FilmChange, Parts } from './film/parts';
 import type { FilmSummary } from './film/summary';
 import type { Preferences } from './preferences';
 import type { UpdateBridge } from './updates/state';
+import type { WritingDays } from './writing/days';
 
 /** A film on the first screen. */
 export interface FilmCard extends Omit<FilmSummary, 'title' | 'picture'> {
@@ -158,6 +159,11 @@ export interface Bridge {
   /** Puts several in a folder you choose, without replacing anything that's there. The website downloads them together. */
   saveExports(files: ExportFile[], suggestedName: string, format: ExportFormat, film: number | null): Promise<ExportResult | null>;
   changePreferences(change: Partial<Preferences>): Promise<void>;
+  /** What you've written each day. It's kept on this computer, apart from your films. */
+  getWriting(): Promise<WritingDays>;
+  /** Adds what's just been written to that. */
+  addWriting(more: WritingDays): Promise<void>;
+  forgetWriting(): Promise<void>;
   getPlaces(): Promise<Places>;
   /** Asks which folder to use from now on. The answer is false if you changed your mind. */
   chooseFolder(name: Exclude<FolderName, 'backups'>): Promise<boolean>;

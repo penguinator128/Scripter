@@ -11,6 +11,7 @@ import { aboutSection } from './about';
 import { accountSection } from './account';
 import { appearanceSection } from './appearance';
 import { filesSection } from './files';
+import { goalsSection } from './goals';
 import { type Group, type Row, type Scope, type Section, SettingRow } from './rows';
 import { shortcutsSection } from './shortcuts';
 import { topBarSection } from './top-bar';
@@ -47,6 +48,7 @@ export function SettingsDialog({ app, session, opened, onClose }: SettingsProps)
   const sections: Section[] = [
     appearanceSection(details),
     writingSection(details),
+    goalsSection(details),
     filesSection(details),
     ...(drive ? [accountSection(details, drive)] : []),
     topBarSection(details),

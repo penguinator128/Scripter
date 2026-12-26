@@ -204,6 +204,15 @@ function widthOf(type: ElementType, paper: PaperSize): number {
   return Math.floor(width ?? paper.columns - indent * (elementLayouts[type].boxed ? 2 : 1));
 }
 
+/** How many rows a line's words take up on the page, with the gap above them. One that's still blank doesn't take any. */
+export function rowsOfLine(line: Node, paper: PaperSize): number {
+  const { type } = lineOf(line);
+  if (textOf(line).trim() === '') return 0;
+  const { boxed, space } = elementLayouts[type];
+  // What somebody says goes straight under their name.
+  return wrapLine(line, widthOf(type, paper)).length + (boxed ? 2 : 0) + (isSpeech(type) ? 0 : space);
+}
+
 function dualWidth(type: ElementType, paper: PaperSize): number {
   const { indent, trim } = dualLayouts[type] ?? { indent: 0, trim: 0 };
   return dualColumns(paper) - indent - trim;

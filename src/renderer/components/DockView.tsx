@@ -35,15 +35,15 @@ import { OutlinePanel } from './outline/OutlinePanel';
 import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
 import { ShotsPanel } from './ShotsPanel';
+import { StatsPanel } from './stats/StatsPanel';
 import { StoryboardPanel } from './StoryboardPanel';
-import { TrackerPanel } from './TrackerPanel';
 
 const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>> = {
   script: Desk,
   scenes: ScenesPanel,
   details: Inspector,
   notes: NotesPanel,
-  tracker: TrackerPanel,
+  tracker: StatsPanel,
   checks: ChecksPanel,
   revisions: RevisionsPanel,
   shots: ShotsPanel,

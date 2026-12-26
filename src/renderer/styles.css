@@ -166,6 +166,11 @@ button.main:hover:not(:disabled) {
   align-items: baseline;
   gap: 0.6rem;
 }
+/* Level with the middle of the words, instead of sitting on the line they do. */
+.tick > input {
+  position: relative;
+  top: 0.2rem;
+}
 
 /* First screen */
 
@@ -1857,34 +1862,290 @@ button.drive-badge {
   flex: 1 1 6rem;
   min-width: 0;
 }
-.tracker dl {
+/* Goals and stats */
+
+.stats {
+  container: stats / inline-size;
+}
+.stats-parts,
+.stats-parts > div {
   display: flex;
-  gap: 1.8rem;
+  flex-direction: column;
+  gap: 1rem;
+}
+.stats-parts > header {
+  display: flex;
+  justify-content: flex-end;
+}
+.stats-parts > div + div {
+  padding-top: 1rem;
+  border-top: 1px solid var(--divider);
+}
+/* With room for both, what's about you is beside what's about the script. */
+@container stats (width >= 76rem) {
+  .stats-parts {
+    display: grid;
+    grid-template-columns: 44rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem 3.2rem;
+  }
+  .stats-parts > :is(header, div:only-of-type) {
+    grid-column: 1 / -1;
+  }
+  .stats-parts > div + div {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+.stats .with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.stats .with-icon .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.meter {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.goal-list,
+.name-list {
+  display: grid;
+  gap: 1rem 2rem;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.tracker dt {
-  color: var(--quiet-text);
-  font-size: var(--small);
+.goal-list,
+.share,
+.writing-chart {
+  max-width: 60rem;
 }
-.tracker dd {
-  margin: 0;
-  font-size: calc(1.8rem * var(--words, 1));
+.name-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
 }
-.tracker-list {
+.goal-list li,
+.name-list li,
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.goal-list li > span:first-child,
+.goals-here > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.goal-list .icon {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--accent);
+}
+.status-bar .goals-here {
+  display: flex;
+  gap: 1.6rem;
+  overflow: hidden;
+  min-width: 0;
+}
+.goals-here .meter {
+  flex: none;
+  width: 5rem;
+}
+.goals-here .icon {
+  color: var(--accent);
+}
+
+.writing-chart {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-  margin-top: 0.6rem;
-  list-style: none;
 }
-.tracker-list li {
+.writing-chart .segments button {
+  flex: auto;
+  height: 2.2rem;
+  padding: 0 0.4rem;
+}
+.chart-said {
+  display: flex;
+  flex-direction: column;
+}
+.chart-said b {
+  font-size: calc(1.8rem * var(--words, 1));
+  font-weight: 600;
+}
+.chart-said .quiet {
+  min-height: 1.5em;
+}
+.chart {
+  display: grid;
+  grid-template: 11rem auto / minmax(0, 1fr) calc(var(--labels) + 0.6rem);
+  padding-top: 0.7rem;
+  color: var(--quiet-text);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.chart small {
+  font-size: inherit;
+  white-space: nowrap;
+}
+.chart-lines {
+  position: relative;
+  grid-area: 1 / 1;
+}
+.chart-lines span {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--divider);
+}
+.chart-lines small {
+  position: absolute;
+  left: calc(100% + 0.6rem);
+  translate: 0 -55%;
+}
+.chart-bars {
+  position: relative;
+  display: flex;
+  grid-area: 1 / 1;
+  border-bottom: 1px solid var(--edge);
+  touch-action: pan-y;
+}
+.chart-bars > span {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px;
+}
+.chart-bars > span:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.chart-bars > span > span {
+  width: 100%;
+  max-width: 2.4rem;
+  min-height: 0.2rem;
+  border-radius: 0.4rem 0.4rem 0 0;
+  background: var(--accent);
+  transition: opacity 0.1s;
+}
+.chart-bars > [data-faded] > span {
+  opacity: 0.4;
+}
+.chart-ticks {
+  display: flex;
+  grid-area: 2 / 1;
+  padding-top: 0.3rem;
+}
+.chart-ticks small {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  width: 0;
+}
+.chart-when span {
+  text-align: center;
+}
+.chart-when {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.chart-numbers summary {
+  color: var(--quiet-text);
+}
+.chart-numbers table {
+  width: 100%;
+  margin-top: 0.4rem;
+  border-collapse: collapse;
+}
+.chart-numbers :is(th, td) {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--divider);
+  font-weight: normal;
+  text-align: left;
+}
+.chart-numbers td {
+  padding-left: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.share p {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.8rem;
+  justify-content: space-between;
+  gap: 0 1rem;
 }
-.tracker-list .chips {
-  flex-basis: 100%;
+.fact-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0.6rem 2rem;
+  margin: 0.4rem 0 0;
+}
+.fact-lines:empty {
+  display: none;
+}
+.fact-lines dt {
+  color: var(--quiet-text);
+  font-size: var(--small);
+}
+.fact-lines dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fact-lines .link {
+  text-align: left;
+  white-space: normal;
+}
+.name-list .link {
+  align-self: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+
+.goal-boxes {
+  display: grid;
+  grid-template-columns: max-content repeat(2, 9rem);
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.goal-boxes small {
+  color: var(--quiet-text);
+}
+.goal-boxes input {
+  width: 100%;
+}
+.stat-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.stat-choices .ticks {
+  margin: 0.5rem 0 0 2.2rem;
+  gap: 0.4rem 1.6rem;
+}
+.sure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
 .dialog.question {
@@ -2636,6 +2897,7 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   background: var(--hover);
 }
 .packing .tick input {
+  top: 0;
   flex: none;
   width: 1.8rem;
   height: 1.8rem;
@@ -5686,6 +5948,9 @@ legend {
 .icon-choices .tick {
   align-items: center;
   break-inside: avoid;
+}
+.icon-choices .tick > input {
+  top: 0;
 }
 .settings-list li {
   display: flex;

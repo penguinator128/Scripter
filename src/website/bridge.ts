@@ -12,6 +12,7 @@ import { differentNames, extension, filmName, safeFileName, titleFor } from '../
 import { applyChange, type FilmChange, indexPart, type Parts, sizeOf } from '../shared/film/parts';
 import { newId } from '../shared/id';
 import type { Preferences } from '../shared/preferences';
+import type { WritingDays } from '../shared/writing/days';
 import { BrowserDrive } from './drive';
 import { explain } from './explain';
 import { giveFile, pickFile, readFile, whenReady } from './files';
@@ -23,6 +24,7 @@ import { changeSettings, readSettings } from './settings';
 import { clearNote, notedFilms, noteUnsaved, readNote } from './unsaved';
 import { UpdateBackups } from './update-backups';
 import { Updates } from './updates';
+import { forgetWriting, noteWriting, readWriting } from './writing';
 
 /** What Google knows the website by, from the settings it was built with. Blank when there isn't one, and then there's no Google Drive. */
 declare const __GOOGLE_ID__: string;
@@ -337,6 +339,18 @@ export class BrowserBridge implements Bridge {
   }
 
   // The window
+
+  async getWriting(): Promise<WritingDays> {
+    return readWriting();
+  }
+
+  async addWriting(more: WritingDays): Promise<void> {
+    noteWriting(more);
+  }
+
+  async forgetWriting(): Promise<void> {
+    forgetWriting();
+  }
 
   async changePreferences(change: Partial<Preferences>): Promise<void> {
     this.#preferences = changeSettings(change);

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { app, type BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type {
@@ -24,6 +24,7 @@ import { FilmFileError } from '../shared/film/file';
 import { readIndex, separateFilm } from '../shared/film/film';
 import { extension, safeFileName, titleFor } from '../shared/film/names';
 import type { FilmChange, Parts } from '../shared/film/parts';
+import { readDays } from '../shared/writing/days';
 import { answerFor } from './answer';
 import { Drive, findGoogle } from './drive';
 import { explain, FilmStore, freePath, ifMissing, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
@@ -32,6 +33,7 @@ import type { PreferenceFile } from './storage/preferences';
 import { safeWrite } from './storage/safe-write';
 import { folderText, isInside, Shelf } from './storage/shelf';
 import { UpdateBackups } from './storage/update-backups';
+import type { WritingFile } from './storage/writing';
 import type { OpenFilm } from './updates';
 
 const mostRecent = 8;
@@ -79,6 +81,7 @@ export class Projects {
   constructor(
     folder: string,
     private readonly preferences: PreferenceFile,
+    private readonly writing: WritingFile,
     private readonly getWindow: () => BrowserWindow | null,
   ) {
     this.#store = new FilmStore(folder, () => backupLimits(preferences.current));
@@ -94,6 +97,8 @@ export class Projects {
     this.updateBackups = new UpdateBackups(join(folder, 'Before Updates'), filmFiles(needs), {
       read: () => readFile(preferences.path).catch(ifMissing),
       write: (text) => preferences.restore(text),
+      readWriting: () => writing.text,
+      bringBackWriting: (text) => writing.bringBack(text),
     });
     const google = findGoogle();
     const films = filmsHere(needs);
@@ -176,6 +181,9 @@ export class Projects {
       if (change.backupLimitMB || change.backupCount) await this.#store.backups.tidy(backupLimits(this.preferences.current));
       if (change.keepInDrive !== undefined) this.drive?.sync.hurry();
     });
+    answer('get-writing', () => this.writing.days);
+    answer('add-writing', (more: unknown) => this.writing.add(readDays(more)));
+    answer('forget-writing', () => this.writing.forget());
     answer('get-places', async (): Promise<Places> => {
       const copies = await this.#store.backups.list();
       const size = copies.reduce((total, copy) => total + copy.size, 0);
@@ -342,14 +350,16 @@ export class Projects {
       default: {
         const path = await this.#choosePath(source);
         // A backup stays just as it is, so what opens is a copy of it.
-        if (path && this.#isBackup(path)) return { opened: await this.#openCopy(`${nameOf(path)} (backup)`, (await this.#store.look(path)).parts), isRecovered: false };
+        if (path && (await this.#isBackup(path))) return { opened: await this.#openCopy(`${nameOf(path)} (backup)`, (await this.#store.look(path)).parts), isRecovered: false };
         return { opened: path ? await this.#store.open(path) : null, isRecovered: false };
       }
     }
   }
 
-  #isBackup(path: string): boolean {
-    return isInside(this.updateBackups.folder, path);
+  /** A folder can go by more than one name, when part of the way there is a shortcut to somewhere else. */
+  async #isBackup(path: string): Promise<boolean> {
+    const real = (path: string) => realpath(path).catch(() => path);
+    return isInside(await real(this.updateBackups.folder), await real(path));
   }
 
   /** Puts a copy of a film in your projects folder, as a film of its own, and opens that. */

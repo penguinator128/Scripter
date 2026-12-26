@@ -24,9 +24,9 @@ test('tags scenes, filters by them, and tracks who appears where', async ({ open
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(items).toHaveCount(2);
 
-  await clickMenu(opened, 'View > Panels > Tracker');
-  const sam = page.locator('.tracker-list li', { hasText: 'SAM' });
-  await expect(sam).toContainText('1 scene, 1 speech');
+  await clickMenu(opened, 'View > Panels > Stats');
+  const sam = page.locator('.name-list li', { hasText: 'SAM' });
+  await expect(sam).toContainText('1 speech · 1 scene');
   await sam.getByRole('button', { name: 'Scene 2' }).click();
   await expect(page.locator('.status-bar')).toContainText('Scene 2');
 });

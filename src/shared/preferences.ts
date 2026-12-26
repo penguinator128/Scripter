@@ -7,6 +7,8 @@ import { readFrame, type ShotField, type ShotLayout, usualFrame } from './script
 import { type StickyColour, stickyColours } from './script/stickies';
 import type { SavedMark } from './script/watermark';
 import { builtInWorkspaces, type Workspace } from './workspaces';
+import { type ChartView, isChartView } from './writing/chart';
+import { type Goal, isGoal } from './writing/goals';
 
 /** What the bar at the bottom of the window can show. */
 export const statusFacts = ['page', 'scene', 'words', 'scenes', 'time'] as const;
@@ -89,6 +91,18 @@ export interface Preferences {
   smartQuotes: boolean;
   /** Checks you've turned off, by the names in checks/kinds.ts. Spelling has its own setting. */
   checksOff: string[];
+
+  // Goals and stats
+  /** What you'd like to write each day or week. Empty means no goals. */
+  goals: Goal[];
+  /** Whether goals show while you're writing. */
+  showGoals: boolean;
+  /** Whether what you write each day is counted and kept, on this computer. */
+  keepWriting: boolean;
+  /** What you've taken out of the Stats panel, by the names in stat-choices.ts. */
+  statsOff: string[];
+  /** What the chart of your writing shows. */
+  writingChart: ChartView;
 
   // What a new script starts with
   newPaper: Paper;
@@ -217,6 +231,12 @@ export const defaultPreferences: Preferences = {
   smartQuotes: false,
   checksOff: [],
 
+  goals: [],
+  showGoals: true,
+  keepWriting: true,
+  statsOff: [],
+  writingChart: { measure: 'words', range: 'week', isThisFilm: false },
+
   newPaper: 'a4',
   newSceneNumbers: true,
   newBoldHeadings: true,
@@ -284,6 +304,9 @@ const checks: Partial<Record<keyof Preferences, Check>> = {
   noteColour: oneOf(...stickyColours),
   highlightColour: oneOf(...stickyColours),
   checksOff: allText,
+  goals: ((value: Goal[]) => value.every((one) => typeof one === 'object' && one !== null && isGoal(one))) as Check,
+  statsOff: allText,
+  writingChart: isChartView as Check,
   newPaper: oneOf('a4', 'letter'),
   newCategories: ((value: ItemCategory[]) =>
     value.every((one) => typeof one?.id === 'string' && typeof one.name === 'string' && isColour(one.colour))) as Check,

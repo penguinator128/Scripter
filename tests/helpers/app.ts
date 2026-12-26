@@ -11,6 +11,7 @@ import type { Preferences } from '../../src/shared/preferences';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { Parts } from '../../src/shared/film/parts';
+import type { WritingDays } from '../../src/shared/writing/days';
 import { websiteWithGoogle } from './addresses';
 import { PretendGitHub } from './github';
 import { PretendGoogle } from './google';
@@ -60,6 +61,8 @@ export interface OpenOptions {
   args?: string[];
   /** Settings to start with, the first time a folder is used. */
   preferences?: Partial<Preferences>;
+  /** What was written on the days before, the first time a folder is used. */
+  writing?: WritingDays;
   /** Without one, the app has no way to sign in, even if it was built with an ID. 'as built' leaves it alone. */
   google?: PretendGoogle | 'as built';
   /** Where the desktop app looks for new versions, and which computer it thinks it's on. Without one, it's as if it's offline. */
@@ -76,11 +79,13 @@ export interface OpenOptions {
 }
 
 /** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
-export async function start({ folder = newFolder(), args = [], preferences, google, github, computer, lastVersion }: OpenOptions): Promise<OpenApp> {
+export async function start(options: OpenOptions): Promise<OpenApp> {
+  const { folder = newFolder(), args = [], preferences, writing, google, github, computer, lastVersion } = options;
   const settings = join(folder, 'settings.json');
   if (!existsSync(settings)) {
     mkdirSync(folder, { recursive: true });
     writeFileSync(settings, JSON.stringify({ projectsFolder: projectsFolder({ folder }), ...preferences }));
+    if (writing) writeFileSync(join(folder, 'writing.json'), JSON.stringify(writing));
   }
   const memory = join(folder, 'updates.json');
   if (lastVersion || !existsSync(memory)) writeFileSync(memory, JSON.stringify({ version: lastVersion ?? version }));
@@ -131,13 +136,16 @@ export async function signIn(opened: OpenApp, act = () => opened.page.getByRole(
 }
 
 /** Opens the website in a new tab. */
-async function visit(context: BrowserContext, folder: string, preferences?: Partial<Preferences>): Promise<OpenApp> {
+async function visit(context: BrowserContext, folder: string, { preferences, writing }: OpenOptions): Promise<OpenApp> {
   const page = await context.newPage();
   page.setDefaultTimeout(patience);
   await page.goto('/');
   await page.locator('.home').waitFor();
-  if (preferences) {
-    await page.evaluate((change) => window.bridge.changePreferences(change), preferences);
+  if (preferences || writing) {
+    await page.evaluate(async ([change, days]) => {
+      await window.bridge.changePreferences(change);
+      await window.bridge.addWriting(days);
+    }, [preferences ?? {}, writing ?? {}] as const);
     await page.reload();
     await page.locator('.home').waitFor();
   }
@@ -205,7 +213,7 @@ export const test = base.extend<{
   openApp: async ({ visitor, baseURL }, use) => {
     if (visitor) {
       const contexts = new Map<string, BrowserContext>();
-      await use(async ({ folder = newFolder(), preferences, google, site, screen, isApple = false } = {}) => {
+      await use(async ({ folder = newFolder(), preferences, writing, google, site, screen, isApple = false } = {}) => {
         const isFirst = !contexts.has(folder);
         if (isFirst) {
           const isPretend = google instanceof PretendGoogle;
@@ -218,7 +226,7 @@ export const test = base.extend<{
           if (screen) await pretendToBeTouched(context, isApple);
           if (isPretend) await pretendInBrowser(context, google);
         }
-        return Object.assign(await visit(contexts.get(folder)!, folder, isFirst ? preferences : undefined), { screen });
+        return Object.assign(await visit(contexts.get(folder)!, folder, isFirst ? { preferences, writing } : {}), { screen });
       });
       for (const context of contexts.values()) await context.close();
       return;
@@ -303,6 +311,10 @@ export async function clickMenu(opened: OpenApp, path: string): Promise<void> {
     await BrowserWindow.getAllWindows()[0]?.webContents.executeJavaScript('0').catch(() => {});
   }, labels);
 }
+
+/** Where Settings is in the menu bar. A Mac keeps it in the app's own menu. */
+export const settingsMenu = ({ isWebsite }: OpenApp): string =>
+  process.platform === 'darwin' && !isWebsite ? 'Scripter > Settings…' : 'File > Settings…';
 
 /** Answers the next "where should this go?" question without showing it. Null means Cancel. */
 export async function answerSaveDialog({ app }: OpenApp, path: string | null): Promise<void> {

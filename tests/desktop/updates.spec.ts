@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { homepage, productName, version } from '../../package.json' with { type: 'json' };
@@ -28,7 +28,8 @@ const pretendToOpen = ({ app, folder }: OpenApp, problem = '') =>
       return problem;
     };
   }, { list: join(folder, 'opened.txt'), problem });
-const openedFiles = ({ folder }: OpenApp) => readFileSync(join(folder, 'opened.txt'), 'utf8').trim().split('\n');
+/** A Mac's folder for temporary files goes by two names, so what's compared is where they really are. */
+const openedFiles = ({ folder }: OpenApp) => readFileSync(join(folder, 'opened.txt'), 'utf8').trim().split('\n').map((path) => realpathSync(path));
 
 /** Downloads the newest version, ready to go in. */
 async function download(opened: OpenApp, button = 'Back Up and Install') {
@@ -175,10 +176,10 @@ test('backs up and leaves the rest to the installer, and you carry on where you 
   let closed = opened.app.waitForEvent('close');
   await install.click();
   await closed;
-  expect(openedFiles(opened)).toEqual([join(folder, 'Updates', installer)]);
+  expect(openedFiles(opened)).toEqual([realpathSync(join(folder, 'Updates', installer))]);
   const [set] = setsIn(folder);
   expect(set).toMatch(/before 99\.0\.0$/);
-  expect(readdirSync(join(folder, 'Before Updates', set!)).sort()).toEqual(['Films', 'about.json', 'settings.json']);
+  expect(readdirSync(join(folder, 'Before Updates', set!)).sort()).toEqual(['Films', 'about.json', 'settings.json', 'writing.json']);
   expect(wordsIn(join(folder, 'Before Updates', set!, 'Films', 'Untitled.scripter'))).toEqual(['The lamp hums.']);
 
   // Windows asked if it should run, and you said no. It's the same version, right where you were.
@@ -277,7 +278,7 @@ test('on a Mac, it opens the download and says how to finish', async ({ openApp,
   const closed = app.waitForEvent('close');
   await install.click();
   await closed;
-  expect(openedFiles(opened)).toEqual([join(folder, 'Updates', 'Scripter-99.0.0-Mac-Apple-silicon.dmg')]);
+  expect(openedFiles(opened)).toEqual([realpathSync(join(folder, 'Updates', 'Scripter-99.0.0-Mac-Apple-silicon.dmg'))]);
 });
 
 test('the computer’s own security still gets to check a download', async ({ openApp, github }) => {
@@ -301,7 +302,10 @@ test('a film opened from inside a backup is a copy, so the backup stays as it wa
   const newer = await openApp({ folder, lastVersion: '0.2.0' });
   await expect(newer.page.getByRole('status')).toContainText('now.');
   await closeApp(newer);
-  const path = join(folder, 'Before Updates', setsIn(folder)[0]!, 'Films', 'Untitled.scripter');
+  // It's still a backup when the folder's reached another way.
+  const link = join(newFolder(), 'Shortcut');
+  symlinkSync(folder, link, 'junction');
+  const path = join(link, 'Before Updates', setsIn(folder)[0]!, 'Films', 'Untitled.scripter');
   const before = readFileSync(path);
   const opened = await openApp({ folder, args: [path] });
   await opened.page.locator('#start-writing').click();

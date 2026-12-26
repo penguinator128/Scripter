@@ -9,7 +9,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 |---|---|---|
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
-| Stage 3: Settings | 25 of 26 | 1 not started |
+| Stage 3: Settings | 26 of 26 | Nothing |
 | Stage 4: Home screen and film pages | 15 of 15 | Nothing |
 | Stage 5: The Inspector and smart formatting | 32 of 32 | Nothing |
 | Stage 6: Elements | 13 of 13 | Nothing |
@@ -23,7 +23,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 13: Google Drive | 14 of 14 | Nothing |
 | Stage 14: Finish the website | 12 of 12 | Nothing |
 | Stage 15: Updates | 9 of 9 | Nothing |
-| Stage 16: Goals and stats | 0 of 6 | 6 not started |
+| Stage 16: Goals and stats | 6 of 6 | Nothing |
 | Stage 17: Final clean-up | 0 of 5 | 5 not started |
 | The big test | 0 of 12 | 12 not started |
 <!-- /table -->
@@ -123,6 +123,16 @@ Things I chose while you were asleep. Any of them can be changed.
 - Scripter keeps the last three backups from before updates, and the last two from before bringing one back.
 - **Bring Back** only offers films that are different now. A film you've deleted since can come back too.
 - The website changes over by itself when nothing's open and you're looking at something else. It makes a backup first, and **Not Now** leaves it until the next time you open the website.
+
+**Goals and stats**
+
+- The Tracker panel is called **Stats** now, because it does more. Everything it had is still in there.
+- Only words you type count. Ones you paste or bring in don't, and neither do notes inside the script. Cutting or undoing never takes any away.
+- A day runs from 4 am to 4 am, so writing past midnight still counts for the day you started. Weeks start on Monday.
+- Minutes leave out any pause longer than two minutes. Planning counts too, such as moving cards on the node board.
+- Goals add up every film together. The chart can show just the film you're in.
+- When you reach a goal, one line says so, once. Nothing ever mentions a day you missed, or how much is left.
+- The app and the website each keep their own count, because it never leaves the place you wrote it.
 
 **Settings**
 
@@ -328,7 +338,8 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · Shot list, element and watermark defaults
 - [x] **Done** · Account: Google Drive sign-in and sync (Stage 13)
 - [x] **Done** · Updates (Stage 15)
-- [ ] Not started · Goals and stats (Stage 16)
+- [x] **Done** · Goals and stats (Stage 16)
+  - _In **Settings → Goals & Stats**._
 - [x] **Done** · About: version, licences and help **(extra)**
 - [x] **Done** · Search inside Settings **(extra)**
 - [x] **Done** · Changes apply instantly, each section can be reset, and it's clear whether a setting is for the app or just this project
@@ -798,12 +809,18 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 16: Goals and stats
 
-- [ ] Not started · Goals for words, pages or minutes, each day or week
-- [ ] Not started · Choose which stats I want to see
-- [ ] Not started · Charts for the week, month, 6 months and year
-- [ ] Not started · Scene, dialogue, character and location stats
-- [ ] Not started · Kept on my computer
-- [ ] Not started · Encouraging, with no guilt if I miss a day. No broken-streak messages.
+- [x] **Done** · Goals for words, pages or minutes, each day or week
+  - _In **Settings → Goals & Stats**. They fill up along the bottom while you write, and a goal you leave blank is never mentioned._
+- [x] **Done** · Choose which stats I want to see
+  - _In the same place, or with **Choose Stats…** in the panel. The chart remembers what you last looked at._
+- [x] **Done** · Charts for the week, month, 6 months and year
+  - _In the **Stats** panel, for words, pages or minutes. Arrows go further back, it can be only this film, and it's there as a list too._
+- [x] **Done** · Scene, dialogue, character and location stats
+  - _The Tracker panel is now called **Stats**, and still lists every scene each character and location is in._
+- [x] **Done** · Kept on my computer
+  - _They have a small file of their own, so they're never in a film or in Google Drive. They're copied with your settings before an update. One switch stops the counting, and one button forgets it all._
+- [x] **Done** · Encouraging, with no guilt if I miss a day. No broken-streak messages.
+  - _A day off is only a blank space. Nothing counts streaks, averages or what's left to do, and what you've written never goes down._
 
 ### Stage 17: Final clean-up
 
