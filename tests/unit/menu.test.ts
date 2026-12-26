@@ -14,7 +14,6 @@ function items(isMac: boolean, options = {}): Item[] {
     isMac,
     state: { ...startingMenu, recent: ['My Film'] },
     run: () => {},
-    checkForUpdates: () => {},
     showLicences: () => {},
     ...options,
   }).flatMap(flatten);
@@ -37,10 +36,10 @@ describe.each([
   });
 
   test('can check for updates', () => {
-    const checkForUpdates = vi.fn();
-    const item = items(isMac, { checkForUpdates }).find(({ label }) => label === 'Check for Updates');
+    const run = vi.fn();
+    const item = items(isMac, { run }).find(({ label }) => label === 'Check for Updates…');
     (item!.click as () => void)();
-    expect(checkForUpdates).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledExactlyOnceWith('check-for-updates');
   });
 
   test('greys out script actions when no script is open', () => {

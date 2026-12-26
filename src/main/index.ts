@@ -12,19 +12,20 @@ import {
   shell,
 } from 'electron';
 import { homepage, name as fixedName } from '../../package.json';
-import type { StartInfo, UpdateAnswer } from '../shared/bridge';
+import type { StartInfo } from '../shared/bridge';
 import { coloursFor, lookOf } from '../shared/appearance';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
 import { extension } from '../shared/film/names';
 import type { Preferences } from '../shared/preferences';
 import { shortcutsWith } from '../shared/shortcuts';
+import { answerFor } from './answer';
 import { installAdvice } from './install-advice';
 import { menuTemplate } from './menu';
 import { Projects } from './projects';
 import { PreferenceFile } from './storage/preferences';
+import { Updates } from './updates';
 
 const isMac = process.platform === 'darwin';
-const releasesPage = `${homepage}/releases`;
 const guidePage = `${homepage}#readme`;
 
 let window: BrowserWindow | null = null;
@@ -40,6 +41,20 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 const dataFolder = app.getPath('userData');
 const preferences = new PreferenceFile(join(dataFolder, 'settings.json'));
 const projects = new Projects(dataFolder, preferences, () => window);
+const updates = new Updates({
+  folder: dataFolder,
+  preferences,
+  backups: projects.updateBackups,
+  openFilm: () => projects.openNow,
+  onChange: () => projects.drive?.sync.hurry(),
+  getWindow: () => window,
+  finish: () => Promise.all([preferences.finish(), projects.drive?.finish(5000)]),
+  leave: async () => {
+    await projects.forgetOpen().catch(() => {});
+    app.exit(0);
+  },
+});
+projects.beforeUpdate = () => updates.film;
 
 /** The menus while no script is open. */
 const emptyMenu = (): MenuState => ({
@@ -48,18 +63,20 @@ const emptyMenu = (): MenuState => ({
   shortcuts: shortcutsWith(preferences.current.shortcuts),
 });
 let menuState = emptyMenu();
+/** False while the window's still opening. Anything you click in the menus by then waits for it. */
+let isListening = false;
 /** What the menus can do with no window open. They bring one back first. */
-const withoutWindow = new Set<string>(['new', 'open', 'import', 'settings', 'restore-backup']);
+const withoutWindow = new Set<string>(['new', 'open', 'import', 'settings', 'restore-backup', 'check-for-updates']);
 
 function run(command: Command): void {
   // On a Mac the menu stays when the window is closed, so New and Open bring a window back.
   if (!window) {
     if (!withoutWindow.has(command) && !command.startsWith('open-recent')) return;
     createWindow();
-    ipcMain.once('set-menu', () => window?.webContents.send('command', command));
-    return;
   }
-  window.webContents.send('command', command);
+  const send = () => window?.webContents.send('command', command);
+  if (isListening) send();
+  else ipcMain.once('set-menu', send);
 }
 
 function showMenu(): void {
@@ -68,21 +85,9 @@ function showMenu(): void {
     isMac,
     state: menuState,
     run,
-    checkForUpdates: () => void checkForUpdates().then((answer) => {
-      if (answer.kind === 'problem') dialog.showErrorBox("Your browser didn't open", answer.message);
-    }),
     showLicences,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
-async function checkForUpdates(): Promise<UpdateAnswer> {
-  try {
-    await shell.openExternal(releasesPage);
-    return { kind: 'opened' };
-  } catch {
-    return { kind: 'problem', message: `Your browser didn’t open. To check for a new version, go to ${releasesPage}` };
-  }
 }
 
 async function showLicences(): Promise<void> {
@@ -102,10 +107,12 @@ function startInfo(): StartInfo {
     }),
     interrupted: projects.interrupted(),
     drive: projects.drive?.state ?? null,
+    isNewVersion: updates.isFirstTime,
   };
 }
 
 function createWindow(): void {
+  isListening = false;
   const created = new BrowserWindow({
     title: app.name,
     width: 1320,
@@ -136,7 +143,8 @@ function createWindow(): void {
   });
 
   created.on('close', (event) => {
-    if (isReadyToClose) return;
+    // Nothing can have changed yet in one that's still opening, and it wouldn't hear the question.
+    if (isReadyToClose || !isListening) return;
     // The window saves everything first, then answers with 'finish-closing'.
     event.preventDefault();
     created.webContents.send('close-request');
@@ -202,6 +210,7 @@ async function recoverWindow(crashed: BrowserWindow): Promise<void> {
     detail: 'Your work was being saved as you typed. Open the project again to carry on.',
     buttons: ['OK'],
   });
+  isListening = false;
   if (!crashed.isDestroyed()) crashed.reload();
 }
 
@@ -247,6 +256,7 @@ if (!app.requestSingleInstanceLock()) {
 
     ipcMain.handle('start', startInfo);
     ipcMain.on('set-menu', (_event, state: MenuState) => {
+      isListening = true;
       menuState = state;
       showMenu();
     });
@@ -260,7 +270,6 @@ if (!app.requestSingleInstanceLock()) {
       followTheme(look.theme);
       window?.setBackgroundColor(look.window);
     });
-    ipcMain.handle('check-for-updates', checkForUpdates);
     ipcMain.on('show-licences', () => void showLicences());
     ipcMain.on('show-guide', () => void shell.openExternal(guidePage).catch(() => {}));
     ipcMain.on('edit', ({ sender }, action: string) => {
@@ -269,7 +278,10 @@ if (!app.requestSingleInstanceLock()) {
       if (action === 'paste') sender.paste();
       if (action === 'paste-plain') sender.pasteAndMatchStyle();
     });
+    // Nothing opens until there's a backup from before this version, if it's a new one.
+    projects.ready = updates.begin().catch(() => {});
     projects.listen();
+    updates.listen(answerFor(() => window));
 
     showMenu();
     const path = projectIn(process.argv);

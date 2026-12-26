@@ -708,6 +708,10 @@
     border-radius: 0;
     white-space: nowrap;
   }
+  [data-phone] .settings nav small {
+    display: inline;
+    margin-left: 0.6rem;
+  }
   [data-phone] .settings nav [aria-current] {
     box-shadow: inset 0 -2px var(--accent);
   }

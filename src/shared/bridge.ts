@@ -4,6 +4,7 @@ import type { DriveBridge, DriveState } from './drive/state';
 import type { FilmChange, Parts } from './film/parts';
 import type { FilmSummary } from './film/summary';
 import type { Preferences } from './preferences';
+import type { UpdateBridge } from './updates/state';
 
 /** A film on the first screen. */
 export interface FilmCard extends Omit<FilmSummary, 'title' | 'picture'> {
@@ -41,6 +42,8 @@ export interface StartInfo {
   interrupted: { name: string; isAutomatic: boolean } | null;
   /** How Google Drive's going. Null when it hasn't been set up, and then nothing about it is shown. */
   drive: DriveState | null;
+  /** Whether you had another version last time, so there might be a backup to make before anything opens. */
+  isNewVersion: boolean;
 }
 
 /** Where things are kept, for Settings. */
@@ -77,6 +80,8 @@ export type OpenSource =
   | { from: 'outside' }
   /** The film that was open when the app stopped suddenly. */
   | { from: 'interrupted' }
+  /** The film that was open before a new version went in. */
+  | { from: 'updated' }
   | { from: 'recovery'; key: string }
   | { from: 'backup'; key: string }
   /** A newer version of the film that's open, from another computer. This one's still open until you close it. */
@@ -118,13 +123,6 @@ export type SaveResult =
   | { kind: 'problem'; reason: 'no-file' | 'missing' | 'failed'; message: string; isSafe: boolean };
 
 export type ExportResult = { kind: 'saved'; name: string } | { kind: 'problem'; message: string };
-
-export type UpdateAnswer =
-  /** The page with new versions has opened, outside the app. */
-  | { kind: 'opened' }
-  | { kind: 'newest' }
-  | { kind: 'ready' }
-  | { kind: 'problem'; message: string };
 
 /**
  * Everything the window is allowed to ask for: saving, files, menus and updates. There's one version
@@ -173,9 +171,6 @@ export interface Bridge {
   setLook(look: { theme: Preferences['theme']; window: string; bar: string }): void;
   /** Answers a request to close, once everything is saved. "wait" means you're being asked about it. */
   finishClosing(answer: 'close' | 'stay' | 'wait'): void;
-  checkForUpdates(): Promise<UpdateAnswer>;
-  /** Changes to the newer version of the website, once everything's saved. Gives back a message if it can't yet. */
-  useUpdate(): Promise<string | null>;
   showLicences(): void;
   /** Opens the guide in a web browser. */
   showGuide(): void;
@@ -185,9 +180,8 @@ export interface Bridge {
   needsCopy(film: number): Promise<{ since: number | null } | null>;
   /** Null when this copy of the website hasn't been set up for it. */
   drive: DriveBridge | null;
+  updates: UpdateBridge;
 
-  /** A newer version of the website is all here, and ready to use. */
-  onUpdateReady(listener: () => void): void;
   /**
    * An iPad or iPhone only hands a file over straight after a tap, when the website's on its Home
    * Screen. This asks for one. False means you changed your mind.

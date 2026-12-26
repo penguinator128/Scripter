@@ -273,7 +273,7 @@ describe('finding films on the disk', () => {
     await writeFile(join(projects, 'Boat.scripter'), film('Boat'));
     const { names, problems } = await list();
     expect(names).toEqual(['Projects/Boat.scripter']);
-    expect(problems).toMatchObject([{ name: 'Broken' }]);
+    expect(problems).toMatchObject([{ path: join(projects, 'Broken.scripter') }]);
     expect(problems[0]!.message).not.toBe('');
   });
 

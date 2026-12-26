@@ -119,8 +119,8 @@ type KnownCommand =
   | `paper-${Paper}`
   | `export-${ScriptFormat}`;
 
-/** Everything the menus can ask the window to do. */
-export type Command = KnownCommand | `open-recent-${number}` | `workspace-${number}`;
+/** Everything the menus can ask the window to do. The ones that aren't "known" can't have a shortcut or a button. */
+export type Command = KnownCommand | 'check-for-updates' | `open-recent-${number}` | `workspace-${number}`;
 
 const elementHints: Partial<Record<ElementChoice, string>> = {
   scene: 'Where and when, such as INT. KITCHEN - DAY',

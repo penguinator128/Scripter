@@ -11,6 +11,15 @@ export function readSettings(): Preferences {
   }
 }
 
+/** Your settings just as they're written down, for a backup. Null when nothing's ever been changed. */
+export function settingsText(): string | null {
+  try {
+    return localStorage.getItem(place);
+  } catch {
+    return null;
+  }
+}
+
 /** Changes only what's different, so another tab's changes stay. */
 export function changeSettings(change: Partial<Preferences>): Preferences {
   const now = { ...readSettings(), ...change };

@@ -20,7 +20,7 @@ export function HomeScreen({ app }: { app: App }) {
   const home = useStore(app.home);
   const { filmOrder, filmView, pinnedFilms, archivedFilms } = useStore(app.preferences);
   const [search, setSearch] = useState('');
-  const { version, advice } = app.info;
+  const { version, advice, isNewVersion } = app.info;
   const { isPhone } = useStore(device);
   const isInDrive = Boolean(useDrive(app)?.account);
 
@@ -82,7 +82,9 @@ export function HomeScreen({ app }: { app: App }) {
           {latest && <ContinueWriting app={app} film={latest} />}
         </div>
 
-        {!home && <p className="quiet">Finding your films…</p>}
+        {!home && (
+          <p className="quiet">{isNewVersion ? 'Backing up your films before this version starts…' : 'Finding your films…'}</p>
+        )}
         {home && home.films.length === 0 && (
           <p className="home-empty">Your films will be here. Start one with New Film, or open one you already have.</p>
         )}
@@ -184,14 +186,33 @@ export function HomeScreen({ app }: { app: App }) {
   );
 }
 
-/** On the website, a newer version waits here until you'd like it. */
+/** A newer version, until you say "Not Now" to it. */
 function NewVersion({ app }: { app: App }) {
-  if (!useStore(app.isUpdateReady)) return null;
+  const { newer, step } = useStore(app.updates.state);
+  const { updateSeen } = useStore(app.preferences);
+  if (!newer || updateSeen === newer.id) return null;
+  const isReload = newer.how === 'reload';
+  // On the website, there's nothing to do until it's all here.
+  if (isReload && step !== 'ready' && step !== 'installing') return null;
   return (
     <section className="advice" aria-label="Update">
-      <h2>A newer version is ready</h2>
-      <p>It only takes a moment, and your films stay just as they are.</p>
-      <button onClick={() => void app.update()}>Update Now</button>
+      <h2>Update available</h2>
+      <p>
+        {isReload
+          ? 'A newer version is ready. It only takes a moment, and your films stay just as they are.'
+          : `${productName} ${newer.version} is out, and you have ${app.info.version}. Your films are backed up before anything changes.`}
+      </p>
+      <div className="advice-buttons">
+        {isReload && (
+          <button className="main" disabled={step === 'installing'} onClick={() => void app.updates.install()}>
+            Update Now
+          </button>
+        )}
+        <button className={isReload ? undefined : 'main'} onClick={() => app.updates.show()}>
+          See What’s New
+        </button>
+        <button onClick={() => app.changePreferences({ updateSeen: newer.id })}>Not Now</button>
+      </div>
     </section>
   );
 }

@@ -50,7 +50,7 @@ Expect to do this once for each new version. Apple explains it here: [Safely ope
 - These details may help them:
   - App ID: `io.github.penguinator128.scripter`
   - Signature: ad-hoc, and not notarised by Apple
-  - Internet: the app makes no connections of its own, unless you sign in to keep your films in Google Drive. Then it only connects to Google. **Help → Check for Updates** opens a page in your browser.
+  - Internet: about once a day it asks `api.github.com` if there's a newer version, and sends nothing about you. You can turn that off in **Settings → Updates**. A new version is only downloaded when you ask, from `github.com`, which keeps its downloads on `githubusercontent.com`. If you sign in to Google Drive, it connects to Google too.
 
 ---
 
@@ -77,7 +77,7 @@ The website is the same Scripter, in a browser on your computer, iPad or phone. 
   - iPad or iPhone: in Safari, tap **Share**, then **Add to Home Screen**
   - Android: in Chrome, tap **⋮**, then **Add to Home screen**
   - Mac: in Safari, choose **File → Add to Dock**
-- **It updates itself,** but never while you're writing. With a film open, it asks first. With none open, it changes over while you're looking at something else.
+- **It updates itself,** but never while you're writing. With a film open, it asks first. With none open, it changes over while you're looking at something else. Your films are backed up first either way.
 - **Your films never go to the website.** They stay on your device, and in your own Google Drive if you sign in.
 - It's tested in the engines inside Chrome, Edge and Safari, and it works in Firefox too
 
@@ -351,6 +351,7 @@ You can keep your films in your own Google Drive, so the same ones open on your 
 
 - **Your project** is one `.scripter` file, wherever you saved it. You can move it, copy it or back it up like any other file.
 - **Backups** are kept by the app as you work. Get one back with **File → Restore Backup**, where you can also limit how much space they use.
+- **Before each update,** every film and your settings are copied too. Those are in **Settings → Updates**.
 - **If the app stops suddenly**, it offers your unsaved work back the next time you open it
 - The same `.scripter` file opens on a Mac, on Windows and on the website
 - **On the website,** films and backups are kept in your browser. **File → Download a Copy** makes a file from one.
@@ -361,11 +362,45 @@ You can keep your films in your own Google Drive, so the same ones open on your 
 
 ## Update it
 
-1. In Scripter, choose **Help → Check for Updates**. This opens the Releases page.
-2. Download the newest version and install it the same way
-3. On a Mac, choose **Replace** when it asks
+About once a day, Scripter asks GitHub if there's a newer version. When there is, **Update available** turns up on the first screen and in **Settings → Updates**, with what's new in plain English.
 
-Installing a new version only replaces the app itself. Your projects and backups stay where they are.
+**Nothing's downloaded or installed until you say.** To look right now, choose **Help → Check for Updates**.
+
+> Version 0.2.1 can't do this yet, so get the next one from the [Releases page](https://github.com/penguinator128/Scripter/releases) and install it over the top.
+
+### On Windows
+
+1. In **Settings → Updates**, press **Download**
+2. Press **Back Up and Install**. Everything you've written is saved and backed up first.
+3. When Windows says it doesn't know Scripter, choose **More info**, then **Run anyway**
+4. It installs by itself and opens again, right where you left off
+
+### On a Mac
+
+Apple only lets apps from paid developer accounts update themselves, so you do the last few steps.
+
+1. In **Settings → Updates**, press **Download**
+2. Press **Back Up and Quit**. Everything you've written is saved and backed up, and the download opens.
+3. In the window that opens, drag Scripter onto **Applications**, and choose **Replace**
+4. Open Scripter. When your Mac says it can't check it, choose **Done**.
+5. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway** beside Scripter
+6. You'll be right where you left off
+
+If your Mac belongs to a school or workplace and won't open it, stop there and ask the IT team.
+
+### If something isn't right afterwards
+
+Installing a new version only replaces the app itself, so your films stay where they are. There's also a full copy of every film and your settings from just before.
+
+1. Open **Settings → Updates**
+2. Under **Backups from before each update**, find the right one and press **Bring Back**
+3. Tick the films you'd like as they were, and your settings if you want those too
+   - Films that haven't changed since are greyed out
+   - Whatever's there now is backed up first, so one **Undo** puts it all back
+
+**To go back to an older Scripter,** get it from the [Releases page](https://github.com/penguinator128/Scripter/releases) and install it over the top. If it says a film was saved by a newer version, press **Show in Folder** beside the backup before you do this. The films in there are ordinary `.scripter` files that the older one can open.
+
+**On the website,** the newest version is always the one you get. The backups are in the same place.
 
 ---
 
@@ -401,6 +436,8 @@ The desktop app and the website are the same code:
 
 1. Change `version` in `package.json`, such as `0.3.0`
 2. Add release notes in `release-notes`, named after the version, such as `v0.3.0.md`
+   - Scripter shows them to people before they update, so plain English is best
+   - It leaves out the sections about downloading, opening it the first time and testing
 3. Commit both to GitHub
 4. On GitHub, open [a new release](https://github.com/penguinator128/Scripter/releases/new?prerelease=1) and fill in:
    - **Tag:** the version, such as `v0.3.0`, then choose to create it
@@ -409,6 +446,8 @@ The desktop app and the website are the same code:
 5. Click **Publish release**
 
 GitHub then makes the Mac and Windows downloads, opens each one on a computer that didn't build it, and adds them to that page with your release notes. If any check fails, nothing is added and the page stays a pre-release.
+
+Nobody's told about the new version until that's finished, because Scripter leaves out pre-releases when it checks for updates.
 
 If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 4 and 5.
 

@@ -208,6 +208,12 @@ button.main:hover:not(:disabled) {
   display: block;
   margin-top: 0.8rem;
 }
+.advice-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+}
 .home-start {
   display: flex;
   flex-wrap: wrap;
@@ -5693,6 +5699,87 @@ legend {
 .settings-list small {
   margin-left: 0.8rem;
   color: var(--quiet-text);
+}
+
+/* New versions, and the backups from before each one */
+
+.settings nav small {
+  display: block;
+  color: var(--accent-text);
+  font-size: var(--small);
+}
+.update-progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--quiet-text);
+}
+.update-progress progress {
+  width: 14rem;
+}
+.update-steps,
+.release-notes ul,
+.release-notes ol {
+  padding-left: 2rem;
+  list-style: decimal;
+}
+.release-notes ul {
+  list-style: disc;
+}
+.release-notes ul ul {
+  list-style: circle;
+}
+.update-steps li + li,
+.release-notes li,
+.release-notes p {
+  margin-top: 0.4rem;
+}
+.release-notes {
+  max-width: 62rem;
+}
+.release-notes h5,
+.release-notes h6 {
+  margin: 1.2rem 0 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.release-notes h5 {
+  color: var(--accent-text);
+}
+.release-notes > section > :first-child {
+  margin-top: 0;
+}
+.release-notes > section + section {
+  margin-top: 1.6rem;
+}
+.notes-here .release-notes {
+  margin-top: 0.8rem;
+}
+.set-row small {
+  display: block;
+  margin-left: 0;
+  font-size: var(--small);
+}
+.dialog.bring-back {
+  width: 54rem;
+}
+.bring-back-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.bring-back-list li {
+  border-top: 1px solid var(--divider);
+}
+.bring-back-list label {
+  padding: 0.6rem 0;
+}
+.bring-back-list input {
+  flex: none;
+}
+.bring-back-list small {
+  display: block;
+  color: var(--quiet-text);
+  font-size: var(--small);
 }
 
 .shortcut {

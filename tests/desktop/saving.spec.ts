@@ -57,6 +57,11 @@ test('a new script has its own file at once, and force-quitting mid-sentence los
   await expect(third.page.getByText('kept safe')).toHaveCount(0);
 });
 
+test('a window that’s closed while it’s still opening just closes', async ({ openApp }) => {
+  // The first time a new version's used, it takes a moment longer.
+  await closeApp(await openApp({ lastVersion: '0.1.0' }));
+});
+
 test('says so plainly when it can’t save, keeps the words safe, and lets you choose a place', async ({ openApp }) => {
   const folder = newFolder();
   const blocked = join(folder, 'not-a-folder');

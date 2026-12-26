@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Preferences } from '../../../shared/preferences';
-import type { App } from '../../app';
+import type { App, Dialog as OpenedDialog } from '../../app';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { tip } from '../controls';
@@ -14,6 +14,7 @@ import { filesSection } from './files';
 import { type Group, type Row, type Scope, type Section, SettingRow } from './rows';
 import { shortcutsSection } from './shortcuts';
 import { topBarSection } from './top-bar';
+import { updatesSection } from './updates';
 import { writingSection } from './writing';
 
 const scopes: Record<Scope, { name: string; hint: string }> = {
@@ -22,15 +23,24 @@ const scopes: Record<Scope, { name: string; hint: string }> = {
   new: { name: 'New scripts', hint: 'What a new script starts with. The ones you have don’t change.' },
 };
 
+interface SettingsProps {
+  app: App;
+  session: Session | null;
+  /** How it was opened, which might be at one section. */
+  opened: OpenedDialog & { kind: 'settings' };
+  onClose: () => void;
+}
+
 /** Everything you can change, in one place. Changes show straight away. */
-export function SettingsDialog(props: { app: App; session: Session | null; section?: string; onClose: () => void }) {
-  const { app, session, onClose } = props;
+export function SettingsDialog({ app, session, opened, onClose }: SettingsProps) {
   const preferences = useStore(app.preferences);
   const drive = useDrive(app);
-  const [chosen, setChosen] = useState(() => (lastSection = props.section ?? lastSection));
+  const updates = useStore(app.updates.state);
+  const [chosen, setChosen] = useState(() => (lastSection = opened.section ?? lastSection));
   const [search, setSearch] = useState('');
   const [undo, setUndo] = useState<{ section: string; before: Partial<Preferences> } | null>(null);
   const page = useRef<HTMLDivElement>(null);
+  const names = useRef<HTMLUListElement>(null);
 
   const change = (next: Partial<Preferences>) => app.changePreferences(next);
   const details = { app, session, preferences, change };
@@ -41,6 +51,7 @@ export function SettingsDialog(props: { app: App; session: Session | null; secti
     ...(drive ? [accountSection(details, drive)] : []),
     topBarSection(details),
     shortcutsSection(details),
+    updatesSection(details, updates),
     aboutSection(details),
   ];
   const section = sections.find(({ id }) => id === chosen) ?? sections[0]!;
@@ -49,6 +60,8 @@ export function SettingsDialog(props: { app: App; session: Session | null; secti
 
   useEffect(() => {
     page.current!.scrollTop = 0;
+    // On a phone they're in a row that's wider than the screen.
+    names.current!.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [chosen, search]);
 
   const open = (id: string) => {
@@ -56,6 +69,10 @@ export function SettingsDialog(props: { app: App; session: Session | null; secti
     setChosen(id);
     setSearch('');
   };
+  // The menus can ask for a section while this is open already.
+  useEffect(() => {
+    if (opened.section) open(opened.section);
+  }, [opened]);
   const { usual, keeps } = section;
   const mine = Object.fromEntries(Object.keys(usual).map((key) => [key, preferences[key as keyof Preferences]]));
   const isChanged = JSON.stringify(mine) !== JSON.stringify(usual);
@@ -78,12 +95,15 @@ export function SettingsDialog(props: { app: App; session: Session | null; secti
               setSearch('');
             }}
           />
-          <ul>
-            {sections.map(({ id, name, icon }) => (
+          <ul ref={names}>
+            {sections.map(({ id, name, icon, tag }) => (
               <li key={id}>
                 <button aria-current={!found && id === section.id ? 'page' : undefined} onClick={() => open(id)}>
                   <Icon name={icon} />
-                  {name}
+                  <span>
+                    {name}
+                    {tag && <small>{tag}</small>}
+                  </span>
                 </button>
               </li>
             ))}

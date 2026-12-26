@@ -135,6 +135,10 @@ export interface Preferences {
   exportName: string;
   /** Whether every film in your projects folder is kept in Google Drive too, once you've signed in. */
   keepInDrive: boolean;
+  /** Whether the desktop app asks GitHub about new versions by itself, about once a day. */
+  lookForUpdates: boolean;
+  /** The new version you've said "Not Now" to on the first screen. */
+  updateSeen: string;
   /** On the website, whether to suggest downloading a copy, and when it can next do that. */
   copyReminders: boolean;
   remindAfter: number;
@@ -238,6 +242,8 @@ export const defaultPreferences: Preferences = {
   exportFolder: '',
   exportName: '[title]',
   keepInDrive: true,
+  lookForUpdates: true,
+  updateSeen: '',
   copyReminders: true,
   remindAfter: 0,
 

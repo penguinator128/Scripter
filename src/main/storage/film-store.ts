@@ -1,4 +1,5 @@
-import { readFile, rename, rm, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { copyFile, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { BackupLimits } from '../../shared/film/backups';
 import { FilmFileError, packFilm, unpackFilm } from '../../shared/film/file';
@@ -222,6 +223,32 @@ export class FilmStore {
       const path = await freePath(folder, safeFileName(name));
       await safeWrite(path, bytes);
       return path;
+    });
+  }
+
+  /** Copies a film's file just as it is, once anything that's being written in it is there. */
+  copyTo(path: string, to: string): Promise<void> {
+    // On a Mac, a copy doesn't take up any room until one of them changes.
+    const copy = () => copyFile(path, to, constants.COPYFILE_FICLONE);
+    const open = [...this.#films].find(([, film]) => film.path === path);
+    return open ? this.#inTurn(open[0], copy) : this.#withFiles(copy);
+  }
+
+  /** Puts other contents in a film's file, just as they are. */
+  overwrite(path: string, bytes: Uint8Array): Promise<void> {
+    return this.#withFiles(async () => {
+      if (this.#openAt(path)) throw new FilmFileError(`“${nameOf(path)}” is open.`);
+      await safeWrite(path, bytes);
+    });
+  }
+
+  /** Puts a film back where it was. If something else is there now, or its folder's gone, it goes in this one. */
+  putBack(path: string, folder: string, bytes: Uint8Array): Promise<string> {
+    return this.#withFiles(async () => {
+      const isFree = !(await stat(path).catch(ifMissing)) && (await stat(dirname(path)).catch(ifMissing));
+      const to = isFree ? path : await freePath(folder, safeFileName(nameOf(path)));
+      await safeWrite(to, bytes);
+      return to;
     });
   }
 

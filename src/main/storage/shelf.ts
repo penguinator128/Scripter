@@ -3,7 +3,7 @@ import { type Dirent, readFileSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import { unpackFilm } from '../../shared/film/file';
-import { extension, filmName } from '../../shared/film/names';
+import { extension } from '../../shared/film/names';
 import type { Parts } from '../../shared/film/parts';
 import { type FilmSummary, summaryOf } from '../../shared/film/summary';
 import { safeWrite } from './safe-write';
@@ -35,7 +35,8 @@ export interface ShelfList {
   films: ShelfFilm[];
   /** Films on a drive that isn't plugged in, the way they were last time. */
   away: ShelfFilm[];
-  problems: { name: string; message: string }[];
+  /** Files that should be films, but can't be read. */
+  problems: { path: string; changedAt: number; message: string }[];
 }
 
 /** What's in a file, if it's known already and the file hasn't changed since. It saves reading a big one again. */
@@ -122,7 +123,7 @@ export class Shelf {
     const show = (films: ShelfFilm[], entries: Map<string, Entry>) => {
       for (const [path, { summary, picture, problem, changedAt }] of entries) {
         if (summary) films.push({ key: this.keyOf(path), path, changedAt, summary, picture: picture ? Buffer.from(picture, 'base64') : null });
-        else if (films === list.films) list.problems.push({ name: filmName(basename(path)), message: problem ?? '' });
+        else if (films === list.films) list.problems.push({ path, changedAt, message: problem ?? '' });
       }
     };
     show(list.films, this.#entries);

@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import type { AboutWebsite } from '../../src/website/updates';
 import vercel from '../../vercel.json' with { type: 'json' };
 
 const types: Record<string, string> = {
@@ -67,27 +68,33 @@ export class Site {
     await closed;
   }
 
-  /** Puts a new version online. As with a real one, any file that's changed gets a new name: main-v2.js, for the second. */
-  update(): void {
+  /**
+   * Puts a new version online. As with a real one, any file that's changed gets a new name: main-v2.js,
+   * for the second. It keeps its version number unless there's a new one.
+   */
+  update(number?: string, notes = ''): void {
     const version = ++this.#version;
     const build = `later-build-${version}`;
     const newName = (name: string) => name.replace(/(-v\d+)?\.js$/, `-v${version}.js`);
     const versionPath = join(this.#folder, 'version.json');
-    const before = (JSON.parse(readFileSync(versionPath, 'utf8')) as { build: string }).build;
+    const about = JSON.parse(readFileSync(versionPath, 'utf8')) as AboutWebsite;
+    const { build: before } = about;
     const read = (name: string) => readFileSync(join(this.#folder, name), 'utf8');
     const assets = readdirSync(join(this.#folder, 'assets')).filter((name) => name.endsWith('.js'));
     const words = new Map(assets.map((name) => [name, read(`assets/${name}`)]));
-    const changed = new Set(assets.filter((name) => words.get(name)!.includes(before)));
+    const isNew = (text: string) => text.includes(before) || (number !== undefined && text.includes(about.version));
+    const changed = new Set(assets.filter((name) => isNew(words.get(name)!)));
     // Anything that mentions a file with a new name is different too.
     for (let size = -1; size !== changed.size; ) {
       size = changed.size;
       for (const name of assets) if ([...changed].some((other) => words.get(name)!.includes(other))) changed.add(name);
     }
     const renamed = (text: string) =>
-      [...changed].reduce((text, name) => text.replaceAll(name, newName(name)), text.replaceAll(before, build));
+      [...changed].reduce((text, name) => text.replaceAll(name, newName(name)), text.replaceAll(before, build).replaceAll(about.version, number ?? about.version));
     for (const name of [...assets.map((name) => `assets/${name}`), 'index.html', 'service-worker.js', 'version.json']) {
       writeFileSync(join(this.#folder, name), renamed(read(name)));
     }
+    if (number) writeFileSync(versionPath, JSON.stringify({ version: number, build, notes: [{ version: number, text: notes }, ...about.notes] }));
     for (const name of changed) renameSync(join(this.#folder, 'assets', name), join(this.#folder, 'assets', newName(name)));
   }
 }

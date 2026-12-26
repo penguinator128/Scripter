@@ -4,11 +4,14 @@ import { safeWrite } from './safe-write';
 
 /** Settings for the app itself. Anything unreadable goes back to normal instead of stopping the app. */
 export class PreferenceFile {
+  /** What was in the file when the app started, before anything changed it. Null when there wasn't one. */
+  readonly asFound: string | null;
   #current: Preferences;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly path: string) {
-    this.#current = readPreferences(this.#read());
+  constructor(readonly path: string) {
+    this.asFound = this.#read();
+    this.#current = readPreferences(parse(this.asFound));
   }
 
   get current(): Preferences {
@@ -28,11 +31,27 @@ export class PreferenceFile {
     await this.#queue;
   }
 
-  #read(): unknown {
+  /** Puts settings back from a copy of their file. */
+  async restore(text: string): Promise<Preferences> {
+    const found = parse(text);
+    if (!found) throw new Error('The settings in that backup are damaged');
+    await this.change(readPreferences(found));
+    return this.#current;
+  }
+
+  #read(): string | null {
     try {
-      return JSON.parse(readFileSync(this.path, 'utf8'));
+      return readFileSync(this.path, 'utf8');
     } catch {
       return null;
     }
+  }
+}
+
+function parse(text: string | null): unknown {
+  try {
+    return JSON.parse(text!);
+  } catch {
+    return null;
   }
 }

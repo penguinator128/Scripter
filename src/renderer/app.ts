@@ -23,6 +23,7 @@ import { newScript } from '../shared/script/schema';
 import { type Column, defaultColumns, emptyShotList } from '../shared/script/shot-list';
 import { readMark } from '../shared/script/watermark';
 import { type Shortcuts, shortcutsWith } from '../shared/shortcuts';
+import type { BackupSet } from '../shared/updates/state';
 import { allWorkspaces, type Workspace } from '../shared/workspaces';
 import {
   addScene,
@@ -57,6 +58,7 @@ import { Session } from './session';
 import { addShotFromScript } from './shots';
 import { addNoteHere } from './stickies';
 import { Store } from './store';
+import { UpdateView } from './updates';
 import { intoFilm } from './watermarks';
 
 export type Dialog =
@@ -77,6 +79,8 @@ export type Dialog =
   | { kind: 'in-a-browser'; isFromSettings?: boolean }
   /** A film that was changed in two places, to choose which one to carry on with. */
   | { kind: 'versions'; film: string; isFromSettings?: boolean }
+  /** A backup from before an update, to choose what to bring back. */
+  | { kind: 'bring-back'; set: BackupSet; isFromSettings: true }
   | ({ kind: 'question' } & Question)
   | ({ kind: 'choice-question' } & ChoiceQuestion)
   | ({ kind: 'text-question' } & TextQuestion);
@@ -168,8 +172,7 @@ export class App {
   readonly interrupted: Store<string | null>;
   /** Google Drive. Null until the app has an ID for signing in, and then nothing about it is shown. */
   readonly drive: DriveView | null;
-  /** On the website, when a newer version is all here and ready to use. */
-  readonly isUpdateReady = new Store(false);
+  readonly updates: UpdateView;
 
   #lastRun = { command: '' as Command | '', source: '', at: 0 };
   #lastMenu = '';
@@ -195,6 +198,7 @@ export class App {
     this.#followed = this.preferences.value;
     this.shortcuts.set(shortcutsWith(preferences.shortcuts));
     this.drive = window.bridge.drive && info.drive && new DriveView(this, window.bridge.drive, info.drive);
+    this.updates = new UpdateView(this, window.bridge.updates);
     watchDevice();
     watchLongPresses();
     this.#showLook();
@@ -208,14 +212,9 @@ export class App {
     bridge.onCommand((command) => this.run(command, 'menu'));
     bridge.onOpenFromOutside(() => void this.open({ from: 'outside' }));
     bridge.onCloseRequest(() => void this.#close());
-    bridge.onUpdateReady(() => {
-      this.isUpdateReady.set(true);
-      this.#updateUnseen();
-    });
     bridge.onFileReady((name) => this.#offerFile(name));
-    document.addEventListener('visibilitychange', () => this.#updateUnseen());
     bridge.onHide(() => {
-      this.#sendPreferences();
+      this.sendPreferences();
       const session = this.session.value;
       const change = session?.unsavedChange();
       if (!session || !change) return null;
@@ -248,11 +247,15 @@ export class App {
   }
 
   async start(): Promise<void> {
+    // Nothing about updates can ever stop the app from opening.
+    const updated = await window.bridge.updates.begin().catch(() => null);
     await this.refreshHome();
     await this.open({ from: 'outside' });
     const { interrupted } = this.info;
-    if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' }, { view: rememberedView() });
+    if (!this.session.value && updated?.film) await this.open({ from: 'updated' }, { view: updated.film.view, isContinuing: true });
+    else if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' }, { view: rememberedView() });
     else if (!this.session.value && !interrupted && this.preferences.value.openLast) await this.open({ from: 'last' });
+    if (updated) this.updates.tell(updated);
     this.#updateMenu();
   }
 
@@ -264,7 +267,7 @@ export class App {
 
   /** Makes a film with a blank script in it, and goes to its page. */
   async newFilm(): Promise<void> {
-    if (!(await this.#canLeave())) return;
+    if (!(await this.canLeave())) return;
     await this.#create(filmWith(this.#blankScript()), 'Untitled', true);
   }
 
@@ -337,7 +340,7 @@ export class App {
     const { doc } = what;
     if (where === 'script') this.session.value!.addScript(name, doc);
     else {
-      if (!(await this.#canLeave())) return;
+      if (!(await this.canLeave())) return;
       const settings = { ...filmSettingsOf(doc), itemCategories: this.preferences.value.newCategories };
       await this.#create(filmWith(withFilmSettings(doc, settings)), name, false);
     }
@@ -411,7 +414,7 @@ export class App {
     if (this.#isOpening) return;
     this.#isOpening = true;
     try {
-      if (!(await this.#canLeave())) return;
+      if (!(await this.canLeave())) return;
       let result = await window.bridge.openFilm(source);
       if (result.kind === 'newer-here') {
         const { name, savedAt } = result;
@@ -424,8 +427,8 @@ export class App {
         if (as === 'cancel') return;
         result = await window.bridge.openFilm({ from: 'chosen-file', as: as as 'here' | 'separate' });
       }
-      // Opening the last film is only a convenience, so if it's gone, the first screen is fine.
-      if (result.kind === 'problem' && source.from !== 'last') this.#explainOpening(result.message);
+      // Opening these is only a convenience, so if one's gone, the first screen is fine.
+      if (result.kind === 'problem' && source.from !== 'last' && source.from !== 'updated') this.#explainOpening(result.message);
       if (result.kind !== 'opened') return;
       const session = await this.#sessionFor(result);
       if (!session) return;
@@ -553,7 +556,7 @@ export class App {
   /** Goes to the first screen, once everything's saved. */
   async goHome(): Promise<void> {
     const session = this.session.value;
-    if (!session || !(await this.#canLeave())) return;
+    if (!session || !(await this.canLeave())) return;
     this.#stopWatchingFilm();
     this.#stopWatchingFilm = () => {};
     this.#leaveScript();
@@ -770,15 +773,20 @@ export class App {
       if (this.#isAsking) bridge.finishClosing('wait');
       return;
     }
-    if (!(await this.#canLeave())) return bridge.finishClosing('stay');
-    this.#sendPreferences();
+    if (!(await this.canLeave())) return bridge.finishClosing('stay');
+    this.sendPreferences();
     // Saying it's closed is only a tidy-up, so it never keeps the window waiting.
     await Promise.race([this.session.value?.close(), new Promise((done) => setTimeout(done, 1000))]);
     bridge.finishClosing('close');
   }
 
+  /** Whether there's nothing open, and nothing on its way. */
+  get isIdle(): boolean {
+    return !this.session.value && !this.dialog.value && !this.#isOpening;
+  }
+
   /** Saves what's open before moving on. False means you chose to stay. */
-  async #canLeave(): Promise<boolean> {
+  async canLeave(): Promise<boolean> {
     const session = this.session.value;
     if (!session) return true;
     if (this.#isLeaving) return false;
@@ -861,37 +869,6 @@ export class App {
     this.changePreferences({ remindAfter: Date.now() + 3 * 24 * 60 * 60 * 1000 });
   }
 
-  async checkForUpdates(): Promise<void> {
-    const answer = await window.bridge.checkForUpdates();
-    const message = (title: string, text: string) => this.dialog.set({ kind: 'message', title, text });
-    if (answer.kind === 'newest') message('You’re up to date', `This is the newest version of ${productName}, ${this.info.version}.`);
-    if (answer.kind === 'problem') message('That didn’t work', answer.message);
-    if (answer.kind !== 'ready') return;
-    const choice = await this.ask({
-      title: 'There’s a newer version',
-      text: 'It’s ready to use, and it only takes a moment. Your films stay just as they are, and you’ll come straight back to where you were.',
-      choices: [['later', 'Not Now'], ['now', 'Update Now']],
-      onCancel: 'later',
-    });
-    if (choice === 'now') await this.update();
-  }
-
-  /** Changes to the newer version of the website. What's open is saved first, and opens again by itself. */
-  async update(): Promise<void> {
-    if (!(await this.#canLeave())) return;
-    document.body.inert = true;
-    const problem = await window.bridge.useUpdate();
-    if (problem === null) return;
-    document.body.inert = false;
-    this.dialog.set({ kind: 'message', title: 'It can’t update just yet', text: problem });
-  }
-
-  /** The website updates by itself when nobody's looking and nothing's open. It's never while a film's open. */
-  #updateUnseen(): void {
-    const isBusy = this.session.value ?? this.dialog.value ?? this.#isOpening;
-    if (this.isUpdateReady.value && document.visibilityState === 'hidden' && !isBusy) void window.bridge.useUpdate();
-  }
-
   /** An iPad or iPhone needs a tap before it lets the website hand a file over. */
   async #offerFile(name: string): Promise<boolean> {
     const choice = await this.ask({
@@ -962,17 +939,23 @@ export class App {
   changePreferences(change: Partial<Preferences>): void {
     this.preferences.set({ ...this.preferences.value, ...change });
     Object.assign(this.#unsent, change);
-    if (this.#sendTimer === undefined) this.#sendPreferences();
+    if (this.#sendTimer === undefined) this.sendPreferences();
   }
 
-  /** Dragging a slider changes a setting many times a second, so they're saved a few at a time. */
-  #sendPreferences(): void {
+  /** Uses settings that have been put back from a backup. They're saved already. */
+  takePreferences(preferences: Preferences): void {
+    this.#unsent = {};
+    this.preferences.set({ ...preferences, dock: readDock(preferences.dock) ?? defaultPreferences.dock });
+  }
+
+  /** Dragging a slider changes a setting many times a second, so they're saved a few at a time. This saves any that are waiting. */
+  sendPreferences(): void {
     clearTimeout(this.#sendTimer);
     this.#sendTimer = undefined;
     if (Object.keys(this.#unsent).length === 0) return;
     void window.bridge.changePreferences(this.#unsent);
     this.#unsent = {};
-    this.#sendTimer = setTimeout(() => this.#sendPreferences(), 200);
+    this.#sendTimer = setTimeout(() => this.sendPreferences(), 200);
   }
 
   /** Makes any setting that's just changed take effect, wherever it was changed. */
@@ -1272,6 +1255,7 @@ export class App {
     if (command.startsWith('open-recent-')) {
       return void this.open({ from: 'recent', index: Number(command.slice(12)) });
     }
+    if (command === 'check-for-updates') return this.updates.check();
     if (command === 'settings' || command === 'restore-backup') {
       if (this.dialog.value) return;
       this.session.value?.finishTyping();

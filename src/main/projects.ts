@@ -26,11 +26,13 @@ import { extension, safeFileName, titleFor } from '../shared/film/names';
 import type { FilmChange, Parts } from '../shared/film/parts';
 import { answerFor } from './answer';
 import { Drive, findGoogle } from './drive';
-import { explain, FilmStore, freePath, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
-import { filmsHere } from './storage/films-here';
+import { explain, FilmStore, freePath, ifMissing, nameOf, type Opened, type SaveOutcome } from './storage/film-store';
+import { filmFiles, filmsHere } from './storage/films-here';
 import type { PreferenceFile } from './storage/preferences';
 import { safeWrite } from './storage/safe-write';
-import { folderText, Shelf } from './storage/shelf';
+import { folderText, isInside, Shelf } from './storage/shelf';
+import { UpdateBackups } from './storage/update-backups';
+import type { OpenFilm } from './updates';
 
 const mostRecent = 8;
 const projectFilter = { name: `${app.name} project`, extensions: [extension] };
@@ -60,6 +62,12 @@ interface OpenNote {
 export class Projects {
   /** Google Drive, once it's been set up. */
   readonly drive: Drive | null;
+  /** Copies of everything, made before a new version of the app goes in. */
+  readonly updateBackups: UpdateBackups;
+  /** What has to be finished before any film's opened or changed. */
+  ready: Promise<unknown> = Promise.resolve();
+  /** The film to go back to after an update. */
+  beforeUpdate: () => OpenFilm | null = () => null;
   readonly #store: FilmStore;
   readonly #shelf: Shelf;
   readonly #noteFile: string;
@@ -76,17 +84,29 @@ export class Projects {
     this.#store = new FilmStore(folder, () => backupLimits(preferences.current));
     this.#shelf = new Shelf(join(folder, 'films.json'));
     this.#noteFile = join(folder, 'open.json');
+    const needs = {
+      store: this.#store,
+      shelf: this.#shelf,
+      places: () => ({ folder: this.folder, others: preferences.current.recent }),
+      bin: (path: string) => shell.trashItem(path),
+      onMove: (from: string, to: string | null) => this.#moved(from, to),
+    };
+    this.updateBackups = new UpdateBackups(join(folder, 'Before Updates'), filmFiles(needs), {
+      read: () => readFile(preferences.path).catch(ifMissing),
+      write: (text) => preferences.restore(text),
+    });
     const google = findGoogle();
+    const films = filmsHere(needs);
     this.drive = google && new Drive({
       folder,
       google,
-      films: filmsHere({
-        store: this.#store,
-        shelf: this.#shelf,
-        places: () => ({ folder: this.folder, others: preferences.current.recent }),
-        bin: (path) => shell.trashItem(path),
-        onMove: (from, to) => this.#moved(from, to),
-      }),
+      films: {
+        ...films,
+        list: async () => {
+          await this.ready;
+          return films.list();
+        },
+      },
       keepsNew: () => preferences.current.keepInDrive,
       getWindow,
     });
@@ -205,6 +225,7 @@ export class Projects {
   }
 
   async #home(): Promise<Home> {
+    await this.ready;
     const { films, problems } = await this.#shelf.list(this.folder, this.preferences.current.recent, this.#store.known);
     return {
       films: films.map(({ key, path, changedAt, summary: { title, picture: _name, ...summary }, picture }) => ({
@@ -217,7 +238,7 @@ export class Projects {
         createdAt: summary.createdAt || changedAt,
         picture,
       })),
-      problems,
+      problems: problems.map(({ path, message }) => ({ name: nameOf(path), message })),
       recent: this.recent(),
       recoverable: await this.#store.recovery.list(),
     };
@@ -270,6 +291,7 @@ export class Projects {
   }
 
   async #open(source: OpenSource): Promise<OpenResult> {
+    await this.ready;
     try {
       const before = source.from === 'drive' ? this.#store.pathOf(source.film) : null;
       const { opened, isRecovered, note } = await this.#find(source);
@@ -297,13 +319,14 @@ export class Projects {
         if (copy) return { opened: await this.#store.recover(copy.key), isRecovered: true };
         return { opened: note.path ? await this.#store.open(note.path) : null, isRecovered: true };
       }
+      case 'updated': {
+        const film = this.beforeUpdate();
+        const path = film && (this.#shelf.pathOfFilm(film.id) ?? film.path);
+        return { opened: path ? await this.#store.open(path) : null, isRecovered: false };
+      }
       case 'backup': {
         const { copy, parts } = await this.#store.backups.read(source.key);
-        const name = `${copy.projectName} (backup)`;
-        const separate = separateFilm(parts);
-        const { film } = await this.#store.create(this.folder, name, separate, false);
-        const path = this.#store.pathOf(film);
-        return { opened: { film, parts: separate, name: path ? nameOf(path) : name }, isRecovered: false };
+        return { opened: await this.#openCopy(`${copy.projectName} (backup)`, parts), isRecovered: false };
       }
       case 'drive': {
         const key = this.#keyOf(source.film);
@@ -318,9 +341,23 @@ export class Projects {
       }
       default: {
         const path = await this.#choosePath(source);
+        // A backup stays just as it is, so what opens is a copy of it.
+        if (path && this.#isBackup(path)) return { opened: await this.#openCopy(`${nameOf(path)} (backup)`, (await this.#store.look(path)).parts), isRecovered: false };
         return { opened: path ? await this.#store.open(path) : null, isRecovered: false };
       }
     }
+  }
+
+  #isBackup(path: string): boolean {
+    return isInside(this.updateBackups.folder, path);
+  }
+
+  /** Puts a copy of a film in your projects folder, as a film of its own, and opens that. */
+  async #openCopy(name: string, parts: Parts): Promise<Opened> {
+    const separate = separateFilm(parts);
+    const { film } = await this.#store.create(this.folder, name, separate, false);
+    const path = this.#store.pathOf(film);
+    return { film, parts: separate, name: path ? nameOf(path) : name };
   }
 
   async #choosePath(source: OpenSource): Promise<string | null> {
@@ -385,6 +422,20 @@ export class Projects {
   // Remembering what's open, in case the app stops suddenly
 
   #openNow: (OpenNote & { film: number }) | null = null;
+
+  /** The film that's open now, to come back to after an update. */
+  get openNow(): OpenFilm | null {
+    if (!this.#openNow) return null;
+    const { id, name, path } = this.#openNow;
+    return { id, name, path };
+  }
+
+  /** Everything's saved and the app's about to close, so nothing's been interrupted. */
+  async forgetOpen(): Promise<void> {
+    clearTimeout(this.#calmDown);
+    this.#openNow = null;
+    await rm(this.#noteFile, { force: true });
+  }
 
   async #noteOpen({ film, parts, name }: Opened, tries = 0): Promise<void> {
     this.#openNow = { film, id: readIndex(parts).id, name, path: this.#store.pathOf(film), tries };

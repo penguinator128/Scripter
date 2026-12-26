@@ -36,11 +36,13 @@ const placeInList = (): number => (history.state as { place?: number } | null)?.
  * go back to, so whenever you go further in than ever before, this adds one more to its list. They
  * aren't taken away when you come back by yourself: there are just a few to spare.
  */
-export function followBack(app: App): void {
+export function followBack(app: App, hasStarted: Promise<void>): void {
   let place = placeInList();
   let isLeaving = false;
   let leaving: ReturnType<typeof setTimeout> | undefined;
-  let work: Promise<void> = Promise.resolve();
+  // Pressing it twice quickly waits for the first one, which could be saving. Pressing it before the
+  // film you were in has opened again waits for that.
+  let work = hasStarted;
 
   const makeRoom = () => {
     while (place < stepsBack(app)) history.pushState({ place: ++place }, '');
@@ -70,7 +72,6 @@ export function followBack(app: App): void {
     const steps = place - placeInList();
     place = placeInList();
     if (isLeaving) isLeaving = false;
-    // Pressing it twice quickly waits for the first one, which could be saving.
     else work = work.then(() => goBack(steps));
   });
   // Coming back from another website can show this one just as it was left.
@@ -79,6 +80,8 @@ export function followBack(app: App): void {
     place = placeInList();
     isLeaving = false;
   });
-  for (const store of [app.session, app.view, app.phonePath, device, over]) store.watch(makeRoom);
-  makeRoom();
+  void hasStarted.then(() => {
+    for (const store of [app.session, app.view, app.phonePath, device, over]) store.watch(makeRoom);
+    makeRoom();
+  });
 }

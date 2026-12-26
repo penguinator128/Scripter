@@ -2,7 +2,6 @@ import { zipSync } from 'fflate';
 import { homepage, productName, version } from '../../package.json';
 import type {
   Bridge, CopyInfo, ExportFile, ExportFormat, ExportResult, FilmAction, Home, ImportResult, OpenResult, OpenSource, Places, SaveResult, StartInfo,
-  UpdateAnswer,
 } from '../shared/bridge';
 import { biggestImport, importEndings, importFileFrom, tooBig } from '../shared/convert';
 import { swappedIn } from '../shared/drive/words';
@@ -22,6 +21,7 @@ import { type FilmRecord, Library } from './library';
 import { claimFilm } from './locks';
 import { changeSettings, readSettings } from './settings';
 import { clearNote, notedFilms, noteUnsaved, readNote } from './unsaved';
+import { UpdateBackups } from './update-backups';
 import { Updates } from './updates';
 
 /** What Google knows the website by, from the settings it was built with. Blank when there isn't one, and then there's no Google Drive. */
@@ -66,7 +66,8 @@ export class BrowserBridge implements Bridge {
   #queue: Promise<unknown> = Promise.resolve();
   /** Made straight away, because it reads what Google's page has brought back from the address. */
   readonly #google = __GOOGLE_ID__ ? new GoogleSignIn(__GOOGLE_ID__) : null;
-  readonly #updates = new Updates();
+  #updateBackups: UpdateBackups | null = null;
+  readonly updates = new Updates({ backups: () => this.#updateBackups, onChange: () => this.drive?.syncing.hurry() });
   /** There from the start, once the website has an ID and somewhere to keep films. */
   drive: BrowserDrive | null = null;
 
@@ -74,15 +75,15 @@ export class BrowserBridge implements Bridge {
     let advice: string | null = null;
     try {
       this.#library = await Library.open();
+      const tab = { inTurn: this.#inTurn.bind(this), isOpen: this.#isOpen.bind(this), tidy: () => this.#tidy() };
+      this.#updateBackups = new UpdateBackups(this.#library, tab);
       // The one this tab had open is about to be opened again, and gets its last words back then.
       await this.#recoverUnsaved(tabNote.read()?.id);
       await this.#removeBlank();
       void this.#tidy();
       if (__GOOGLE_ID__) this.drive = new BrowserDrive(this.#google!, this.#library, {
-        inTurn: (work) => this.#inTurn(work),
-        isOpen: (id) => this.#isOpen(id),
+        ...tab,
         recover: () => this.#inTurn(() => this.#recoverUnsaved()),
-        tidy: () => this.#tidy(),
         saving: async () => {
           while (this.#writing.size > 0) await Promise.allSettled(this.#writing);
         },
@@ -99,6 +100,7 @@ export class BrowserBridge implements Bridge {
       advice,
       interrupted: film ? { name: film.name, isAutomatic: !open.tries } : null,
       drive: this.drive?.state ?? null,
+      isNewVersion: this.updates.isNewVersion,
     };
   }
 
@@ -346,7 +348,7 @@ export class BrowserBridge implements Bridge {
     const copies = await this.listBackups();
     const size = copies.reduce((total, copy) => total + copy.size, 0);
     const used = await navigator.storage?.estimate?.().then(({ usage }) => usage ?? null).catch(() => null);
-    return { folders: null, backups: { count: copies.length, size }, used: used ?? null, offline: this.#updates.offline };
+    return { folders: null, backups: { count: copies.length, size }, used: used ?? null, offline: this.updates.offline };
   }
 
   /** A website can't choose folders. Files go wherever your browser puts downloads. */
@@ -368,18 +370,6 @@ export class BrowserBridge implements Bridge {
   }
 
   finishClosing(): void {}
-
-  checkForUpdates(): Promise<UpdateAnswer> {
-    return this.#updates.look();
-  }
-
-  useUpdate(): Promise<string | null> {
-    return this.#updates.use();
-  }
-
-  onUpdateReady(listener: () => void): void {
-    this.#updates.onReady(listener);
-  }
 
   onFileReady(listener: (name: string) => Promise<boolean>): void {
     whenReady(listener);

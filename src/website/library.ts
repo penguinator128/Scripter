@@ -3,6 +3,7 @@ import { type BackupLimits, copiesToRemove } from '../shared/film/backups';
 import type { FilmIndex } from '../shared/film/film';
 import { isBig, type Parts, sizeOf } from '../shared/film/parts';
 import type { FilmSummary } from '../shared/film/summary';
+import type { BackupSet } from '../shared/updates/state';
 
 /** What's known about a film without opening it. */
 export interface FilmRecord {
@@ -26,14 +27,22 @@ interface BackupRecord extends CopyInfo {
   pictures: string[];
 }
 
-/** One of a film's or a backup's parts. The owner is the film's ID or the backup's key. */
+/** Films and your settings, just as they were at one moment. It's made before a newer version of the website goes in. */
+export interface SetRecord extends Omit<BackupSet, 'films' | 'hasSettings' | 'missed'> {
+  films: FilmRecord[];
+  settings: string | null;
+  /** Films that bringing back another set put here. Undoing that takes them away again. */
+  added: string[];
+}
+
+/** One of a film's or a backup's parts. The owner is the film's ID, the backup's key, or a set's key with the film's ID. */
 interface PartRecord {
   owner: string;
   name: string;
   bytes: Uint8Array;
 }
 
-type StoreName = 'films' | 'parts' | 'pictures' | 'backups';
+type StoreName = 'films' | 'parts' | 'pictures' | 'backups' | 'sets';
 type Stores = Record<StoreName, IDBObjectStore>;
 
 const answerTo = <T>(request: IDBRequest<T>) =>
@@ -43,6 +52,7 @@ const answerTo = <T>(request: IDBRequest<T>) =>
   });
 
 const partsOf = (owner: string) => IDBKeyRange.bound([owner], [owner, []]);
+const inSet = (key: string, film: string) => `${key} ${film}`;
 
 /** The films and backups kept in this browser. Nothing here ever leaves the device. */
 export class Library {
@@ -52,13 +62,16 @@ export class Library {
   }
 
   static async open(): Promise<Library> {
-    const request = indexedDB.open('scripter', 1);
-    request.onupgradeneeded = () => {
+    const request = indexedDB.open('scripter', 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
       const { result: database } = request;
-      database.createObjectStore('films', { keyPath: 'id' });
-      database.createObjectStore('parts', { keyPath: ['owner', 'name'] });
-      database.createObjectStore('pictures');
-      database.createObjectStore('backups', { keyPath: 'key' });
+      if (oldVersion < 1) {
+        database.createObjectStore('films', { keyPath: 'id' });
+        database.createObjectStore('parts', { keyPath: ['owner', 'name'] });
+        database.createObjectStore('pictures');
+        database.createObjectStore('backups', { keyPath: 'key' });
+      }
+      database.createObjectStore('sets', { keyPath: 'key' });
     };
     return new Library(await answerTo(request));
   }
@@ -176,10 +189,54 @@ export class Library {
         }
       });
     }
-    await this.#change(['films', 'backups', 'pictures'], async ({ films, backups, pictures }) => {
-      const owners = await Promise.all([answerTo<FilmRecord[]>(films.getAll()), answerTo<BackupRecord[]>(backups.getAll())]);
-      const wanted = new Set(owners.flat().flatMap((owner) => owner.pictures));
+    await this.#change(['films', 'backups', 'sets', 'pictures'], async ({ films, backups, sets, pictures }) => {
+      const [here, kept, inSets] = await Promise.all([
+        answerTo<FilmRecord[]>(films.getAll()), answerTo<BackupRecord[]>(backups.getAll()), answerTo<SetRecord[]>(sets.getAll()),
+      ]);
+      const owners = [...here, ...kept, ...inSets.flatMap((set) => set.films)];
+      const wanted = new Set(owners.flatMap((owner) => owner.pictures));
       for (const name of await answerTo(pictures.getAllKeys())) if (!wanted.has(String(name))) pictures.delete(name);
+    });
+  }
+
+  // Backups from before the website changes
+
+  /** The newest first. */
+  async sets(): Promise<SetRecord[]> {
+    const all = await this.#read(['sets'], ({ sets }) => answerTo<SetRecord[]>(sets.getAll()));
+    return all.sort((a, b) => b.madeAt - a.madeAt);
+  }
+
+  /** Copies every film, all at one moment. */
+  makeSet(about: AboutSet): Promise<SetRecord> {
+    return this.#change(['films', 'parts', 'sets'], (stores) => addSet(stores, about));
+  }
+
+  removeSet(key: string): Promise<void> {
+    return this.#change(['parts', 'sets'], ({ parts, sets }) => {
+      sets.delete(key);
+      parts.delete(IDBKeyRange.bound([inSet(key, '')], [inSet(key, '\uffff')]));
+    });
+  }
+
+  /** Puts films back how they are in a set, once the ones here now are in a set of their own. It's all of them or none. */
+  bringBack({ key }: SetRecord, films: FilmRecord[], about: AboutSet): Promise<SetRecord> {
+    return this.#change(['films', 'parts', 'sets'], async (stores) => {
+      const kept = await addSet(stores, about, films.map(({ id }) => id));
+      for (const film of films) await putBack(stores, key, film);
+      return kept;
+    });
+  }
+
+  /** Puts everything back how it was before that. Films it added go with the backups. */
+  undoBringBack({ key, films, added }: SetRecord): Promise<void> {
+    return this.#change(['films', 'parts', 'pictures', 'backups'], async (stores) => {
+      for (const film of films) await putBack(stores, key, film);
+      for (const id of added) {
+        const film = await answerTo<FilmRecord | undefined>(stores.films.get(id));
+        if (film) addBackup(stores, film, await partsWith(stores, id, film.pictures));
+        removeFilm(stores, id);
+      }
     });
   }
 
@@ -231,9 +288,37 @@ function putParts({ parts, pictures }: Stores, owner: string, changed: Parts): v
 
 /** When the last backup was made. Each one's at least a moment later, so two at once can't have the same key. */
 let lastBackup = 0;
+const nextMoment = () => (lastBackup = Math.max(Date.now(), lastBackup + 1));
+
+type AboutSet = Pick<SetRecord, 'version' | 'before' | 'settings'>;
+
+/** Copies films into a set. Their pictures are shared, so only the words take up any more room. */
+async function addSet({ films, parts, sets }: Stores, about: AboutSet, only?: string[]): Promise<SetRecord> {
+  const madeAt = nextMoment();
+  const key = `set ${madeAt}`;
+  const here = (await answerTo<FilmRecord[]>(films.getAll())).filter(({ id, isNew }) => (only ? only.includes(id) : !isNew));
+  let size = 0;
+  for (const { id } of here) {
+    for (const part of await answerTo<PartRecord[]>(parts.getAll(partsOf(id)))) {
+      size += part.bytes.length;
+      parts.put({ ...part, owner: inSet(key, id) } satisfies PartRecord);
+    }
+  }
+  const added = only?.filter((id) => !here.some((film) => film.id === id)) ?? [];
+  const set: SetRecord = { ...about, key, madeAt, films: here, added, size };
+  sets.put(set);
+  return set;
+}
+
+async function putBack(stores: Stores, key: string, film: FilmRecord): Promise<void> {
+  const parts = await answerTo<PartRecord[]>(stores.parts.getAll(partsOf(inSet(key, film.id))));
+  removeFilm(stores, film.id);
+  stores.films.put(film);
+  for (const part of parts) stores.parts.put({ ...part, owner: film.id } satisfies PartRecord);
+}
 
 function addBackup(stores: Stores, { id, name }: Pick<FilmRecord, 'id' | 'name'>, parts: Parts): void {
-  const savedAt = (lastBackup = Math.max(Date.now(), lastBackup + 1));
+  const savedAt = nextMoment();
   const key = `${savedAt} ${id}`;
   const pictures = Object.keys(parts).filter(isBig);
   const words = Object.fromEntries(Object.entries(parts).filter(([part]) => !isBig(part)));

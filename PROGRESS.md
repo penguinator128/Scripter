@@ -9,7 +9,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 |---|---|---|
 | Stage 1: Autosave and everyday basics | 14 of 14 | Nothing |
 | Stage 2: Set up the website version | 7 of 7 | Nothing |
-| Stage 3: Settings | 24 of 26 | 2 not started |
+| Stage 3: Settings | 25 of 26 | 1 not started |
 | Stage 4: Home screen and film pages | 15 of 15 | Nothing |
 | Stage 5: The Inspector and smart formatting | 32 of 32 | Nothing |
 | Stage 6: Elements | 13 of 13 | Nothing |
@@ -22,7 +22,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 12: Exporting and watermarks | 20 of 20 | Nothing |
 | Stage 13: Google Drive | 14 of 14 | Nothing |
 | Stage 14: Finish the website | 12 of 12 | Nothing |
-| Stage 15: Updates | 0 of 9 | 9 not started |
+| Stage 15: Updates | 9 of 9 | Nothing |
 | Stage 16: Goals and stats | 0 of 6 | 6 not started |
 | Stage 17: Final clean-up | 0 of 5 | 5 not started |
 | The big test | 0 of 12 | 12 not started |
@@ -111,6 +111,18 @@ Things I chose while you were asleep. Any of them can be changed.
 - Signing out only forgets you on that device. Your other devices stay signed in.
 - **Save As** makes a separate film now, so the two never get mixed up.
 - Scripter can't see films you drag into the folder yourself, because it only has the smallest permission. Open them in Scripter instead, and they go there by themselves.
+
+**Updates**
+
+- Version 0.2.1 can't update itself, so you install 0.3.0 by hand once more. After that, it tells you.
+- It looks about once a day, a few seconds after you open it, and it's on to start with. All GitHub sees is that somebody asked. The switch is in **Settings → Updates**.
+- When there's something new, a card on the first screen says so once. **Not Now** puts it away until the version after, but it's still in Settings.
+- Nothing downloads until you press **Download**. The file is checked against the one on GitHub, and one that's different in any way is deleted.
+- Windows and Mac still show their own warning about an app they don't know. Scripter could dodge that by leaving out a mark that browsers add to downloads, but that would be getting around your computer's security, so it adds the mark too.
+- If a film can't be copied into the backup, such as one that's only in iCloud, it names the film and asks before going any further.
+- Scripter keeps the last three backups from before updates, and the last two from before bringing one back.
+- **Bring Back** only offers films that are different now. A film you've deleted since can come back too.
+- The website changes over by itself when nothing's open and you're looking at something else. It makes a backup first, and **Not Now** leaves it until the next time you open the website.
 
 **Settings**
 
@@ -315,7 +327,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · Keyboard shortcuts: search, change, warn about clashes, reset
 - [x] **Done** · Shot list, element and watermark defaults
 - [x] **Done** · Account: Google Drive sign-in and sync (Stage 13)
-- [ ] Not started · Updates (Stage 15)
+- [x] **Done** · Updates (Stage 15)
 - [ ] Not started · Goals and stats (Stage 16)
 - [x] **Done** · About: version, licences and help **(extra)**
 - [x] **Done** · Search inside Settings **(extra)**
@@ -765,15 +777,24 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 15: Updates
 
-- [ ] Not started · An Updates section in Settings, showing **Update available** when there's a new version
-- [ ] Not started · Show what's new in plain English
-- [ ] Not started · Make a backup of my films and settings before updating
-- [ ] Not started · After updating, carry on where I left off
-- [ ] Not started · An easy way to bring back that backup if something goes wrong
-- [ ] Not started · Windows: update inside the app if it can be done safely
-- [ ] Not started · Mac: the app isn't signed with a paid Apple certificate, so automatic installing won't work. Download the right file, make the backup and show me how to finish.
-- [ ] Not started · Never update without asking, or get around computer security
-- [ ] Not started · Checking uses my public GitHub Releases, and can be turned off
+- [x] **Done** · An Updates section in Settings, showing **Update available** when there's a new version
+  - _It's also on the first screen, so you don't have to go looking._
+- [x] **Done** · Show what's new in plain English
+  - _It's the notes from the Releases page, for every version since yours._
+- [x] **Done** · Make a backup of my films and settings before updating
+  - _It's made even if you put a new version in by hand._
+- [x] **Done** · After updating, carry on where I left off
+  - _The same film opens, in the same place._
+- [x] **Done** · An easy way to bring back that backup if something goes wrong
+  - _**Settings → Updates → Bring Back**. Choose which films, and one Undo reverses it._
+- [x] **Done** · Windows: update inside the app if it can be done safely
+  - _One button. Windows still asks **Run anyway**, because skipping that would mean getting around its security._
+- [x] **Done** · Mac: the app isn't signed with a paid Apple certificate, so automatic installing won't work. Download the right file, make the backup and show me how to finish.
+  - _The steps are in the app and in the README, because Scripter has to close for the last few._
+- [x] **Done** · Never update without asking, or get around computer security
+  - _A download gets the same "from the internet" mark your browser gives it, so the computer checks it as usual._
+- [x] **Done** · Checking uses my public GitHub Releases, and can be turned off
+  - _About once a day, and nothing about you is sent. The switch is in **Settings → Updates**._
 
 ### Stage 16: Goals and stats
 

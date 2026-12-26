@@ -170,8 +170,8 @@ test('its menus work with the mouse and the keyboard, without losing your place'
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('menu', { name: 'Edit' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await clickMenu(opened, 'Help > Check for Updates');
-  await expect(page.getByRole('dialog')).toContainText('newest version');
+  await clickMenu(opened, 'Help > Check for Updates…');
+  await expect(page.getByRole('dialog')).toContainText('This is the newest version');
 });
 
 test('never contacts anywhere but its own website', async ({ openFile }) => {

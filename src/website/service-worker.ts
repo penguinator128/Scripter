@@ -1,6 +1,10 @@
 // Keeps a copy of the whole website in the browser, so it opens without the internet. A newer version
-// waits beside it until nothing's using the old one, so a page never changes while it's open. Only
-// the website's own files are here. Your films never go through this.
+// waits beside it, and a page never changes while it's open. Only the website's own files are here.
+// Your films never go through this.
+//
+// Browsers take their time to change over from one version to another, and Chrome can get stuck
+// partway. So nothing waits for that: `./?build=…` gives the page of any version that's all here,
+// whichever one is in charge, and every file it needs is kept with it.
 
 /** Every file of the website, and which build it is. vite.website.config.mts fills them in. */
 const files = '%FILES%' as unknown as string[];
@@ -16,11 +20,12 @@ interface Asking extends Working {
   respondWith: (answer: Promise<Response>) => void;
 }
 interface Message extends Working {
-  data: 'take over' | { tidy: string };
+  data: 'about' | 'take over' | { tidy: string };
   ports: readonly MessagePort[];
 }
 declare const self: {
   skipWaiting: () => Promise<void>;
+  registration: { installing: object | null; waiting: object | null };
   clients: {
     claim: () => Promise<void>;
     matchAll: (which: { type: 'window'; includeUncontrolled: true }) => Promise<{ url: string }[]>;
@@ -33,6 +38,8 @@ declare const self: {
 };
 
 const page = './';
+/** Which version it is, and what's new in it. It's kept to say so, but looking for a newer one always asks the website. */
+const about = 'version.json';
 const home = new URL(page, location.href).href;
 
 /** What a file of this website is called, or null when an address is for something else. */
@@ -59,7 +66,10 @@ async function install(): Promise<void> {
   const needs = (await start.clone().text()).match(/assets\/[\w.-]+/g) ?? [];
   // While a new version's being put online, the page can be from one and this from the other.
   if (needs.some((name) => !files.includes(name))) throw new Error('The page is from another version');
+  const itsAbout = await read(about);
+  if (((await itsAbout.clone().json()) as { build: string }).build !== __BUILD__) throw new Error('What it says is from another version');
   await cache.put(page, start);
+  await cache.put(about, itsAbout);
   await Promise.all(
     files.map(async (name) => {
       if (await cache.match(name)) return;
@@ -72,9 +82,18 @@ async function install(): Promise<void> {
 const openPages = async () =>
   (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(({ url }) => nameOf(url) === page);
 
-/** Clears out older versions, except the one the page is, unless there's a second page that might still be using another. */
+/** Which version a page was asked to be, if it was one in particular. */
+const buildIn = (address: string) => new URL(address).searchParams.get('build');
+/** Pages that could be any version but this one. */
+const otherPages = async () => (await openPages()).filter(({ url }) => buildIn(url) !== __BUILD__);
+
+/**
+ * Clears out older versions, except the one the page is. It's left for another time while there's a
+ * newer one here or on its way, or a second page that might still be using another.
+ */
 async function tidy(pageBuild: string): Promise<void> {
-  if ((await openPages()).length > 1) return;
+  const { installing, waiting } = self.registration;
+  if (installing || waiting || (await openPages()).length > 1) return;
   const used = [thisBuild, `${prefix}${pageBuild}`];
   for (const name of await caches.keys()) {
     if (name.startsWith(prefix) && !used.includes(name)) await caches.delete(name);
@@ -82,7 +101,8 @@ async function tidy(pageBuild: string): Promise<void> {
 }
 
 async function answer(name: string, request: Request): Promise<Response> {
-  const cache = await caches.open(thisBuild);
+  const wanted = name === page ? `${prefix}${buildIn(request.url)}` : thisBuild;
+  const cache = await caches.open((await caches.has(wanted)) ? wanted : thisBuild);
   return (await cache.match(name)) ?? (await caches.match(name)) ?? fetch(request);
 }
 
@@ -96,14 +116,15 @@ self.addEventListener('fetch', (event) => {
 });
 self.addEventListener('message', (event) => {
   const { data, ports } = event;
-  if (data !== 'take over') return event.waitUntil(tidy(data.tidy));
-  const takeOver = async () => {
-    // Somebody could be writing in another tab.
-    const isFree = (await openPages()).length < 2;
-    ports[0]?.postMessage(isFree);
-    if (isFree) await self.skipWaiting();
+  const sayWhatItIs = async () => {
+    const kept = await (await caches.open(thisBuild)).match(about);
+    // Somebody could be writing in another tab, and that one can't be another version.
+    ports[0]?.postMessage(kept ? { ...((await kept.json()) as object), isFree: (await otherPages()).length < 2 } : null);
   };
-  event.waitUntil(takeOver());
+  const takeOver = async () => {
+    if ((await otherPages()).length === 0) await self.skipWaiting();
+  };
+  event.waitUntil(data === 'about' ? sayWhatItIs() : data === 'take over' ? takeOver() : tidy(data.tidy));
 });
 
 export {};

@@ -9,6 +9,7 @@ import { highlightMenu } from '../stickies';
 import { useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
+import { BringBackDialog } from './BringBackDialog';
 import { BrowserDialog } from './BrowserDialog';
 import { CategoriesDialog } from './Categories';
 import { CheckImportDialog } from './CheckImportDialog';
@@ -203,7 +204,9 @@ function OpenDialog({ app, session }: { app: App; session: Session | null }) {
     case 'restore-backup':
       return <BackupsDialog app={app} session={session} onClose={close} />;
     case 'settings':
-      return <SettingsDialog app={app} session={session} section={dialog.section} onClose={close} />;
+      return <SettingsDialog app={app} session={session} opened={dialog} onClose={close} />;
+    case 'bring-back':
+      return <BringBackDialog app={app} set={dialog.set} onClose={close} />;
     default:
       return null;
   }

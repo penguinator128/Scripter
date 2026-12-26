@@ -9,5 +9,6 @@ import './touch.css';
 
 const app = new App(await window.bridge.start());
 createRoot(document.getElementById('root')!).render(<Shell app={app} />);
-await app.start();
-if (isWebsite) followBack(app);
+const hasStarted = app.start();
+if (isWebsite) followBack(app, hasStarted);
+await hasStarted;

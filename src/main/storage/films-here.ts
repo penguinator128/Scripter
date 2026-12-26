@@ -4,6 +4,7 @@ import type { LocalFilm, LocalFilms } from '../../shared/drive/local-films';
 import { FilmFileError } from '../../shared/film/file';
 import { explain, type FilmStore, ifMissing, nameOf } from './film-store';
 import { isInside, type Shelf, type ShelfFilm } from './shelf';
+import type { FilmFiles } from './update-backups';
 
 interface Needs {
   store: FilmStore;
@@ -17,6 +18,27 @@ interface Needs {
 }
 
 const isThere = (path: string) => stat(path).then(() => true, () => false);
+
+/** The same films as plain files, whether or not they can be read, for the backups made before an update. */
+export function filmFiles({ store, shelf, places, bin, onMove }: Needs): FilmFiles {
+  return {
+    async list() {
+      const { folder, others } = places();
+      const { films, problems } = await shelf.list(folder, others, store.known);
+      return [
+        ...films.map(({ path, changedAt, summary: { id, editedAt } }) => ({ path, id, editedAt: editedAt || changedAt })),
+        ...problems.map(({ path, changedAt }) => ({ path, id: null, editedAt: changedAt })),
+      ];
+    },
+    copy: (path, to) => store.copyTo(path, to),
+    replace: (path, bytes) => store.overwrite(path, bytes),
+    add: (path, bytes) => store.putBack(path, places().folder, bytes),
+    async remove(path) {
+      await bin(path);
+      await onMove(path, null);
+    },
+  };
+}
 
 /** The films on this computer, for Google Drive to keep in step with. */
 export function filmsHere({ store, shelf, places, bin, onMove }: Needs): LocalFilms {

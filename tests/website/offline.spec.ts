@@ -16,6 +16,8 @@ const test = base.extend<{ site: Site }>({
   },
 });
 
+test.describe.configure({ timeout: 90_000 });
+
 const wordsIn = async (opened: OpenApp) => lineTexts(await savedScript(opened)).map(([, text]) => text);
 /** Which version the page is. A newer one's main file has a different name. */
 const versionOf = (page: Page) => page.evaluate(() => Number(/-v(\d+)\.js$/.exec(document.querySelector('script')!.src)?.[1] ?? 1));
@@ -38,6 +40,19 @@ const lookAway = (page: Page) =>
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
+
+/** What each backup from before an update is called, newest first. */
+const backupsIn = async (opened: OpenApp) => {
+  const { page } = opened;
+  await clickMenu(opened, 'File > Settings…');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Updates' }).click();
+  const rows = settings.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Bring Back…' }) });
+  await rows.first().waitFor();
+  const names = await rows.evaluateAll((rows) => rows.map((row) => row.querySelector('span')!.firstChild!.textContent));
+  await settings.getByRole('button', { name: 'Done' }).click();
+  return names;
+};
 
 test('works without the internet after the first visit', async ({ openApp, site }) => {
   const opened = await openApp({ site });
@@ -64,8 +79,8 @@ test('works without the internet after the first visit', async ({ openApp, site 
   await saveTo(opened, path, () => page.getByRole('button', { name: /^Save .*PDF/ }).click());
   expect(readFileSync(path).subarray(0, 5).toString()).toBe('%PDF-');
 
-  await clickMenu(opened, 'Help > Check for Updates');
-  await expect(page.getByRole('dialog')).toContainText('You seem to be offline');
+  await clickMenu(opened, 'Help > Check for Updates…');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('You seem to be offline');
 });
 
 test('a newer version waits while you’re writing, and is there once you’re not', async ({ openApp, site }) => {
@@ -77,6 +92,8 @@ test('a newer version waits while you’re writing, and is there once you’re n
   site.update();
   await lookAgain(page);
   await ready(page, { isWaiting: true });
+  // Clearing out older versions leaves the one that's waiting alone.
+  await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ tidy: 'none' }));
   await lookAway(page);
   await page.keyboard.type(' It flickers.');
   await expect.poll(() => wordsIn(opened)).toEqual(['The lamp hums. It flickers.']);
@@ -95,41 +112,91 @@ test('a newer version waits while you’re writing, and is there once you’re n
   await expect(filmCard(opened, 'Untitled')).toBeVisible();
   expect(await versionOf(page)).toBe(2);
   await expect(page.getByRole('region', { name: 'Update' })).toHaveCount(0);
+  // It's a small one, so it doesn't make a fuss, but everything was still backed up first.
+  await expect(page.getByRole('status')).toHaveCount(0);
+  expect(await backupsIn(opened)).toEqual(['Before the website was updated']);
 
-  // Opening the website starts with the newest one that's here.
-  site.update();
+  // "Not Now" means it won't change over just because you look away.
+  site.update('99.0.0');
   await lookAgain(page);
   await ready(page, { isWaiting: true });
+  await page.getByRole('region', { name: 'Update' }).getByRole('button', { name: 'Not Now' }).click();
+  await lookAway(page);
   await openFromHome(opened, 'Untitled');
+  expect(await versionOf(page)).toBe(2);
+
+  // Opening the website starts with the newest one that's here, after another backup.
+  // It doesn't wait for the browser to change over, and the address never says which version it is.
   await page.reload();
-  // A browser that's busy gives the old one five seconds to finish.
-  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.', { timeout: 15_000 });
+  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.');
   expect(await versionOf(page)).toBe(3);
-  // Older ones don't pile up.
-  await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1);
+  expect(page.url()).toBe(`${site.address}/`);
+  await expect(page.getByRole('status')).toContainText('You have Scripter 99.0.0 now.');
+  expect(await backupsIn(opened)).toEqual(['Before 99.0.0', 'Before the website was updated']);
+  // Older ones go once the browser's changed over. That can take until the next time the website's opened.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator('.line')).toBeVisible();
+    expect(await versionOf(page)).toBe(3);
+    await expect.poll(() => page.evaluate(async () => (await caches.keys()).length), { timeout: 8000 }).toBe(1);
+  }).toPass({ timeout: 60_000 });
+  await site.stop();
+  await page.reload();
+  await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.');
 });
 
-test('Check for Updates saves the film, and comes straight back to it', async ({ openApp, site }) => {
+test('Check for Updates says what’s new, backs up, and comes straight back to the film', async ({ openApp, site }) => {
   const opened = await openApp({ site });
   const { page } = opened;
   await ready(page, { isWaiting: false });
-  await clickMenu(opened, 'Help > Check for Updates');
-  await expect(page.getByRole('dialog', { name: 'You’re up to date' })).toBeVisible();
-  await page.getByRole('button', { name: 'OK' }).click();
+  await clickMenu(opened, 'Help > Check for Updates…');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toContainText('This is the newest version. Last checked today');
+  await settings.getByRole('button', { name: 'Done' }).click();
   await newScript(opened);
   await page.keyboard.type('The lamp hums.');
-  site.update();
-  await clickMenu(opened, 'Help > Check for Updates');
-  const question = page.getByRole('dialog', { name: 'There’s a newer version' });
-  await question.getByRole('button', { name: 'Not Now' }).click();
-  await expect(question).toHaveCount(0);
+  site.update('99.0.0', '## What’s new\n\n- **Goals** for each day');
+  await clickMenu(opened, 'Help > Check for Updates…');
+  const update = settings.getByRole('button', { name: 'Update Now' });
+  await expect(update).toBeEnabled();
+  await expect(settings.getByRole('region', { name: 'What’s new in 99.0.0' })).toHaveText('Goals for each day');
+  // It's your choice, so nothing's changed until then.
+  await settings.getByRole('button', { name: 'Done' }).click();
   await page.locator('.line').click();
   await page.keyboard.type(' It flickers.');
   expect(await versionOf(page)).toBe(1);
-  await clickMenu(opened, 'Help > Check for Updates');
-  await question.getByRole('button', { name: 'Update Now' }).click();
+  await clickMenu(opened, 'Help > Check for Updates…');
+  await update.click();
   await expect.poll(() => versionOf(page).catch(() => 0)).toBe(2);
   await expect(page.locator('.line')).toHaveText('The lamp hums. It flickers.');
+  await expect(page.getByRole('status')).toContainText('You have Scripter 99.0.0 now.');
+  expect(await backupsIn(opened)).toEqual(['Before 99.0.0']);
+});
+
+test('if there’s no room for a backup, it stays as it is', async ({ openApp, site }) => {
+  const opened = await openApp({ site });
+  const { page } = opened;
+  await ready(page, { isWaiting: false });
+  await newScript(opened);
+  await page.keyboard.type('The lamp hums.');
+  site.update();
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function (...given) {
+      if (this.name === 'sets') throw new DOMException('Full', 'QuotaExceededError');
+      return put.apply(this, given);
+    };
+  });
+  await clickMenu(opened, 'Help > Check for Updates…');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Update Now' }).click();
+  await expect(settings.getByRole('alert')).toContainText('Your films couldn’t be backed up, so nothing’s changed.');
+  await expect(settings.getByRole('button', { name: 'Update Now' })).toBeEnabled();
+  expect(await versionOf(page)).toBe(1);
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await page.locator('.line').click();
+  await page.keyboard.type(' It flickers.');
+  await expect.poll(() => wordsIn(opened)).toEqual(['The lamp hums. It flickers.']);
 });
 
 test('it never changes while a film’s open in another tab', async ({ openFile, openApp, site }) => {
@@ -141,8 +208,11 @@ test('it never changes while a film’s open in another tab', async ({ openFile,
   await lookAgain(second.page);
   const offer = second.page.getByRole('region', { name: 'Update' });
   await offer.getByRole('button', { name: 'Update Now' }).click();
-  await expect(second.page.getByRole('dialog', { name: 'It can’t update just yet' })).toContainText('open in another tab');
-  await second.page.getByRole('button', { name: 'OK' }).click();
+  const settings = second.page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('alert')).toContainText('open in another tab');
+  // The backup it made first isn't needed.
+  await expect(settings).toContainText('There’ll be one here from your next update onwards.');
+  await settings.getByRole('button', { name: 'Done' }).click();
   expect([await versionOf(opened.page), await versionOf(second.page)]).toEqual([1, 1]);
   await opened.page.close();
   await offer.getByRole('button', { name: 'Update Now' }).click();
@@ -164,8 +234,9 @@ test('your films never go to the website’s server', async ({ openFile, site })
   await saveTo(opened, join(newFolder(), 'Kettle.scripter'), () => clickMenu(opened, 'File > Download a Copy…'));
   await clickMenu(opened, 'File > Export…');
   await saveTo(opened, join(newFolder(), 'Kettle.pdf'), () => page.getByRole('button', { name: /^Save .*PDF/ }).click());
-  await clickMenu(opened, 'Help > Check for Updates');
-  await page.getByRole('button', { name: 'OK' }).click();
+  await clickMenu(opened, 'Help > Check for Updates…');
+  await expect(page.getByRole('dialog')).toContainText('This is the newest version');
+  await page.getByRole('button', { name: 'Done' }).click();
   await page.reload();
   await expect(page.locator('.line').first()).toBeVisible();
   await goHome(opened);

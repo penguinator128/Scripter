@@ -7,7 +7,6 @@ interface MenuOptions {
   isMac: boolean;
   state: MenuState;
   run: (command: Command) => void;
-  checkForUpdates: () => void;
   showLicences: () => void;
 }
 
@@ -27,10 +26,9 @@ const roles: Record<SystemAction, Item['role']> = {
 
 /** Turns the menus into the ones the computer draws, and adds the ones only a Mac has. */
 export function menuTemplate(options: MenuOptions): Item[] {
-  const { appName, isMac, state, run, checkForUpdates, showLicences } = options;
+  const { appName, isMac, state, run, showLicences } = options;
   const about: Item = { role: 'about', label: `About ${appName}` };
   const actions: Record<Exclude<AppAction, 'about'>, () => void> = {
-    'check-for-updates': checkForUpdates,
     licences: showLicences,
     // Only the website has this one.
     'in-a-browser': () => {},

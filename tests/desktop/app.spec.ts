@@ -1,6 +1,6 @@
 import { createServer, type AddressInfo } from 'node:net';
 import { expect } from '@playwright/test';
-import { homepage, productName, version } from '../../package.json';
+import { productName, version } from '../../package.json';
 import { clickMenu, installedCopy, newScript, type OpenApp, start, stopSuddenly, test } from '../helpers/app';
 
 const outsideConnections: string[] = [];
@@ -18,11 +18,13 @@ const recorder = createServer((socket) => {
 test.describe.configure({ mode: 'serial' });
 
 let opened: OpenApp;
+let internet: string;
 
 test.beforeAll(async () => {
   await new Promise<void>((ready) => recorder.listen(0, '127.0.0.1', ready));
   const { port } = recorder.address() as AddressInfo;
-  opened = await start({ args: [`--proxy-server=127.0.0.1:${port}`], google: 'as built' });
+  internet = `--proxy-server=127.0.0.1:${port}`;
+  opened = await start({ args: [internet], google: 'as built', github: 'as built', preferences: { lookForUpdates: false } });
 });
 
 test.afterAll(async () => {
@@ -58,7 +60,6 @@ test('keeps the window locked down', async () => {
   expect((await page.evaluate(() => Object.keys(window.bridge))).sort()).toEqual([
     'changeFilm',
     'changePreferences',
-    'checkForUpdates',
     'chooseFolder',
     'closeFilm',
     'createFilm',
@@ -76,7 +77,6 @@ test('keeps the window locked down', async () => {
     'onFileReady',
     'onHide',
     'onOpenFromOutside',
-    'onUpdateReady',
     'openFilm',
     'readBackup',
     'readImport',
@@ -94,7 +94,7 @@ test('keeps the window locked down', async () => {
     'showGuide',
     'showLicences',
     'start',
-    'useUpdate',
+    'updates',
   ]);
   // These only exist when Node integration is on.
   expect(await page.evaluate(() => 'require' in window || 'process' in window)).toBe(false);
@@ -105,17 +105,6 @@ test('keeps the window locked down', async () => {
     );
     expect(sandboxed).toBe(true);
   }
-});
-
-test('Help > Check for Updates opens the Releases page in the browser', async () => {
-  await opened.app.evaluate(({ shell }) => {
-    shell.openExternal = async (page) => {
-      (globalThis as { openedPage?: string }).openedPage = page;
-    };
-  });
-  await clickMenu(opened, 'Help > Check for Updates');
-  const page = await opened.app.evaluate(() => (globalThis as { openedPage?: string }).openedPage);
-  expect(page).toBe(`${homepage}/releases`);
 });
 
 test('Help > Open-Source Licences opens a file with every licence in it', async () => {
@@ -173,4 +162,11 @@ test('never turns into a web page', async () => {
   expect(page.url()).toBe(ownPage);
   expect(app.windows()).toHaveLength(1);
   expect(outsideConnections).toEqual([]);
+});
+
+test('checking for updates only ever asks GitHub', async ({ openApp }) => {
+  const asking = await openApp({ args: [internet], google: 'as built', github: 'as built', preferences: { lookForUpdates: false } });
+  await clickMenu(asking, 'Help > Check for Updates…');
+  await expect(asking.page.getByRole('alert')).toContainText('You seem to be offline');
+  expect(new Set(outsideConnections)).toEqual(new Set(['CONNECT api.github.com:443 HTTP/1.1']));
 });

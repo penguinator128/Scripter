@@ -19,7 +19,7 @@ export function aboutSection({ app }: Details): Section {
             name: 'Version',
             hint: `${app.info.version}${isWebsite ? ', in your browser' : ''}`,
             words: 'update new release check',
-            control: <button onClick={() => void app.checkForUpdates()}>Check for Updates</button>,
+            control: <button onClick={() => app.updates.check()}>Check for Updates</button>,
           },
           {
             name: 'Without the internet',

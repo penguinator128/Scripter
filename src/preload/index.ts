@@ -33,8 +33,6 @@ const bridge: Bridge = {
   setTitle: (title) => ipcRenderer.send('set-title', title),
   setLook: (look) => ipcRenderer.send('set-look', look),
   finishClosing: (answer) => ipcRenderer.send('finish-closing', answer),
-  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
-  useUpdate: async () => null,
   showLicences: () => ipcRenderer.send('show-licences'),
   showGuide: () => ipcRenderer.send('show-guide'),
   edit: (action) => {
@@ -58,7 +56,23 @@ const bridge: Bridge = {
       ipcRenderer.send('drive-watch');
     },
   },
-  onUpdateReady: () => {},
+  updates: {
+    begin: () => ipcRenderer.invoke('update-begin'),
+    look: () => ipcRenderer.invoke('update-look'),
+    download: () => ipcRenderer.invoke('update-download'),
+    stopDownload: () => ipcRenderer.send('update-stop'),
+    install: (view, withoutMissed) => ipcRenderer.invoke('update-install', view, withoutMissed),
+    openPage: (page) => ipcRenderer.send('update-page', page),
+    listSets: () => ipcRenderer.invoke('list-sets'),
+    lookInSet: (key) => ipcRenderer.invoke('look-in-set', key),
+    bringBack: (key, wanted) => ipcRenderer.invoke('bring-back', key, wanted),
+    undoBringBack: (undo) => ipcRenderer.invoke('undo-bring-back', undo),
+    showSet: (key) => ipcRenderer.send('show-set', key),
+    onState: (listener) => {
+      listen('update-state')(listener);
+      ipcRenderer.send('update-watch');
+    },
+  },
   onFileReady: () => {},
   onCommand: listen('command'),
   onOpenFromOutside: listen('open-from-outside'),

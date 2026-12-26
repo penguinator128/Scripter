@@ -6,11 +6,13 @@ import { unzipSync } from 'fflate';
 import { _electron, type Browser, type BrowserContext, type ElectronApplication, expect, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
 import type { Node } from 'prosemirror-model';
+import { version } from '../../package.json' with { type: 'json' };
 import type { Preferences } from '../../src/shared/preferences';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
 import { filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
 import type { Parts } from '../../src/shared/film/parts';
 import { websiteWithGoogle } from './addresses';
+import { PretendGitHub } from './github';
 import { PretendGoogle } from './google';
 import { pretendInBrowser } from './google-in-browser';
 import type { Site } from './site';
@@ -60,6 +62,11 @@ export interface OpenOptions {
   preferences?: Partial<Preferences>;
   /** Without one, the app has no way to sign in, even if it was built with an ID. 'as built' leaves it alone. */
   google?: PretendGoogle | 'as built';
+  /** Where the desktop app looks for new versions, and which computer it thinks it's on. Without one, it's as if it's offline. */
+  github?: PretendGitHub | 'as built';
+  computer?: 'win32' | 'darwin';
+  /** The version that was used last, if it wasn't this one. */
+  lastVersion?: string;
   /** The website on a server of its own, where it can keep itself in the browser to use without the internet. */
   site?: Site;
   /** The website on an iPad or a phone. Tap things there, because a click counts as a mouse. */
@@ -69,14 +76,17 @@ export interface OpenOptions {
 }
 
 /** Opens the desktop app. Most tests use `openApp` below, which closes everything it opened. */
-export async function start({ folder = newFolder(), args = [], preferences, google }: OpenOptions): Promise<OpenApp> {
+export async function start({ folder = newFolder(), args = [], preferences, google, github, computer, lastVersion }: OpenOptions): Promise<OpenApp> {
   const settings = join(folder, 'settings.json');
   if (!existsSync(settings)) {
     mkdirSync(folder, { recursive: true });
     writeFileSync(settings, JSON.stringify({ projectsFolder: projectsFolder({ folder }), ...preferences }));
   }
+  const memory = join(folder, 'updates.json');
+  if (lastVersion || !existsSync(memory)) writeFileSync(memory, JSON.stringify({ version: lastVersion ?? version }));
   const all = [`--user-data-dir=${folder}`, ...args];
   if (google !== 'as built') all.push(`--google-stand-in=${google ? await google.listen() : 'none'}`);
+  if (github !== 'as built') all.push(`--github-stand-in=${github ? [await github.listen(), computer].filter(Boolean).join('/') : 'none'}`);
   if (!installedCopy) all.unshift('.');
   // Linux test machines don't allow Chromium's sandbox. Macs and Windows do, and it's checked.
   if (process.platform === 'linux') all.push('--no-sandbox');
@@ -161,6 +171,8 @@ export async function closeApp(opened: OpenApp): Promise<void> {
 export const test = base.extend<{
   /** Somewhere to sign in that's nothing to do with the real one. */
   google: PretendGoogle;
+  /** Somewhere to find new versions, with none to start with. */
+  github: PretendGitHub;
   openApp: (options?: OpenOptions) => Promise<OpenApp>;
   /** Opens a film's file, and goes to its script unless you'd like to stay on the film's own page. */
   openFile: (path: string, options?: OpenOptions & { staysOnFilmPage?: boolean }) => Promise<OpenApp>;
@@ -183,6 +195,12 @@ export const test = base.extend<{
     const google = new PretendGoogle();
     await use(google);
     await google.stop();
+  },
+  github: async ({}, use) => {
+    const github = new PretendGitHub();
+    await github.listen();
+    await use(github);
+    await github.stop();
   },
   openApp: async ({ visitor, baseURL }, use) => {
     if (visitor) {

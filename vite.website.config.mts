@@ -54,6 +54,17 @@ const manifest = {
   ],
 };
 
+const byNumber = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+/** What's new in the last few versions, so someone with an older one can read it before changing over. */
+const lastNotes = () =>
+  readdirSync('release-notes')
+    .flatMap((file) => /^v(\d.*)\.md$/.exec(file)?.[1] ?? [])
+    .filter((version) => byNumber(version, app.version) <= 0)
+    .sort((a, b) => byNumber(b, a))
+    .slice(0, 5)
+    .map((version) => ({ version, text: readFileSync(`release-notes/v${version}.md`, 'utf8') }));
+
 const page = (hasGoogle: boolean, folder: string): Plugin => ({
   name: 'website-page',
   transformIndexHtml(html, { server }) {
@@ -73,7 +84,7 @@ const page = (hasGoogle: boolean, folder: string): Plugin => ({
     const add = (fileName: string, contents: object) => this.emitFile({ type: 'asset', fileName, source: JSON.stringify(contents) });
     add('manifest.webmanifest', manifest);
     // What the website compares itself with to see whether there's a newer version.
-    add('version.json', { version: app.version, build });
+    add('version.json', { version: app.version, build, notes: lastNotes() });
   },
   // Everything's in the folder by now, so the service worker can be told what to keep.
   closeBundle() {

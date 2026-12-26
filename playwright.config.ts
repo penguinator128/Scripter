@@ -15,12 +15,15 @@ export default defineConfig({
   testMatch: /(app|desktop)\/.*\.spec\.ts/,
   outputDir: 'test-results/details',
   timeout: isGitHub ? 90_000 : 30_000,
-  expect: { timeout: isGitHub ? 15_000 : 5000 },
+  // After a save that took a while, the film's own file isn't written again for up to 20 seconds.
+  expect: { timeout: isGitHub ? 30_000 : 5000 },
   // Says how long each one took.
   reporter: 'list',
   workers: isGitHub ? 2 : 4,
   projects: [
     { name: 'app', testIgnore: dragging, fullyParallel: true },
     { name: 'dragging', testMatch: dragging, dependencies: ['app'], workers: 1 },
+    // Puts the finished download in over the installed app, so nothing else can be using it.
+    { name: 'installing', testMatch: /installing\/.*\.spec\.ts/, dependencies: ['dragging'], workers: 1 },
   ],
 });

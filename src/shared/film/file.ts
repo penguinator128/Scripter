@@ -47,9 +47,10 @@ export function unpackFilm(bytes: Uint8Array): Parts {
   return isOld(data) ? fromOneScript(data, oldRevision(parts)) : parts;
 }
 
-/** Reads everything in a film, to be sure that all of it can be opened. */
-export function checkFilm(bytes: Uint8Array): void {
-  const parts = unpackFilm(bytes);
+/** Reads everything in a film's file, to be sure that all of it can be opened. */
+export const checkFilm = (bytes: Uint8Array): void => checkParts(unpackFilm(bytes));
+
+export function checkParts(parts: Parts): void {
   try {
     readFilmSettings(parts);
     for (const { id } of readIndex(parts).scripts) readPart(parts, scriptPart(id));

@@ -30,6 +30,8 @@ export interface Section {
   id: string;
   name: string;
   icon: IconName;
+  /** A few words under its name in the list, when there's something to see in there. */
+  tag?: string;
   groups: Group[];
   /** What Reset puts back to how it started, and what it leaves alone. */
   usual: Partial<Preferences>;
