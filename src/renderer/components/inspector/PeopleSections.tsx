@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { type PersonDetail, personDetails } from '../../../shared/film/people';
 import { type Character, gatherCast } from '../../../shared/script/cast';
 import type { Scene } from '../../../shared/script/scenes';
@@ -6,7 +6,7 @@ import type { Speech } from '../../../shared/script/speeches';
 import type { GatheredItem } from '../../../shared/script/tags';
 import type { App } from '../../app';
 import { changeCategory } from '../../editor/people-commands';
-import { useStore } from '../../store';
+import { useLater, useStore } from '../../store';
 import { CategorySelect } from '../item-parts';
 import { Portrait } from '../Portrait';
 import type { PartProps } from './Inspector';
@@ -69,11 +69,11 @@ const atAGlance: PersonDetail[] = ['actor', 'voiceActor', 'age', 'tone', 'accent
  * Whoever's speaking where the cursor is, or is tagged there. This is the short version, and everything
  * else about them is on their page.
  */
-export function CharacterSection({ app, session, name, scene, tagged }: PartProps & { name: string; scene?: Scene; tagged?: GatheredItem }) {
+export const CharacterSection = memo(function CharacterSection({ app, session, name, scene, tagged }: PartProps & { name: string; scene?: Scene; tagged?: GatheredItem }) {
   const { editor } = session;
-  const { itemCategories } = useStore(editor.snapshot).settings;
+  const { itemCategories } = useStore(editor.settled).settings;
   // The words you're typing come first, and this catches up with them.
-  const { doc, scenes } = useDeferredValue(useStore(session.editor.snapshot));
+  const { doc, scenes } = useLater(editor.settled);
   const character = useMemo(() => gatherCast(doc, scenes).find((one) => one.name === name), [doc, scenes, name]);
   const about = character?.about;
   const spoken = character?.speeches.filter((speech) => speech.scene?.id === scene?.id && speech.lines.length > 0) ?? [];
@@ -109,4 +109,4 @@ export function CharacterSection({ app, session, name, scene, tagged }: PartProp
       </div>
     </Section>
   );
-}
+});

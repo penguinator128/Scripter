@@ -40,9 +40,8 @@ export interface Shot extends Omit<ShotRow, 'colour'> {
 export interface Place {
   first: string;
   last: string;
-  /** Where the first line starts, and where the last one starts and ends. */
+  /** Where the first line starts, and where the last one ends. */
   from: number;
-  lastFrom: number;
   to: number;
   /** How many lines that is. */
   lines: number;
@@ -140,6 +139,18 @@ export function nameOfScene({ sceneId, cells, edits, place, isOmitted }: Shot, s
 const saysAbout = (scene: Scene | undefined): Partial<ShotCells> =>
   scene ? { scene: sceneName(scene), location: scene.location } : {};
 
+/** Whether the shots and the words linked to them can't have changed, which is so for nearly everything you type. */
+export function hasSameShots(before: Node, after: Node): boolean {
+  if (before.attrs !== after.attrs || before.childCount !== after.childCount) return false;
+  for (let index = 0; index < after.childCount; index++) {
+    const [was, is] = [before.child(index), after.child(index)];
+    if (was === is) continue;
+    if (is.type.name !== 'line' || !is.sameMarkup(was) || lineOf(is).type === 'shot') return false;
+    if (linksInLine(was).length > 0 || linksInLine(is).length > 0) return false;
+  }
+  return true;
+}
+
 const gathered = new WeakMap<Node, Shot[]>();
 
 /** The shots in a script, put together once however many panels ask. */
@@ -165,7 +176,7 @@ export function gatherShots(doc: Node, scenes: Scene[], list: ShotList): Shot[] 
     if (found.length === 0) return null;
     const [first, last] = [Math.min(...found), Math.max(...found)];
     const [start, end] = [lines[first]!, lines[last]!];
-    return { first: start.id, last: end.id, from: start.from, lastFrom: end.from, to: end.to, lines: last - first + 1 };
+    return { first: start.id, last: end.id, from: start.from, to: end.to, lines: last - first + 1 };
   };
   const linkable = (id: string, place: Place | null) =>
     place ? lines.slice(at.get(place.first), at.get(place.last)! + 1).filter(({ node }) => couldLink(node, id)).length : 0;

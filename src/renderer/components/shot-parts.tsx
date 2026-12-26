@@ -30,7 +30,7 @@ type Props = { app: App; session: Session };
 export type Choices = Partial<Record<ShotColumn, Choice[]>>;
 
 export function useShots({ app, session }: Props) {
-  const { doc, scenes, settings } = useStore(session.editor.snapshot);
+  const { doc, scenes, settings } = useStore(session.editor.settled);
   const { shotChoices } = useStore(app.preferences);
   const { shotList: list } = settings;
   const shots = shotsIn(doc, scenes);
@@ -156,17 +156,27 @@ export function ShotBox(props: BoxProps) {
   );
 }
 
+const sceneChoices = new WeakMap<Scene[], { value: string; text: string }[]>();
+/** Every scene to choose from, put together once for all the shots. */
+function choicesFrom(scenes: Scene[]): { value: string; text: string }[] {
+  let choices = sceneChoices.get(scenes);
+  if (!choices) {
+    choices = scenes.filter(({ omitted }) => !omitted).map(({ id, number, heading }) => ({ value: id, text: `${number}. ${heading || 'Untitled scene'}` }));
+    sceneChoices.set(scenes, choices);
+  }
+  return choices;
+}
+
 /** A shot you've added is in whichever scene it's beside, so choosing another one moves it there. */
 function SceneBox({ app, session, shot, column, scenes = [], isCell, label }: BoxProps & { label: string }) {
   const { id, sceneId, cells, edits } = shot;
-  const nameOf = ({ number, heading }: Scene) => `${number}. ${heading || 'Untitled scene'}`;
   const isWritten = edits.scene !== undefined;
   return (
     <ChoiceBox
       label={label}
       value={isWritten ? cells.scene : (sceneId ?? '')}
       shown={cells.scene}
-      choices={scenes.filter(({ omitted }) => !omitted).map((scene) => ({ value: scene.id, text: nameOf(scene) }))}
+      choices={choicesFrom(scenes)}
       isCell={isCell}
       onChange={(scene) =>
         void changeShotList(session, (list, shots) => {
@@ -268,7 +278,7 @@ export function ShotLink({ session, shot }: { session: Session; shot: Shot }) {
 
 /** The shape of this film's picture. */
 export function FrameShape({ app, session }: Props) {
-  const { frameShape } = useStore(session.editor.snapshot).settings;
+  const { frameShape } = useStore(session.editor.settled).settings;
   const change = (shape: string) => {
     if (readFrame(shape)) session.editor.changeSettings({ frameShape: shape });
     else app.say('Write it as two numbers, such as 16:9 or 2.39:1.');

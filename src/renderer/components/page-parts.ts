@@ -1,13 +1,53 @@
+import type { Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { useEffect } from 'react';
 import { device } from '../device';
+import type { ScriptEditor } from '../editor/script-editor';
 
 // For whatever's drawn beside the words on the page.
 
-/** A line on the page. Knowing where it starts saves looking through the whole script for it. */
-export function lineElement(view: EditorView, id: string, pos?: number): Element | null {
-  const there = pos === undefined ? null : view.nodeDOM(pos);
-  if (there instanceof HTMLElement && there.dataset.id === id) return there;
-  return view.dom.querySelector(`.line[data-id="${id}"]`);
+/** Lines things up with the script again after every change to it, and whenever its words move without one. */
+export function useKeepBeside(editor: ScriptEditor, position: () => void): void {
+  useEffect(() => {
+    let { layout } = editor.snapshot.value;
+    const stopWatching = editor.snapshot.watch(() => {
+      const now = editor.snapshot.value.layout;
+      if (now === layout) return;
+      layout = now;
+      position();
+    });
+    // Zooming does that, and so does a font arriving.
+    const watcher = new ResizeObserver(position);
+    watcher.observe(editor.view.dom);
+    return () => {
+      stopWatching();
+      watcher.disconnect();
+    };
+  }, [editor, position]);
+}
+
+const looks = new WeakMap<Element, string>();
+
+/** Whether something has to be drawn again. Most of it stays where it is while you type, so it isn't touched. */
+export function isMoved(element: Element, look: string): boolean {
+  if (looks.get(element) === look) return false;
+  looks.set(element, look);
+  return true;
+}
+
+const drawn = new WeakMap<EditorView, { doc: Node; lines: Map<string, HTMLElement> }>();
+
+/** A line on the page, or an omitted scene. The script's only looked through once for each change. */
+export function lineElement(view: EditorView, id: string): HTMLElement | undefined {
+  const { doc } = view.state;
+  const known = drawn.get(view);
+  const found = known?.doc === doc ? known.lines.get(id) : undefined;
+  if (found?.isConnected) return found;
+  if (known?.doc === doc && !found) return undefined;
+  const lines = new Map<string, HTMLElement>();
+  for (const line of view.dom.querySelectorAll<HTMLElement>('.line[data-id], .omitted[data-id]')) lines.set(line.dataset.id!, line);
+  drawn.set(view, { doc, lines });
+  return lines.get(id);
 }
 
 /** What's left either side of the page on a touch screen, or of the words when they're all there's room for. In pixels. */

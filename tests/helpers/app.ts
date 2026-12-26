@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { unzipSync } from 'fflate';
-import { _electron, type Browser, type BrowserContext, type ElectronApplication, expect, type Page, test as base } from '@playwright/test';
+import { _electron, type Browser, type BrowserContext, type ElectronApplication, expect, type Locator, type Page, test as base } from '@playwright/test';
 import type { MenuItem } from 'electron';
 import type { Node } from 'prosemirror-model';
 import { version } from '../../package.json' with { type: 'json' };
@@ -462,6 +462,12 @@ export const paste = ({ page }: OpenApp, text: string, html = '') =>
 /** Moves the cursor to the start or end of the row. A Mac uses Command and an arrow for this. */
 export const goToRowStart = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowLeft' : 'Home');
 export const goToRowEnd = ({ page }: OpenApp) => page.keyboard.press(isMac ? 'Meta+ArrowRight' : 'End');
+
+/** Chooses something from a drop-down in a table. What's in one is only there once you're about to open it. */
+export async function chooseIn(box: Locator, choice: string | { label: string }): Promise<void> {
+  await box.focus();
+  await box.selectOption(choice);
+}
 
 /** The words on the page, one entry for each line. */
 export const linesOnPage = ({ page }: OpenApp) =>

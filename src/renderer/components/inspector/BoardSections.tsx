@@ -19,7 +19,7 @@ type BoardProps = PartProps & { board: Board };
 
 /** A board just as it's drawn, with every scene and beat that turns up on it by itself. */
 export function useBoard({ editor }: Session, id: string | null): Board | null {
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   return useMemo(() => {
     const board = id && boardsIn(snapshot.settings.boards).find((one) => one.id === id);
     return board ? filledBoard(snapshot, board) : null;
@@ -35,7 +35,7 @@ export function nodeName(node: BoardNode, known: KnownNow): string {
   return start ? (start.length > 24 ? `${start.slice(0, 24).trimEnd()}…` : start) : nodeKinds[node.kind];
 }
 
-const useKnown = ({ editor }: Session) => knownIn(useStore(editor.snapshot));
+const useKnown = ({ editor }: Session) => knownIn(useStore(editor.settled));
 
 export function NodeSection({ app, session, board, node }: BoardProps & { node: BoardNode }) {
   const { editor } = session;

@@ -35,7 +35,7 @@ export interface PartProps {
 
 /** Everything about whatever you've clicked. In the script, that's the line you're on and its scene. */
 export function Inspector({ app, session }: PartProps) {
-  const snapshot = useStore(session.editor.snapshot);
+  const snapshot = useStore(session.editor.settled);
   const { scenes } = snapshot;
   const known = knownIn(snapshot);
   const inspected = useStore(session.inspected);
@@ -242,7 +242,10 @@ function linesIn({ doc, selection }: EditorState): Node[] {
 /** What the cursor's in: the line, whatever it says about a shot or somebody speaking, then the scene. */
 function AtCursor(shared: PartProps) {
   const { editor } = shared.session;
-  const { doc, scene, scenes } = useStore(editor.snapshot);
+  const { doc, scene: here, scenes } = useStore(editor.snapshot);
+  const settled = useStore(editor.settled).scenes;
+  // Everything but the line itself can wait until you pause.
+  const scene = here && (settled.find(({ id }) => id === here.id) ?? here);
   const { shots } = useShots(shared);
   const { items } = useItems(shared.session);
   const { state } = editor;

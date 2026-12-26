@@ -14,7 +14,7 @@ const isAnswer = (key: string) => key.startsWith('title:') || isLeftOut(key);
 /** Little things that might be worth a second look. Everything here can be ignored or turned off. */
 export function ChecksPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { ignored } = useStore(editor.snapshot).settings;
+  const { ignored } = useStore(editor.settled).settings;
   const problems = useProblems(app, session);
   const off = checkOrder.filter((kind) => app.checksOff.includes(kind));
   const left = ignored.filter((key) => !isAnswer(key)).length;

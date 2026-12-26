@@ -22,7 +22,7 @@ const under = ({ currentTarget }: { currentTarget: Element }) => {
 
 /** The storyline you're following, if there is one. */
 export function useFollowed({ editor, following }: Session) {
-  const { storylines } = useStore(editor.snapshot).settings;
+  const { storylines } = useStore(editor.settled).settings;
   const id = useStore(following);
   const index = storylines.findIndex((one) => one.id === id);
   return index < 0 ? null : { ...storylines[index]!, name: storylineName(storylines[index]!, index) };
@@ -30,7 +30,7 @@ export function useFollowed({ editor, following }: Session) {
 
 /** Follows one storyline at a time, wherever it goes. Everything that isn't in it fades. */
 export function FollowStoryline({ app, session }: Props) {
-  const { storylines } = useStore(session.editor.snapshot).settings;
+  const { storylines } = useStore(session.editor.settled).settings;
   const [menu, setMenu] = useState<Menu | null>(null);
   const followed = useFollowed(session);
   // Where you are changes what's next.
@@ -105,7 +105,7 @@ export function FollowStoryline({ app, session }: Props) {
 
 /** Which storylines something's in. Click one to see all of it. */
 export function StorylineChips({ app, session, value, onChange }: Props & { value: string[]; onChange: (storylines: string[]) => void }) {
-  const { storylines } = useStore(session.editor.snapshot).settings;
+  const { storylines } = useStore(session.editor.settled).settings;
   const [menu, setMenu] = useState<Menu | null>(null);
   return (
     <div className="chips" role="group" aria-label="Storylines">

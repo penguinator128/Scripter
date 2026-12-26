@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { alwaysKey, checkKinds, findProblems, type Fix, onceKey, type Problem, worthShowing } from '../../shared/checks';
 import type { App } from '../app';
 import { nameSpeaker } from '../editor/cleanup-commands';
@@ -6,20 +6,20 @@ import { applyFix, ignore } from '../editor/line-commands';
 import { spellingProblems } from '../editor/plugins/spelling';
 import type { Session } from '../session';
 import { openShot } from '../shots';
-import { useStore } from '../store';
+import { useLater, useStore } from '../store';
 import { keepFocus, tip, useOneEnter } from './controls';
 import { PopupMenu } from './PopupMenu';
 
 /** Everything the checks have noticed, without what you've ignored or turned off. */
 export function useProblems(app: App, { editor }: Session): Problem[] {
-  const { doc, scenes, settings } = useDeferredValue(useStore(editor.snapshot));
+  const { doc, scenes, settings } = useLater(editor.settled);
   useStore(app.preferences);
   return worthShowing([...findProblems(doc, scenes), ...spellingProblems(editor.state)], settings.ignored, app.checksOff);
 }
 
 /** What the checks have noticed about one line. */
 export function useLineProblems(app: App, { editor }: Session, id: string): Problem[] {
-  const { doc, scenes, settings } = useDeferredValue(useStore(editor.snapshot));
+  const { doc, scenes, settings } = useLater(editor.settled);
   useStore(app.preferences);
   const found = findProblems(doc, scenes).filter(({ line }) => line === id);
   return worthShowing([...found, ...spellingProblems(editor.state, id)], settings.ignored, app.checksOff);

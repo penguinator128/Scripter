@@ -32,7 +32,7 @@ function useNaming({ toName }: Session, id: string): string {
 
 export function BeatSection({ app, session, beat }: PartProps & { beat: BeatNow }) {
   const { editor } = session;
-  const { scenes, layout, settings } = useStore(editor.snapshot);
+  const { scenes, layout, settings } = useStore(editor.settled);
   const goalId = useId();
   const { id, title, text, scene } = beat;
   const change = (part: Parameters<typeof changeBeat>[2]) => void editor.apply(changeBeat(editor.state, id, part));
@@ -78,7 +78,7 @@ export function BeatSection({ app, session, beat }: PartProps & { beat: BeatNow 
 
 /** Scenes and beats, in the order of the story. Each one takes you there. */
 function Steps({ app, session, steps, none }: PartProps & { steps: Step[]; none: string }) {
-  const { scenes, beats } = knownIn(useStore(session.editor.snapshot));
+  const { scenes, beats } = knownIn(useStore(session.editor.settled));
   if (steps.length === 0) return <p className="quiet">{none}</p>;
   return (
     <ol className="jump-list">
@@ -103,11 +103,11 @@ function Steps({ app, session, steps, none }: PartProps & { steps: Step[]; none:
   );
 }
 
-export const useActs = ({ editor }: Session): Act[] => useStore(editor.snapshot).settings.plan.filter((item) => item.kind === 'act');
+export const useActs = ({ editor }: Session): Act[] => useStore(editor.settled).settings.plan.filter((item) => item.kind === 'act');
 
 export function ActSection({ app, session, act }: PartProps & { act: Act }) {
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const { settings, layout } = snapshot;
   const { story } = knownIn(snapshot);
   const index = useActs(session).findIndex(({ id }) => id === act.id);
@@ -138,7 +138,7 @@ export function ActSection({ app, session, act }: PartProps & { act: Act }) {
 
 export function StorylineSection({ app, session, storyline, index }: PartProps & { storyline: Storyline; index: number }) {
   const { editor } = session;
-  useStore(editor.snapshot);
+  useStore(editor.settled);
   const isFollowed = useFollowed(session)?.id === storyline.id;
   const steps = stepsIn(session, storyline.id);
   const name = storylineName(storyline, index);

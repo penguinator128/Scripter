@@ -15,7 +15,7 @@ const gathered = new WeakMap<ScriptSnapshot['doc'], GatheredItem[]>();
 
 /** The film's elements, with everywhere this script needs them. They're put together once, however many panels ask. */
 export function useItems({ editor }: Session) {
-  const { doc, scenes, settings } = useStore(editor.snapshot);
+  const { doc, scenes, settings } = useStore(editor.settled);
   const items = gathered.get(doc) ?? gatherItems(doc, scenes, settings);
   gathered.set(doc, items);
   return { items, scenes, settings, categories: settings.itemCategories };
@@ -66,7 +66,7 @@ export function StatusSelect(props: { label: string; value: ItemStatus | ''; onC
 /** Puts something on the list by its name, without it needing to be in the script. */
 export function AddItem({ app, session, scene, onAdd }: { app: App; session: Session; scene?: string; onAdd?: (category: string) => void }) {
   const { editor } = session;
-  const { items, itemCategories } = useStore(editor.snapshot).settings;
+  const { items, itemCategories } = useStore(editor.settled).settings;
   const { addTo } = useStore(session.itemView);
   const [name, setName] = useState('');
   const press = useOneEnter();

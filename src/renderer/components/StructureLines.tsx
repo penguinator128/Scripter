@@ -10,7 +10,7 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { keepFocus } from './controls';
 import { formatCount } from './format';
-import { lineElement } from './page-parts';
+import { isMoved, lineElement, useKeepBeside } from './page-parts';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 import { useFollowed } from './storyline-parts';
 
@@ -21,7 +21,7 @@ type Ends = { from: Place; to: Place };
 
 /** Everything there is to draw beside the page, and how wide that makes it. Null when there's nothing planned. */
 export function useStructure({ editor }: Session) {
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const { plan, storylines } = snapshot.settings;
   const { story, beats: beatById, scenes: sceneById } = knownIn(snapshot);
   const { rows, acts, beats, lanes } = structureOf(
@@ -44,7 +44,7 @@ export function useStructure({ editor }: Session) {
  */
 export function StructureLines({ app, session, structure }: { app: App; session: Session; structure: NonNullable<ReturnType<typeof useStructure>> }) {
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const inspected = useStore(session.inspected);
   const followed = useFollowed(session);
   const root = useRef<HTMLDivElement>(null);
@@ -69,26 +69,29 @@ export function StructureLines({ app, session, structure }: { app: App; session:
     if (!around || editor.view.isDestroyed) return;
     const { scenes, rows } = latest.current;
     const { top: pageTop } = around.getBoundingClientRect();
-    const tops = scenes.map(({ id, from }) => (lineElement(editor.view, id, from)?.getBoundingClientRect().top ?? pageTop) - pageTop);
     const words = [...editor.view.dom.children].findLast((one) => one.matches('.line, .dual, .omitted'));
-    tops.push((words?.getBoundingClientRect().bottom ?? pageTop) - pageTop);
+    let top = (words?.getBoundingClientRect().bottom ?? pageTop) - pageTop;
+    const tops = [top];
+    for (const { id } of scenes.toReversed()) {
+      // A scene you've only just taken out starts where the next one does.
+      const line = lineElement(editor.view, id);
+      if (line) top = line.getBoundingClientRect().top - pageTop;
+      tops.push(top);
+    }
+    tops.reverse();
     // Small rows go above the scene they're before, or under the end of the script.
     const down = ({ at, row }: Place) => ({ pixels: tops[at] ?? 0, small: at === scenes.length ? row : row - (rows[at] ?? 0) });
-    around.querySelectorAll<HTMLElement>('[data-beside]').forEach(({ style }, index) => {
+    around.querySelectorAll<HTMLElement>('[data-beside]').forEach((bar, index) => {
       const place = ends.current[index];
       if (!place) return;
       const [from, to] = [down(place.from), down(place.to)];
-      style.top = `calc(${from.pixels}px + ${from.small} * var(--small-row))`;
-      style.height = `calc(${to.pixels - from.pixels}px + ${to.small - from.small} * var(--small-row) - 3px)`;
+      const top = `calc(${from.pixels.toFixed(2)}px + ${from.small} * var(--small-row))`;
+      const height = `calc(${(to.pixels - from.pixels).toFixed(2)}px + ${to.small - from.small} * var(--small-row) - 3px)`;
+      if (isMoved(bar, `${top} ${height}`)) Object.assign(bar.style, { top, height });
     });
   }, [editor]);
   useLayoutEffect(position);
-  useEffect(() => {
-    // Zooming, or a font arriving, moves the words without changing any of them.
-    const watcher = new ResizeObserver(position);
-    watcher.observe(editor.view.dom);
-    return () => watcher.disconnect();
-  }, [editor, position]);
+  useKeepBeside(editor, position);
 
   // A beat that isn't written yet has its place in the script too.
   const stepToShow = useStore(session.stepToShow);

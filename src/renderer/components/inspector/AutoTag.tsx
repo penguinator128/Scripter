@@ -1,4 +1,4 @@
-import { useDeferredValue, useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { formatCount } from '../../../shared/count';
 import type { Scene } from '../../../shared/script/scenes';
 import { findThings, isLeftOut, leaveOut, type Thing } from '../../../shared/script/things';
@@ -7,7 +7,7 @@ import { ignore } from '../../editor/line-commands';
 import type { ScriptSnapshot } from '../../editor/script-editor';
 import { tagThings } from '../../editor/tag-commands';
 import type { Session } from '../../session';
-import { useStore } from '../../store';
+import { useLater, useStore } from '../../store';
 import { tip } from '../controls';
 import { Icon } from '../Icon';
 import { Dot } from '../item-parts';
@@ -25,7 +25,7 @@ function thingsIn({ doc, scenes, settings }: ScriptSnapshot): Thing[] {
 }
 
 /** The same, kept up to date as you write. It lets your typing go first. */
-const useThings = ({ editor }: Session) => thingsIn(useDeferredValue(useStore(editor.snapshot)));
+const useThings = ({ editor }: Session) => thingsIn(useLater(editor.settled));
 
 const placesOf = (things: Thing[]) => things.reduce((total, { places }) => total + places.length, 0);
 
@@ -59,7 +59,7 @@ function Summary({ app, session, things }: PartProps & { things: Thing[] }) {
 }
 
 /** What there is to tag, in a few words. The list has a page of its own. */
-export function AutoTagSection({ app, session }: PartProps) {
+export const AutoTagSection = memo(function AutoTagSection({ app, session }: PartProps) {
   const things = useThings(session);
   return (
     <Section app={app} name="auto-tag" title="Auto Tag">
@@ -74,7 +74,7 @@ export function AutoTagSection({ app, session }: PartProps) {
       )}
     </Section>
   );
-}
+});
 
 /** Enough of a category to see what's there, without making the list endless. */
 const most = 10;
@@ -82,7 +82,7 @@ const most = 10;
 /** Everything there is to tag, by category, to tag or leave out one at a time or all together. */
 export function AutoTagList({ app, session }: PartProps) {
   const { editor } = session;
-  const { itemCategories, ignored } = useStore(editor.snapshot).settings;
+  const { itemCategories, ignored } = useStore(editor.settled).settings;
   const things = useThings(session);
   const left = ignored.filter(isLeftOut).length;
   const groups = [
@@ -140,7 +140,7 @@ function Group({ app, session, name, colour, things }: PartProps & { name: strin
 
 function Row({ app, session, thing }: PartProps & { thing: Thing }) {
   const { editor } = session;
-  const { itemCategories } = useStore(editor.snapshot).settings;
+  const { itemCategories } = useStore(editor.settled).settings;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const next = useRef(0);
   const { key, name, category, item, places } = thing;

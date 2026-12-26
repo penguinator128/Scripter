@@ -18,7 +18,7 @@ import { TextBox } from './TextBox';
 /** Your notes: a box for the scene you're in, every sticky note, and every note line in the script. */
 export function NotesPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { doc, scene, scenes } = useStore(editor.snapshot);
+  const { doc, scene, scenes } = useStore(editor.settled);
   const notes = useMemo(() => {
     const found: { id: string; text: string; number: string | undefined }[] = [];
     eachLine(doc, (line, pos) => {
@@ -62,7 +62,7 @@ export function NotesPanel({ app, session }: { app: App; session: Session }) {
 
 /** Every sticky note beside the script, in order. Clicking one goes to it. */
 function StickyList({ app, session }: { app: App; session: Session }) {
-  const { doc, scenes, settings } = useStore(session.editor.snapshot);
+  const { doc, scenes, settings } = useStore(session.editor.settled);
   const { showNotes, showDoneNotes } = useStore(app.preferences);
   const inspected = useStore(session.inspected);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Item } from '../../../shared/film/items';
 import type { Scene } from '../../../shared/script/scenes';
 import { type GatheredItem, mentionsOf } from '../../../shared/script/tags';
@@ -14,7 +15,7 @@ import { SceneChips } from './PeopleSections';
 import { Section } from './Section';
 
 /** Everything about one thing the film needs. It's the same one as in the Elements list. */
-export function ItemSection({ app, session, item }: PartProps & { item: GatheredItem }) {
+export const ItemSection = memo(function ItemSection({ app, session, item }: PartProps & { item: GatheredItem }) {
   const { editor } = session;
   const { items, scenes, settings, categories } = useItems(session);
   const { doc } = editor;
@@ -119,7 +120,7 @@ export function ItemSection({ app, session, item }: PartProps & { item: Gathered
       </div>
     </Section>
   );
-}
+});
 
 function SceneMenu(props: { label: string; first: string; scenes: Scene[]; onChoose: (id: string) => void }) {
   const { label, first, scenes, onChoose } = props;

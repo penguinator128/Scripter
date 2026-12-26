@@ -10,7 +10,7 @@ import { settingsOf } from '../../shared/script/schema';
 import type { App } from '../app';
 import { bringBack, bringBackScene, moveBack } from '../editor/compare-commands';
 import type { Session } from '../session';
-import { useSettled, useStore } from '../store';
+import { useLater, useStore } from '../store';
 import { CommandButton, tip } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
@@ -24,7 +24,7 @@ type Draft = { kind: 'script'; doc: Node; isFromPdf: boolean } | { kind: 'proble
 /** One of the two drafts. The script you're writing is followed, once you pause. Null while it's being read. */
 function useDraft({ app, session }: Props, sight: Sight | null): Draft | null {
   const isOpen = sight?.kind === 'script' && sight.id === session.script;
-  const written = useSettled(useStore(session.editor.snapshot).doc);
+  const written = useLater(session.editor.settled).doc;
   const [found, setFound] = useState<{ key: string; draft: Draft } | null>(null);
   const key = sight ? sightKey(sight) : '';
   useEffect(() => {

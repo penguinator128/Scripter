@@ -13,7 +13,7 @@ import { Dialog } from './Dialog';
 export function BoardOrderDialog(props: { app: App; session: Session; board: Board; onClose: () => void }) {
   const { app, session, board, onClose } = props;
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const { story, beats, scenes } = knownIn(snapshot);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const { order, questions } = useMemo(() => {

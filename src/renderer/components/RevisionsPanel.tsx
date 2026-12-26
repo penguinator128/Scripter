@@ -15,7 +15,7 @@ const nameOf = (colour: string) => colour[0]!.toUpperCase() + colour.slice(1);
 /** New versions of the script, each with a colour, and every line that changed in them. */
 export function RevisionsPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { doc, settings } = useStore(editor.snapshot);
+  const { doc, settings } = useStore(editor.settled);
   const index = useStore(session.index);
   const { revisions, markChanges, colourPages } = settings;
   // Newest first, with the draft from before any revisions at the end.

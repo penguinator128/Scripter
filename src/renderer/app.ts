@@ -229,6 +229,10 @@ export class App {
     });
     // Films can change while you're somewhere else, such as in another tab or in the folder itself.
     window.addEventListener('focus', () => !this.session.value && !this.#isOpening && void this.refreshHome());
+    // While you're typing, some of the window waits for you to pause. Going to use it brings it up to date first.
+    for (const kind of ['pointerdown', 'focusin', 'dragenter']) {
+      window.addEventListener(kind, () => this.session.value?.editor.settle(), true);
+    }
     watchFields();
     // The browser's own menu has an Undo too, and it doesn't know what belongs to what.
     document.addEventListener('beforeinput', (event) => {
@@ -1280,6 +1284,7 @@ export class App {
 
     const session = this.session.value;
     if (!session || this.dialog.value) return;
+    session.editor.settle();
     if (this.view.value === 'film' && !onFilmPage.has(command)) {
       if (!command.startsWith('panel-')) return;
       // Its place is beside the script, so that's where it opens.

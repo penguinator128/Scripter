@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model';
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 import { type CleanType, cleanTypes, type Finding } from '../../../shared/cleanup/rules';
 import { isSpoken, readAround, titleKey } from '../../../shared/cleanup/cleanup';
 import { readShot } from '../../../shared/cleanup/shot-words';
@@ -9,7 +9,7 @@ import { findNode } from '../../../shared/script/scenes';
 import { lineOf, textOf } from '../../../shared/script/schema';
 import { directionMove, ignore, markShot, setLine, settleLine, sortLine, switchDirection } from '../../editor/line-commands';
 import type { Session } from '../../session';
-import { useStore } from '../../store';
+import { useLater, useStore } from '../../store';
 import { typeName } from '../CleanupDialog';
 import { keepFocus } from '../controls';
 import { ProblemRow, useLineProblems } from '../ProblemRow';
@@ -108,7 +108,7 @@ const capitalise = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 function Guess({ session, line }: { session: Session; line: Node }) {
   const { editor } = session;
   // It can wait a moment while you're typing.
-  const doc = useDeferredValue(useStore(editor.snapshot).doc);
+  const doc = useLater(editor.settled).doc;
   const { id, type, vo, original } = lineOf(line);
   const finding = useMemo(() => (findNode(doc, id) ? readAround(doc, id)?.result.finding : undefined), [doc, id]);
   const choice = choiceFor(type, vo);

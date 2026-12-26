@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { castOf } from '../../../shared/script/cast';
 import { formatEighths } from '../../../shared/script/layout';
 import { parseHeading, type Scene } from '../../../shared/script/scenes';
@@ -18,9 +18,9 @@ import { SceneItems } from './ItemSection';
 import { PersonChips } from './PeopleSections';
 import { Facts, Section } from './Section';
 
-export function SceneSection({ app, session, scene }: PartProps & { scene: Scene }) {
+export const SceneSection = memo(function SceneSection({ app, session, scene }: PartProps & { scene: Scene }) {
   const { editor } = session;
-  const { layout } = useStore(editor.snapshot);
+  const { layout } = useStore(editor.settled);
   const { settings, scenes, cast } = useCast(session);
   const { shots } = useShots({ app, session });
   const { info } = scene;
@@ -125,4 +125,4 @@ export function SceneSection({ app, session, scene }: PartProps & { scene: Scene
       )}
     </Section>
   );
-}
+});

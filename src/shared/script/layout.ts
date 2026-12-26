@@ -440,7 +440,7 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     ),
     stacked,
     pageAt,
-    rowsOn: (page) => drawPage(pages[page - 1]!, paper, settings),
+    rowsOn: (page) => rowsOnPage(pages[page - 1]!, paper, settings),
     rowAt: (pos) => {
       const page = pageAt(pos);
       const { pieces, speaker } = pages[page - 1]!;
@@ -608,6 +608,37 @@ export function continuedCue(speaker: string, paper: PaperSize): string {
 const plain = (text: string): Span => ({ text, bold: false, italic: false, underline: false });
 
 type Printed = Pick<ScriptSettings, 'sceneNumbers' | 'boldHeadings'>;
+
+interface DrawnPage {
+  page: PageContents;
+  paper: PaperSize;
+  settings: Printed;
+  rows: Row[];
+}
+
+/** What each page had on it last time, by the first thing on it. While you type, nearly all of them are the same. */
+const drawnPages = new WeakMap<Node, DrawnPage>();
+
+function rowsOnPage(page: PageContents, paper: PaperSize, { sceneNumbers, boldHeadings }: Printed): Row[] {
+  const first = page.pieces[0]?.block.node;
+  const drawn = first && drawnPages.get(first);
+  if (drawn?.paper === paper && drawn.settings.sceneNumbers === sceneNumbers && drawn.settings.boldHeadings === boldHeadings && isSamePage(drawn.page, page)) {
+    return drawn.rows;
+  }
+  const settings = { sceneNumbers, boldHeadings };
+  const rows = drawPage(page, paper, settings);
+  if (first) drawnPages.set(first, { page, paper, settings, rows });
+  return rows;
+}
+
+const isSamePage = (one: PageContents, other: PageContents): boolean =>
+  one.speaker === other.speaker &&
+  one.moreRow === other.moreRow &&
+  one.pieces.length === other.pieces.length &&
+  one.pieces.every(({ block, from, to, y }, index) => {
+    const piece = other.pieces[index]!;
+    return block.node === piece.block.node && block.sceneNumber === piece.block.sceneNumber && from === piece.from && to === piece.to && y === piece.y;
+  });
 
 function drawPage(page: PageContents, paper: PaperSize, { sceneNumbers, boldHeadings }: Printed): Row[] {
   const rows: Row[] = [];

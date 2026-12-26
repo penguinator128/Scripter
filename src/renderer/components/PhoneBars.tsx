@@ -4,7 +4,7 @@ import { elementChoices } from '../../shared/script/elements';
 import type { App } from '../app';
 import { covered, isKeyboardUp } from '../device';
 import type { Session } from '../session';
-import { useStore } from '../store';
+import { usePart, useStore } from '../store';
 import { iconFor, isTool } from '../tools';
 import { CommandButton, keepFocus } from './controls';
 import { ExportPanel } from './DockView';
@@ -107,7 +107,7 @@ function useIsInScript({ editor }: Session): boolean {
 /** Just above the on-screen keyboard: what kind of line this is, then the top bar you've chosen, in a row that slides. */
 function PhoneTools({ app, session }: Props) {
   const { topBar } = useStore(app.preferences);
-  const { element } = useStore(session.editor.snapshot);
+  const element = usePart(session.editor.snapshot, (now) => now.element);
   return (
     <div className="phone-tools" role="toolbar" aria-label="Tools">
       <button className="tool with-text" aria-haspopup="menu" aria-label="Line type" onMouseDown={keepFocus} onClick={() => app.run('choose-element', 'button')}>

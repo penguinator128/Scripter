@@ -6,8 +6,9 @@ import type { Box } from '../../shared/board/routes';
 import type { Point } from '../../shared/film/people';
 import { type DrawnArrow, type PlacedNote, routeArrows, settle, spreadOut } from '../../shared/script/arrow-routes';
 import { arrowShapes } from '../../shared/script/arrow-shapes';
+import { papers } from '../../shared/script/layout';
 import {
-  type Arrow, leastSticky, leftGap, type ListedSticky, listStickies, overlap, type Sticky, stickyName,
+  type Arrow, arrowPlaces, leastSticky, leftGap, type ListedSticky, listStickies, overlap, type Sticky, stickyName,
 } from '../../shared/script/stickies';
 import type { App } from '../app';
 import { placeSticky, type Pointed } from '../editor/sticky-commands';
@@ -21,7 +22,7 @@ import { keepFocus, tip } from './controls';
 import { followPointer } from './follow-pointer';
 import { Icon } from './Icon';
 import { aimAt, onPage, type Ruler, rulerOn, targetOn } from './page-ruler';
-import { lineElement } from './page-parts';
+import { isMoved, lineElement, useKeepBeside } from './page-parts';
 import { usePassedOn } from './passed-on';
 import { type MenuChoice, PopupMenu } from './PopupMenu';
 import { StickySwatches } from './sticky-parts';
@@ -71,7 +72,7 @@ interface Hands {
 
 /** The notes you can see now. */
 export function useStickies(app: App, session: Session): ListedSticky[] {
-  const { doc, scenes, settings } = useStore(session.editor.snapshot);
+  const { doc, scenes, settings } = useStore(session.editor.settled);
   const { showDoneNotes } = useStore(app.preferences);
   return useMemo(
     () => listStickies(doc, scenes, settings.stickies).filter(({ sticky }) => showDoneNotes || !sticky.isDone),
@@ -98,7 +99,7 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
   strip: string | undefined;
 }) {
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const { settings } = useStore(editor.settled);
   const inspected = useStore(session.inspected);
   const writing = useStore(session.stickyWriting);
   const toShow = useStore(session.stickyToShow);
@@ -111,7 +112,7 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
   const [holding, setHolding] = useState<Held['kind'] | null>(null);
   const [pointedAt, setPointedAt] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; choices: MenuChoice[] } | null>(null);
-  const { paper } = snapshot.layout;
+  const paper = papers[settings.paper];
   const picked = inspected.kind === 'sticky' ? inspected.id : null;
   const latest = useRef({ notes, paper, hasGaps });
   latest.current = { notes, paper, hasGaps };
@@ -129,9 +130,11 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
     }
     shown.current = placed;
     const cards = new Map([...around.querySelectorAll<HTMLElement>('.sticky')].map((card) => [card.dataset.note!, card]));
-    for (const { id, x, y } of placed) {
-      cards.get(id)?.style.setProperty('--x', x.toFixed(2));
-      cards.get(id)?.style.setProperty('--y', y.toFixed(2));
+    for (const { id, ...note } of placed) {
+      const [card, x, y] = [cards.get(id), note.x.toFixed(2), note.y.toFixed(2)];
+      if (!card || !isMoved(card, `${x} ${y}`)) continue;
+      card.style.setProperty('--x', x);
+      card.style.setProperty('--y', y);
     }
     const arrows = new Map(routeArrows(placed, paper).map((arrow) => [arrow.id, arrow]));
     for (const group of around.querySelectorAll<SVGGElement>('.arrow[data-arrow]')) {
@@ -172,17 +175,20 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
     const now = ruler();
     // A page that isn't on screen yet has no size to measure by. This runs again as soon as it has.
     if (now.pt === 0) return;
+    // Its words can have moved since the arrow was last drawn.
+    const places = arrowPlaces(editor.doc);
     const strip = (around.parentElement!.querySelector<HTMLElement>('.structure')?.offsetWidth ?? 0) / now.pt;
     const cards = new Map([...around.querySelectorAll<HTMLElement>('.sticky')].map((card) => [card.dataset.note!, card]));
-    const placed = notes.map(({ sticky, pos, arrows }): PlacedNote => {
+    const placed = notes.map(({ sticky, arrows }): PlacedNote => {
       const { id, line, side, away, width, down } = sticky;
-      const top = lineElement(view, line, pos)?.getBoundingClientRect().top;
+      const top = lineElement(view, line)?.getBoundingClientRect().top;
       return {
         id, side, width,
         x: side === 'right' ? paper.width + away : -strip - away - width,
         y: Math.max(0, (top === undefined ? 0 : onPage(now, 0, top).y) + down),
         height: (cards.get(id)?.getBoundingClientRect().height ?? 0) / now.pt,
-        arrows: arrows.flatMap(({ arrow, place }) => {
+        arrows: arrows.flatMap(({ arrow }) => {
+          const place = places.get(arrow.id);
           const target = place && targetOn(editor, now, { ...place, kind: arrow.kind }, hasGaps);
           return target ? [{ id: arrow.id, target }] : [];
         }),
@@ -197,15 +203,22 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
     if (bar) bar.classList.toggle('below', above < bar.getBoundingClientRect().height + 12);
   }, [editor, ruler, draw]);
 
-  useLayoutEffect(position, [position, snapshot.layout, notes, hasGaps, strip, picked, writing, holding]);
+  useLayoutEffect(position, [position, paper, notes, hasGaps, strip, picked, writing, holding]);
+  useKeepBeside(editor, position);
+  useLayoutEffect(() => {
+    if (!holding) return;
+    // Everything on the desk shows that you're holding something, wherever the pointer goes.
+    const { dataset } = root.current!.closest<HTMLElement>('.desk')!;
+    dataset.holding = holding;
+    return () => void delete dataset.holding;
+  }, [holding]);
   const everyNote = notes.map(({ sticky }) => sticky.id).join(' ');
   useEffect(() => {
-    // Zooming, a font arriving or a note growing as you write in it moves things without the script changing.
+    // A note grows as you write in it.
     const watcher = new ResizeObserver(position);
-    watcher.observe(editor.view.dom);
     for (const card of root.current!.querySelectorAll('.sticky')) watcher.observe(card);
     return () => watcher.disconnect();
-  }, [editor, position, everyNote]);
+  }, [position, everyNote]);
 
   useEffect(() => {
     if (!toShow) return;
@@ -429,7 +442,7 @@ export function StickyNotes({ app, session, notes, hasGaps, strip }: {
   };
 
   return (
-    <div ref={root} className="stickies" data-holding={holding ?? undefined}>
+    <div ref={root} className="stickies">
       <div className="note-edge" />
       <svg className="arrows" viewBox="0 0 1 1" aria-hidden="true">
         {notes.map(({ sticky, arrows }) =>
@@ -505,11 +518,14 @@ const ArrowParts = () => (
 );
 
 function drawArrow(group: SVGGElement, arrow: Pick<DrawnArrow, 'points' | 'boxes' | 'brackets'> | undefined): void {
+  const { round, bracket, line, head } = arrow ? arrowShapes(arrow) : { round: '', bracket: '', line: '', head: '' };
+  const shapes = [round, bracket, line, head];
+  // It has handles to drag while its note's picked.
+  if (!isMoved(group, [group.childElementCount, ...shapes].join())) return;
   group.style.display = arrow ? '' : 'none';
   if (!arrow) return;
   const { points, brackets } = arrow;
-  const { round, bracket, line, head } = arrowShapes(arrow);
-  group.querySelectorAll('path').forEach((path, index) => path.setAttribute('d', [round, bracket, line, head][index]!));
+  group.querySelectorAll('path').forEach((path, index) => path.setAttribute('d', shapes[index]!));
   const tip = points.at(-1);
   const handle = group.querySelector('.arrow-tip');
   if (tip && handle) {

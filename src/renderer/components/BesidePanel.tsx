@@ -1,10 +1,10 @@
 import type { Node } from 'prosemirror-model';
-import { type ComponentType, Fragment, type PointerEvent, useDeferredValue, useEffect, useRef, useState } from 'react';
+import { type ComponentType, Fragment, type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { Sight } from '../../shared/film/film';
 import { byAge, type SightGroup, sightKey, sightName } from '../../shared/film/sights';
 import type { App } from '../app';
 import type { Session } from '../session';
-import { useStore } from '../store';
+import { useLater, useStore } from '../store';
 import { CommandButton, tip } from './controls';
 import { Icon } from './Icon';
 import { ReadingPage } from './ReadingPage';
@@ -161,8 +161,8 @@ function Side(props: Props & {
 
 /** The script you're writing, seen twice, so you can look back at an earlier page. */
 function OpenScript({ app, session, label }: Props & { label: string }) {
-  const { doc } = useStore(session.editor.snapshot);
-  return <ReadingPage app={app} doc={useDeferredValue(doc)} label={label} />;
+  const { doc } = useLater(session.editor.settled);
+  return <ReadingPage app={app} doc={doc} label={label} />;
 }
 
 type Found =

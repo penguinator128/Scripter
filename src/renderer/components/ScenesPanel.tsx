@@ -7,7 +7,7 @@ import { type LabelColour, labelColours, statuses } from '../../shared/script/sc
 import type { App } from '../app';
 import { moveScene } from '../editor/scene-commands';
 import type { Session } from '../session';
-import { useStore } from '../store';
+import { usePart, useStore } from '../store';
 import { CommandButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
@@ -23,7 +23,9 @@ const capitalise = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 export function ScenesPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { scenes, scene: current, layout, settings } = useStore(editor.snapshot);
+  const { scenes, layout, settings } = useStore(editor.settled);
+  const here = usePart(editor.snapshot, ({ scene }) => scene?.id);
+  const current = scenes.find(({ id }) => id === here);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Filters | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);

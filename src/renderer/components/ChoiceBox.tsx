@@ -28,6 +28,9 @@ export function ChoiceBox(props: {
   const id = useId();
   const [isWriting, setWriting] = useState(false);
   const isCancelled = useRef(false);
+  // A table can have thousands of these, so the choices wait until you're about to open one.
+  const [isNear, setNear] = useState(!isCell);
+  const comeNear = () => setNear(true);
 
   const known = choices.find((one) => isSame(one.value, value));
   const names = !isCell && <label htmlFor={id}>{label}</label>;
@@ -68,6 +71,9 @@ export function ChoiceBox(props: {
       id={id}
       aria-label={isCell ? label : undefined}
       value={known?.value ?? value}
+      onPointerEnter={comeNear}
+      onPointerDown={comeNear}
+      onFocus={comeNear}
       onChange={({ target }) => {
         isCancelled.current = false;
         if (target.value === custom) setWriting(true);
@@ -76,12 +82,12 @@ export function ChoiceBox(props: {
     >
       {!isNeeded && <option value="">{isCell ? '' : '–'}</option>}
       {!known && value && <option value={value}>{shown}</option>}
-      {choices.map(({ value, name, text }) => (
+      {(isNear ? choices : known ? [known] : []).map(({ value, name, text }) => (
         <option key={value} value={value}>
           {text ?? (name ? `${value} – ${name}` : value)}
         </option>
       ))}
-      <option value={custom}>Custom…</option>
+      {isNear && <option value={custom}>Custom…</option>}
     </select>
   );
   if (!isCell) {

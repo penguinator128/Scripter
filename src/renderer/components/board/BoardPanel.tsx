@@ -17,7 +17,7 @@ import { BoardCanvas } from './BoardCanvas';
 /** Your boards, one at a time. The one for beats can be a list as well. */
 export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { boards: saved } = useStore(editor.snapshot).settings;
+  const { boards: saved } = useStore(editor.settled).settings;
   const view = useStore(session.boardView);
   const boardId = useStore(session.board);
   const [search, setSearch] = useState('');

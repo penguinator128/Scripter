@@ -7,7 +7,7 @@ import { linesBetween, moveEnds } from '../editor/shot-commands';
 import type { Session } from '../session';
 import { changeShotList, isDraggingWords, linkDragged, openShot, shotMenu, shotName } from '../shots';
 import { formatCount } from './format';
-import { lineElement, scrollNear } from './page-parts';
+import { isMoved, lineElement, scrollNear, useKeepBeside } from './page-parts';
 import { PopupMenu } from './PopupMenu';
 import { shotDrag, useShots } from './shot-parts';
 
@@ -15,8 +15,8 @@ import { shotDrag, useShots } from './shot-parts';
 const room = 52;
 const widest = 13;
 
-/** Which lines a marker's beside, and where those start in the script when that's known. */
-type Ends = Pick<Place, 'first' | 'last'> & Partial<Pick<Place, 'from' | 'lastFrom'>>;
+/** Which lines a marker's beside. */
+type Ends = Pick<Place, 'first' | 'last'>;
 
 interface Mark {
   shot: Shot;
@@ -78,27 +78,20 @@ export function ShotMarks({ app, session }: { app: App; session: Session }) {
     const around = root.current;
     if (!around || editor.view.isDestroyed) return;
     const { top: pageTop } = around.getBoundingClientRect();
-    const rects = ends.current.map(({ first, last, from, lastFrom }) => {
-      const [start, end] = [lineElement(editor.view, first, from), lineElement(editor.view, last, lastFrom)];
+    const rects = ends.current.map(({ first, last }) => {
+      const [start, end] = [lineElement(editor.view, first), lineElement(editor.view, last)];
       if (!start || !end) return null;
       const { top } = start.getBoundingClientRect();
       return { top: top - pageTop, height: end.getBoundingClientRect().bottom - top };
     });
-    around.querySelectorAll<HTMLElement>('[data-beside]').forEach(({ style }, index) => {
+    around.querySelectorAll<HTMLElement>('[data-beside]').forEach((mark, index) => {
       const rect = rects[index];
-      style.display = rect ? '' : 'none';
-      if (!rect) return;
-      style.top = `${rect.top}px`;
-      style.height = `${rect.height}px`;
+      const [top, height] = rect ? [rect.top, rect.height].map((size) => `${size.toFixed(2)}px`) : ['', ''];
+      if (isMoved(mark, `${top} ${height}`)) Object.assign(mark.style, { display: rect ? '' : 'none', top, height });
     });
   }, [editor]);
   useLayoutEffect(position);
-  useEffect(() => {
-    // Zooming, or a font arriving, moves the words without changing any of them.
-    const watcher = new ResizeObserver(position);
-    watcher.observe(editor.view.dom);
-    return () => watcher.disconnect();
-  }, [editor, position]);
+  useKeepBeside(editor, position);
 
   /** Looks up where every line is, once, as a drag starts. */
   const measure = useCallback(() => {

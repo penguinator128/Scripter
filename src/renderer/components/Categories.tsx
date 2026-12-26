@@ -86,7 +86,7 @@ export function CategoryList(props: {
 /** The open film's categories, changed as you go. */
 export function FilmCategories({ session }: { session: Session }) {
   const { editor } = session;
-  const { itemCategories } = useStore(editor.snapshot).settings;
+  const { itemCategories } = useStore(editor.settled).settings;
   return (
     <CategoryList
       categories={itemCategories}

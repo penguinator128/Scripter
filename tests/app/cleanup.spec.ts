@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { clickMenu, goToRowEnd, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
+import { chooseIn, clickMenu, goToRowEnd, linesOnPage, makeProject, press, savedScript, test } from '../helpers/app';
 import { lineTexts, script } from '../helpers/script';
 
 const rough = ['shot: quote, gold text on black', 'VO - I kept waiting for the knock.', 'note: maybe rain here', 'SAM: You came back.', 'VO - And then it came.'];
@@ -108,7 +108,7 @@ test('the shot list can be edited, and asks before taking changes from the scrip
   await expect(page.getByText('Update available')).toHaveCount(0);
   await expect(page.getByLabel('Notes, shot 1')).toHaveValue('Borrow a phone');
 
-  await page.getByLabel('Size, shot 2').selectOption('LS');
+  await chooseIn(page.getByLabel('Size, shot 2'), 'LS');
   await page.getByRole('button', { name: 'More for shot 2' }).click();
   await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   await expect(page.getByLabel('Description, shot 3')).toHaveValue('the gate');

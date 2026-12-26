@@ -1,11 +1,11 @@
-import { type ReactNode, useDeferredValue, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import type { StatGroup, StatName } from '../../../shared/stat-choices';
 import { formatEighths, pagesUsed } from '../../../shared/script/layout';
 import { count, type Scene, sceneName } from '../../../shared/script/scenes';
 import { type MeasuredScene, type ScriptStats, scriptStats } from '../../../shared/script/stats';
 import type { App } from '../../app';
 import type { Session } from '../../session';
-import { useStore } from '../../store';
+import { useLater } from '../../store';
 import { formatCount, formatRunningTime } from '../format';
 import { SceneChips } from '../inspector/PeopleSections';
 import { Facts, Section } from '../inspector/Section';
@@ -32,7 +32,7 @@ interface Props {
 
 /** Everything there is to count in the script that's open. */
 export function ScriptParts({ app, session, isOn, hasAny }: Props) {
-  const { doc, scenes, layout } = useDeferredValue(useStore(session.editor.snapshot));
+  const { doc, scenes, layout } = useLater(session.editor.settled);
   const stats = useMemo(() => scriptStats(doc, scenes, layout), [doc, scenes, layout]);
   const { words } = useMemo(() => count(doc), [doc]);
   const part = (group: StatGroup, title: string, inside: ReactNode) =>

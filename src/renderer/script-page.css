@@ -962,16 +962,16 @@
 }
 
 /* Nothing's in the way of what you're holding. */
-.stickies[data-holding] :is(.sticky, .arrow-tip, .arrow-end) {
+.desk[data-holding] :is(.sticky, .arrow-tip, .arrow-end) {
   pointer-events: none;
 }
-.stickies[data-holding='note'] .sticky.picked {
+.desk[data-holding='note'] .sticky.picked {
   opacity: 0.92;
 }
-.desk:has(> .pages > .page > .stickies:is([data-holding='arrow'], [data-holding='new'])) * {
+.desk:is([data-holding='arrow'], [data-holding='new']) * {
   cursor: crosshair;
 }
-.desk:has(> .pages > .page > .stickies[data-holding='note']) * {
+.desk[data-holding='note'] * {
   cursor: grabbing;
 }
 

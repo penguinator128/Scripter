@@ -109,9 +109,19 @@ export interface Pasted {
 
 type MarkName = 'bold' | 'italic' | 'underline';
 
+/** How long you stop typing for before the rest of the window catches up, in milliseconds. */
+const pause = 400;
+
 export class ScriptEditor {
   readonly view: EditorView;
   readonly snapshot: Store<ScriptSnapshot>;
+  /**
+   * The same, except that while you're typing it waits until you pause. It's for whatever takes a
+   * moment to work out in a long script. Every other change gets there straight away.
+   */
+  readonly settled: Store<ScriptSnapshot>;
+  #settling: ReturnType<typeof setTimeout> | undefined;
+  #isCommand = false;
   readonly #speller: Speller;
   readonly #typed = new TypedCount();
 
@@ -162,7 +172,10 @@ export class ScriptEditor {
         const next = this.view.state.apply(tr);
         this.view.updateState(next);
         this.snapshot.set(describe(next, this.snapshot.value));
-        if (tr.docChanged) options.onChange(this.#typed.look(doc, next.doc, isTyping(tr)));
+        const isTyped = isTyping(tr);
+        if (tr.docChanged && isTyped && !this.#isCommand) this.#settleSoon();
+        else if (tr.docChanged || this.#settling === undefined) this.settle();
+        if (tr.docChanged) options.onChange(this.#typed.look(doc, next.doc, isTyped));
       },
       handleTextInput: (view, from, to, text) => {
         if (typeElement(view, from, to, text, isAutomatic())) return true;
@@ -193,6 +206,29 @@ export class ScriptEditor {
       },
     });
     this.snapshot = new Store(describe(state, null));
+    this.settled = new Store(this.snapshot.value);
+  }
+
+  /** Brings everything that waits for a pause up to date. */
+  settle = (): void => {
+    clearTimeout(this.#settling);
+    this.#settling = undefined;
+    this.settled.set(this.snapshot.value);
+  };
+
+  #settleSoon(): void {
+    clearTimeout(this.#settling);
+    this.#settling = setTimeout(this.settle, pause);
+  }
+
+  /** Changes something that isn't the next letter you type. */
+  #command<Result>(act: () => Result): Result {
+    this.#isCommand = true;
+    try {
+      return act();
+    } finally {
+      this.#isCommand = false;
+    }
   }
 
   get state(): EditorState {
@@ -233,7 +269,7 @@ export class ScriptEditor {
 
   /** Applies a change to the script, as one step to undo. Null means there was nothing to do. */
   apply(change: Transaction | null): boolean {
-    if (change) dispatchAlone(this.view, change.docChanged ? tagLater(change) : change);
+    if (change) this.#command(() => dispatchAlone(this.view, change.docChanged ? tagLater(change) : change));
     return change !== null;
   }
 
@@ -245,7 +281,7 @@ export class ScriptEditor {
   }
 
   run(command: EditorCommand): boolean {
-    return command(this.view.state, (change) => dispatchAlone(this.view, change), this.view);
+    return this.#command(() => command(this.view.state, (change) => dispatchAlone(this.view, change), this.view));
   }
 
   /** Puts you back in the script. On a touch screen that waits until you tap, so the keyboard only comes up when you want it. */
@@ -425,6 +461,7 @@ export class ScriptEditor {
   }
 
   close(): void {
+    clearTimeout(this.#settling);
     this.#speller.stop();
     this.view.destroy();
   }

@@ -8,7 +8,7 @@ import { builtInWorkspaces } from '../../shared/workspaces';
 import { type App, zoomSteps } from '../app';
 import { device } from '../device';
 import type { Session } from '../session';
-import { useStore } from '../store';
+import { usePart, useStore } from '../store';
 import { iconFor, isTool, toolInfo, type ToolName } from '../tools';
 import { AllTools } from './AllTools';
 import { CommandButton, commandTip, keepFocus, tip } from './controls';
@@ -385,7 +385,7 @@ export function Tool({ app, session, name }: Props & { name: ToolName }) {
 }
 
 function ElementMenu({ app, session }: Props) {
-  const { element } = useStore(session.editor.snapshot);
+  const element = usePart(session.editor.snapshot, (now) => now.element);
   return (
     <select
       id="element-menu"

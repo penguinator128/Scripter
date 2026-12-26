@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, memo } from 'react';
 import { isOwnColumn, type ShotColumn, shotColours, shotFields } from '../../../shared/script/shot-list';
 import { colourShot, placeShot, type Shot, tickShot } from '../../../shared/script/shots';
 import { moveEnds } from '../../editor/shot-commands';
@@ -13,7 +13,7 @@ import { Section } from './Section';
 const apart: ShotColumn[] = ['description', 'dialogue', 'notes', 'frame', 'image'];
 
 /** Every detail of one shot. It's the same shot as in the shot list and storyboard, so changing one changes them all. */
-export function ShotSection({ app, session, shot }: PartProps & { shot: Shot }) {
+export const ShotSection = memo(function ShotSection({ app, session, shot }: PartProps & { shot: Shot }) {
   const { columns, choices, scenes } = useShots({ app, session });
   const { id, cells, number, isDone, colour } = shot;
   const box = (key: ShotColumn, rows?: number) => (
@@ -85,7 +85,7 @@ export function ShotSection({ app, session, shot }: PartProps & { shot: Shot }) 
       </div>
     </Section>
   );
-}
+});
 
 /** Which lines it's beside. The buttons do the same as dragging either end of its marker. */
 function ShotPlace({ app, session, shot }: PartProps & { shot: Shot }) {

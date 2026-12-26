@@ -1,9 +1,9 @@
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 import { formatEighths, pagesUsed } from '../../../shared/script/layout';
 import { count, type Scene } from '../../../shared/script/scenes';
 import { statuses } from '../../../shared/script/schema';
 import { track } from '../../../shared/script/tracker';
-import { useStore } from '../../store';
+import { useLater } from '../../store';
 import { formatCount, formatRunningTime } from '../format';
 import { useProblems } from '../ProblemRow';
 import { useShots } from '../shot-parts';
@@ -15,7 +15,7 @@ const mostRoles = 5;
 
 /** The whole script at a glance, for when you haven't clicked anything in particular. */
 export function Overview({ app, session }: PartProps) {
-  const { doc, scenes, layout } = useDeferredValue(useStore(session.editor.snapshot));
+  const { doc, scenes, layout } = useLater(session.editor.settled);
   const { shots } = useShots({ app, session });
   const problems = useProblems(app, session);
   const { characters, locations } = useMemo(() => track(doc, scenes), [doc, scenes]);

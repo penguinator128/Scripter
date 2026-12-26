@@ -16,7 +16,7 @@ import type { MenuChoice } from './PopupMenu';
 
 /** Everyone in the film and everywhere it goes, with where this script has them. */
 export function useCast({ editor }: Session) {
-  const { doc, scenes, settings } = useStore(editor.snapshot);
+  const { doc, scenes, settings } = useStore(editor.settled);
   return { doc, scenes, settings, cast: gatherCast(doc, scenes), locations: gatherLocations(doc, scenes) };
 }
 

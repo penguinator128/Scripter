@@ -4,7 +4,7 @@ import type { DecorationSet } from 'prosemirror-view';
 import { listScenes } from '../../../shared/script/scenes';
 import { settingsOf } from '../../../shared/script/schema';
 import { linkedWords, linksInLine } from '../../../shared/script/shot-links';
-import { coverNewLines, gatherShots, keepColours, shotsIn } from '../../../shared/script/shots';
+import { coverNewLines, gatherShots, hasSameShots, keepColours, shotsIn } from '../../../shared/script/shots';
 import { type FindHighlights, type Highlight, highlightAll, updateHighlights } from './line-decorations';
 import { keepMarks } from './pasted';
 
@@ -21,9 +21,9 @@ export function shotLinks(): Plugin<Drawn> {
     key,
     state: {
       init: (_config, { doc }) => draw(doc),
-      apply(tr, drawn, _before, { doc }) {
+      apply(tr, drawn, { doc: before }, { doc }) {
         if (!tr.docChanged) return drawn;
-        const colours = coloursIn(doc);
+        const colours = hasSameShots(before, doc) ? drawn.colours : coloursIn(doc);
         const isSame = colours.size === drawn.colours.size && [...colours].every(([id, colour]) => drawn.colours.get(id) === colour);
         return isSame ? { colours, decorations: updateHighlights(drawn.decorations, tr, underlines(colours)) } : draw(doc);
       },
@@ -32,6 +32,7 @@ export function shotLinks(): Plugin<Drawn> {
     // others the colour they were. Both are part of the same step to undo.
     appendTransaction(transactions, { doc: before }, { doc, tr }) {
       if (!transactions.some(({ docChanged }) => docChanged) || transactions.some((one) => one.getMeta('history$'))) return null;
+      if (hasSameShots(before, doc)) return null;
       const covered = coverNewLines(before, doc);
       const list = covered ?? settingsOf(doc).shotList;
       const shots = covered ? gatherShots(doc, listScenes(doc), covered) : shotsIn(doc);

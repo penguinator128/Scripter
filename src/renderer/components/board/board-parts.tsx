@@ -139,7 +139,7 @@ export function SelectionTools(props: {
   onRemove: () => void;
 }) {
   const { session, colours, link, nodes, area, places, isReshaping, isBeatBoard, waiting, onLink, onColour, onNext, onArea, onStorylines, onLock, onScene, onSend, onReshape, onRemove } = props;
-  const { labelNames } = useStore(session.editor.snapshot).settings;
+  const { labelNames } = useStore(session.editor.settled).settings;
   const only = nodes.length === 1 && !link && !area ? nodes[0]! : undefined;
   const isLocked = nodes.length > 0 && nodes.every((node) => node.isLocked);
   const isBeats = isBeatBoard && nodes.length > 0 && nodes.every(({ kind }) => kind === 'beat');

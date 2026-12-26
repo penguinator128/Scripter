@@ -161,6 +161,25 @@ const widthOf = (text: string) => columns(text) * letter;
 const topOf = (y: number) => margins.top + y * rowHeight;
 const across = (column: number) => margins.left + column * characterWidth;
 
+const inked = new WeakMap<Row[], Area[]>();
+/** Everywhere on a page that has something printed already. `edge` is where the words stop. */
+function inkOf(rows: Row[], edge: number): Area[] {
+  let areas = inked.get(rows);
+  if (areas) return areas;
+  const wide = (text: string) => columns(text) * characterWidth;
+  areas = rows.flatMap(({ y, column, spans, box, revision, sceneNumber }) => {
+    if (box) return [{ left: across(0), right: edge, top: topOf(y), bottom: topOf(y + box) }];
+    const band = { top: topOf(y) + 1, bottom: topOf(y) + 11.6 };
+    return [
+      { left: across(column), right: across(column) + spans.reduce((total, { text }) => total + wide(text), 0), ...band },
+      ...(revision ? [{ left: edge + 6, right: edge + 13, ...band }] : []),
+      ...(sceneNumber ? [{ left: margins.left / 2, right: margins.left / 2 + wide(sceneNumber), ...band }, { left: edge + 18, right: edge + 18 + wide(sceneNumber), ...band }] : []),
+    ];
+  });
+  inked.set(rows, areas);
+  return areas;
+}
+
 /** Finds room for every tone note, beside or between what's already there. */
 export function placeTones(doc: Node, layout: Layout): PlacedTone[] {
   const { width: paperWidth, columns: pageColumns } = layout.paper;
@@ -171,17 +190,7 @@ export function placeTones(doc: Node, layout: Layout): PlacedTone[] {
     let areas = taken.get(page);
     if (areas) return areas;
     const rows = layout.rowsOn(page);
-    const edge = across(pageColumns);
-    areas = rows.flatMap(({ y, column, spans, box, revision, sceneNumber }) => {
-      if (box) return [{ left: across(0), right: edge, top: topOf(y), bottom: topOf(y + box) }];
-      const band = { top: topOf(y) + 1, bottom: topOf(y) + 11.6 };
-      const wide = (text: string) => columns(text) * characterWidth;
-      return [
-        { left: across(column), right: across(column) + spans.reduce((total, { text }) => total + wide(text), 0), ...band },
-        ...(revision ? [{ left: edge + 6, right: edge + 13, ...band }] : []),
-        ...(sceneNumber ? [{ left: margins.left / 2, right: margins.left / 2 + wide(sceneNumber), ...band }, { left: edge + 18, right: edge + 18 + wide(sceneNumber), ...band }] : []),
-      ];
-    });
+    areas = [...inkOf(rows, across(pageColumns))];
     taken.set(page, areas);
     rowsOn.set(page, rows);
     return areas;

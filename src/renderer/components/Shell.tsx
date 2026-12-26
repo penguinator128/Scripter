@@ -6,7 +6,7 @@ import { device } from '../device';
 import type { Session } from '../session';
 import { linkMenu } from '../shots';
 import { highlightMenu } from '../stickies';
-import { useStore } from '../store';
+import { usePart, useStore } from '../store';
 import { tagMenu } from '../tagging';
 import { BackupsDialog } from './BackupsDialog';
 import { BringBackDialog } from './BringBackDialog';
@@ -125,7 +125,7 @@ function CopyReminder({ app, session }: { app: App; session: Session }) {
 /** A short list opened at the cursor by its shortcut, such as kinds of line, or categories to tag words with. */
 function QuickMenu({ app, session }: { app: App; session: Session }) {
   const menu = useStore(app.quickMenu);
-  const { element } = useStore(session.editor.snapshot);
+  const element = usePart(session.editor.snapshot, (now) => now.element);
   const close = useCallback(() => {
     app.quickMenu.set(null);
     session.editor.focus();

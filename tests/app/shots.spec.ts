@@ -3,7 +3,7 @@ import { settingsOf } from '../../src/shared/script/schema';
 import { columnsIn, shotColours } from '../../src/shared/script/shot-list';
 import { shotsIn } from '../../src/shared/script/shots';
 import {
-  clickMenu, goHome, goToRowEnd, linesOnPage, makeProject, newScript, type OpenApp, press, savedScript, smallPicture, test,
+  chooseIn, clickMenu, goHome, goToRowEnd, linesOnPage, makeProject, newScript, type OpenApp, press, savedScript, smallPicture, test,
 } from '../helpers/app';
 import { script, type TestLine } from '../helpers/script';
 
@@ -56,7 +56,8 @@ test('columns can be added, made, renamed, moved, removed and kept as a layout',
   await dialog.getByLabel('What goes in it').selectOption('Drop-Down');
   await dialog.getByLabel('Choices, one on each line').fill('Low\nHigh\nlow');
   await dialog.getByRole('button', { name: 'Add Column' }).click();
-  await list.getByLabel('Tide, shot 1').selectOption('High');
+  await chooseIn(list.getByLabel('Tide, shot 1'), 'High');
+  await list.getByLabel('Tide, shot 2').focus();
   await expect(list.getByLabel('Tide, shot 2').locator('option')).toHaveText(['', 'Low', 'High', 'Custom…']);
 
   // And one of every other kind.
@@ -127,17 +128,17 @@ test('every drop-down takes your own words, and offers them from then on', async
   const { page } = opened;
   const list = await showList(opened);
   const write = async (box: Locator, words: string) => {
-    await box.selectOption('Custom…');
+    await chooseIn(box, 'Custom…');
     await page.keyboard.type(words);
     await page.keyboard.press('Enter');
   };
   await expect(list.getByLabel('Size, shot 1')).toHaveValue('WS');
   await write(list.getByLabel('Size, shot 1'), 'Tiny figure');
   await expect(list.getByLabel('Size, shot 1')).toHaveValue('Tiny figure');
-  await list.getByLabel('Size, shot 2').selectOption('Tiny figure');
+  await chooseIn(list.getByLabel('Size, shot 2'), 'Tiny figure');
   await write(list.getByLabel('Camera, shot 1'), 'Old phone');
   // Escape leaves it how it was.
-  await list.getByLabel('Angle, shot 1').selectOption('Custom…');
+  await chooseIn(list.getByLabel('Angle, shot 1'), 'Custom…');
   await page.keyboard.type('Nothing');
   await page.keyboard.press('Escape');
   await expect(list.getByLabel('Angle, shot 1')).toHaveValue('');
@@ -151,7 +152,8 @@ test('every drop-down takes your own words, and offers them from then on', async
   await newScript(opened);
   await showList(opened);
   await list.getByRole('button', { name: 'Add Shot' }).click();
-  await list.getByLabel('Camera, shot 1').selectOption('Old phone');
+  await chooseIn(list.getByLabel('Camera, shot 1'), 'Old phone');
+  await list.getByLabel('Size, shot 1').focus();
   await expect(list.getByLabel('Size, shot 1').locator('option', { hasText: 'Tiny figure' })).toHaveCount(1);
 });
 
@@ -213,7 +215,7 @@ test('shots can be added anywhere, moved, copied, locked, ticked off and deleted
   await expect.poll(described).toHaveLength(6);
 
   // Choosing another scene moves a shot there.
-  await list.getByLabel('Scene, shot 2').selectOption({ label: '2. INT. FERRY - DAY' });
+  await chooseIn(list.getByLabel('Scene, shot 2'), { label: '2. INT. FERRY - DAY' });
   await expect.poll(async () => (await shots(opened)).map(({ cells }) => `${cells.description} / ${cells.scene}`)).toEqual([
     'WS THE EMPTY HARBOUR / 1 EXT. HARBOUR - DAWN', 'Ropes / 1 EXT. HARBOUR - DAWN', 'Gulls / 2 INT. FERRY - DAY',
     'CU A DENTED THERMOS / 2 INT. FERRY - DAY', 'Steam / 2 INT. FERRY - DAY', 'Steam / 2 INT. FERRY - DAY',

@@ -13,7 +13,7 @@ import { Section } from './Section';
 
 export function StickySection({ app, session, note: { sticky, arrows } }: PartProps & { note: ListedSticky }) {
   const { editor } = session;
-  const { doc, layout } = useStore(editor.snapshot);
+  const { doc, layout } = useStore(editor.settled);
   const rows = useMemo(() => everyRow(doc, layout), [doc, layout]);
   const { id, text, colour, isDone, isFolded } = sticky;
   return (

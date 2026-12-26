@@ -22,7 +22,7 @@ type Target = { id: string; side: 'before' | 'after' };
 /** The same beats as on the board, in the order of the story. */
 export function BeatList({ app, session, search }: Props & { search: string }) {
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const moves = useStore(session.proposed);
   const { plan } = snapshot.settings;
   const { beats } = knownIn(snapshot);

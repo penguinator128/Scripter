@@ -63,7 +63,7 @@ export function GoalBox({ session, beat: { id: beatId, goal }, id }: { session: 
 
 /** Asks before the script changes, once you've dragged something that's written somewhere new. */
 export function ProposedOrder({ app, session }: Props) {
-  const { scenes } = useStore(session.editor.snapshot);
+  const { scenes } = useStore(session.editor.settled);
   const moves = useStore(session.proposed);
   if (moves.length === 0) return null;
   const now = storyNow(session, moves).flatMap(({ kind, id }) => (kind === 'scene' ? [id] : []));

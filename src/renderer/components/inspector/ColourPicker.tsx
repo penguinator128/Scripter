@@ -10,7 +10,7 @@ export function ColourPicker(props: {
   onChange: (colour: LabelColour | null) => void;
 }) {
   const { title = 'Label', session, colour, onChange } = props;
-  const { labelNames } = useStore(session.editor.snapshot).settings;
+  const { labelNames } = useStore(session.editor.settled).settings;
   return (
     <fieldset>
       <legend>{title}</legend>

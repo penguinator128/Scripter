@@ -20,7 +20,7 @@ const filmingKeys: PlaceDetail[] = ['power', 'sound', 'light', 'permission'];
 /** Everything about one location: what the script says, and what you've found out about the real place. */
 export function LocationPage({ app, session, location }: PartProps & { location: Location }) {
   const { editor } = session;
-  const { layout } = useStore(editor.snapshot);
+  const { layout } = useStore(editor.settled);
   const { cast } = useCast(session);
   const { name, about, scenes, setting } = location;
   const change = (part: Partial<Place>) => void editor.apply(changePlace(editor.state, about.name, part));

@@ -10,7 +10,7 @@ import { replaceCurrent, replaceEvery } from '../editor/plugins/find';
 import { hereInStory, stepsIn } from '../plan';
 import { keepPlace, useScrollTogether } from '../scroll-together';
 import type { Session } from '../session';
-import { useStore } from '../store';
+import { usePart, useStore } from '../store';
 import { keepFocus } from './controls';
 import { formatCount } from './format';
 import { SheetView } from './SheetView';
@@ -44,7 +44,10 @@ const holding = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock']);
 /** Where the script page sits. */
 export function Desk({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { layout, settings } = useStore(editor.snapshot);
+  // It's not drawn again for every letter, only when one of these changes.
+  const settings = usePart(editor.snapshot, (now) => now.settings);
+  const pageCount = usePart(editor.snapshot, ({ layout }) => layout.pageCount);
+  const emptyRowsAtEnd = usePart(editor.snapshot, ({ layout }) => layout.emptyRowsAtEnd);
   const { pageView, darkPage, typewriter, highlightLine, fadeInFocus, showTags, showShots, showStructure, showNotes, offerTones } = useStore(app.preferences);
   const { isPhone } = useStore(device);
   const isFocused = useStore(app.isFocused);
@@ -61,15 +64,15 @@ export function Desk({ app, session }: { app: App; session: Session }) {
   const paper = papers[settings.paper];
   const { zoom, room: across } = usePageSize(app, desk, paper, structure?.width);
   usePinchToZoom(app, desk);
-  useScrollTogether(app, desk, layout.pageCount + (pageView && hasTitlePage(settings.titlePage) ? 1 : 0));
+  useScrollTogether(app, desk, pageCount + (pageView && hasTitlePage(settings.titlePage) ? 1 : 0));
 
   const drawn = useRef(zoom);
   useLayoutEffect(() => {
-    const draw = () => sizePages(page.current!.parentElement!, paper, zoom, layout.emptyRowsAtEnd);
+    const draw = () => sizePages(page.current!.parentElement!, paper, zoom, emptyRowsAtEnd);
     if (zoom === drawn.current) draw();
     else keepPlace(desk.current!, draw);
     drawn.current = zoom;
-  }, [zoom, paper, layout.emptyRowsAtEnd]);
+  }, [zoom, paper, emptyRowsAtEnd]);
 
   useLayoutEffect(() => {
     page.current!.append(editor.view.dom);
@@ -176,7 +179,8 @@ const isBesideWords = (target: EventTarget) => (target as Element).closest('.sho
 
 /** Goes through a storyline from here, while everything that isn't part of it is faded. */
 function FollowBar({ app, session }: { app: App; session: Session }) {
-  useStore(session.editor.snapshot);
+  useStore(session.editor.settled);
+  usePart(session.editor.snapshot, ({ scene }) => scene?.id);
   useStore(session.inspected);
   const steps = stepsIn(session, useFollowed(session)!.id);
   const here = hereInStory(session);
@@ -210,7 +214,7 @@ function useBesideText(box: RefObject<HTMLElement | null>, { view }: Session['ed
 
 /** What Scripter thinks a line is, when it isn't sure enough to do it alone. */
 function OfferBox({ session: { editor } }: { session: Session }) {
-  const { offer } = useStore(editor.snapshot);
+  const offer = usePart(editor.snapshot, (now) => now.offer);
   const box = useRef<HTMLDivElement>(null);
   useBesideText(box, editor, offer ? offer.pos + 1 : undefined);
   if (!offer) return null;
@@ -240,7 +244,7 @@ function OfferBox({ session: { editor } }: { session: Session }) {
 
 function SuggestionList({ session }: { session: Session }) {
   const { editor } = session;
-  const { suggestions } = useStore(editor.snapshot);
+  const suggestions = usePart(editor.snapshot, (now) => now.suggestions);
   const list = useRef<HTMLUListElement>(null);
   useBesideText(list, editor, suggestions?.from);
   if (!suggestions) return null;
@@ -269,7 +273,7 @@ function SuggestionList({ session }: { session: Session }) {
 function FindBar({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
   const { isPhone } = useStore(device);
-  const { matches, current } = useStore(editor.snapshot).find;
+  const { matches, current } = usePart(editor.snapshot, (now) => now.find);
   const [text, setText] = useState(() => {
     const { from, to } = editor.state.selection;
     const selected = editor.doc.textBetween(from, to, '\n');

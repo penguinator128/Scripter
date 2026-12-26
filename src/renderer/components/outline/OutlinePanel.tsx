@@ -54,7 +54,7 @@ interface Slot {
  */
 export function OutlinePanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const moves = useStore(session.proposed);
   const inspected = useStore(session.inspected);
   const zoom = useStore(session.outlineZoom);

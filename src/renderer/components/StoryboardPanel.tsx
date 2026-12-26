@@ -23,7 +23,7 @@ type Props = { app: App; session: Session };
 /** A card for each shot, in order, with a picture of what it'll look like. */
 export function StoryboardPanel({ app, session }: Props) {
   const { shots, scenes, columns, choices, chosen } = useShots({ app, session });
-  const { frameShape } = useStore(session.editor.snapshot).settings;
+  const { frameShape } = useStore(session.editor.settled).settings;
   const shape = readFrame(frameShape) ?? readFrame(usualFrame)!;
   const [menu, setMenu] = useState<{ x: number; y: number; shot: string } | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);

@@ -41,9 +41,11 @@ test('a goal fills up as you write, and is still there next time', async ({ open
   await page.keyboard.type(' night, softly.');
   await expect(goal).toHaveText('6 words today');
   await expect(page.locator('.notice')).toHaveText('That’s your 6 words for today. Nicely done.');
-  // Taking some out again isn't a step back.
-  await press(opened, 'Mod+Z');
-  await expect(page.locator('.line')).not.toContainText('softly');
+  // Taking some out again isn't a step back. It's more than one step to undo when there's a pause in it.
+  await expect(async () => {
+    await press(opened, 'Mod+Z');
+    await expect(page.locator('.line')).not.toContainText('softly', { timeout: 500 });
+  }).toPass();
   await expect(goal).toHaveText('6 words today');
 
   await goal.click();

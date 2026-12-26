@@ -62,7 +62,7 @@ export function BoardCanvas(props: {
 }) {
   const { app, session, board: saved, search, showNext, isOpened } = props;
   const { editor } = session;
-  const snapshot = useStore(editor.snapshot);
+  const snapshot = useStore(editor.settled);
   const { scene: current, settings, scenes } = snapshot;
   const { storylines } = settings;
   const view = useStore(session.boardView);
