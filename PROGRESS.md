@@ -39,6 +39,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - After a crash, the film you were in opens again by itself. If opening it ever goes wrong, it waits on the first screen instead, so you're never stuck.
 - If your folder can't be written to, the top bar says "Couldn't save" with a button to choose somewhere else. A safety copy is kept meanwhile.
 - Films saved by 0.3 need 0.3 or newer. Version 0.2 says so instead of opening them. Films from 0.1 and 0.2 open in 0.3 with everything in them.
+- A film you hadn't saved in 0.2 waits for you on the first screen. Open it, and it has a file of its own like the rest.
 
 **Top bar**
 

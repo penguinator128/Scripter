@@ -32,6 +32,7 @@ const wordsIn = async (path: string) => words(unpackFilm(await readFile(path)));
 const all = (parts: Parts): FilmChange => ({ parts, keep: Object.keys(parts) });
 const limits = backupLimits(defaultPreferences);
 const newStore = () => new FilmStore(join(folder, 'app'), () => limits);
+const nowhere = () => null;
 const recovered = async (from: FilmStore) => {
   const copies = await from.recovery.list();
   return Promise.all(copies.map(async ({ key }) => words((await from.recovery.read(key)).parts)));
@@ -369,7 +370,7 @@ describe('after a crash', () => {
     const afterCrash = newStore();
     const copies = await afterCrash.recovery.list();
     expect(copies).toHaveLength(1);
-    const opened = await afterCrash.recover(copies[0]!.key);
+    const opened = await afterCrash.recover(copies[0]!.key, projects, nowhere);
     expect(words(opened.parts)).toBe('Third.');
     expect(afterCrash.pathOf(opened.film)).toBe(path);
     expect(await afterCrash.save(opened.film, all(film('Third.')))).toMatchObject({ kind: 'saved', changedElsewhere: false });
@@ -383,10 +384,51 @@ describe('after a crash', () => {
     await writeFile(path, packFilm(film('From another computer.')));
     const afterCrash = newStore();
     const [copy] = await afterCrash.recovery.list();
-    const opened = await afterCrash.recover(copy!.key);
+    const opened = await afterCrash.recover(copy!.key, projects, nowhere);
     expect(await afterCrash.save(opened.film, all(film('Mine.')))).toMatchObject({ kind: 'saved', changedElsewhere: true });
     const [newest] = await afterCrash.backups.list();
     expect(words((await afterCrash.backups.read(newest!.key)).parts)).toBe('From another computer.');
+  });
+
+  /** What 0.2 left behind when it stopped: a plain copy, with nothing to say which file it came from. */
+  const leftBy02 = async (name: string) => {
+    await store.recovery.addFile('film00000002', name, await readFile('tests/files/made-in-0.2.scripter'));
+    return (await store.recovery.list())[0]!.key;
+  };
+
+  test('a film that never had a file gets one, and its safety copy stays until it’s been saved', async () => {
+    await make('Another film.', 'Untitled');
+    const opened = await store.recover(await leftBy02('Untitled'), projects, nowhere);
+    const path = join(projects, 'Untitled 2.scripter');
+    expect(opened.name).toBe('Untitled 2');
+    expect(store.pathOf(opened.film)).toBe(path);
+    expect(await wordsIn(path)).toBe(words(opened.parts));
+    expect(await store.recovery.list()).toHaveLength(1);
+    expect(await store.save(opened.film, all(opened.parts))).toMatchObject({ kind: 'saved', changedElsewhere: false });
+    expect(await store.recovery.list()).toEqual([]);
+  });
+
+  test('a film whose file is somewhere else goes back into that one, with what was in it backed up', async () => {
+    const path = join(folder, 'Desktop.scripter');
+    await writeFile(path, packFilm(film('Older.')));
+    const opened = await store.recover(await leftBy02('Desktop'), projects, (id) => (id === 'film00000002' ? path : null));
+    expect(store.pathOf(opened.film)).toBe(path);
+    expect(await store.save(opened.film, all(opened.parts))).toMatchObject({ kind: 'saved' });
+    expect(await wordsIn(path)).toBe(words(opened.parts));
+    const [newest] = await store.backups.list();
+    expect(words((await store.backups.read(newest!.key)).parts)).toBe('Older.');
+    // If that file's gone since, it's as if it never had one.
+    await rm(path);
+    const again = await store.recover(await leftBy02('Desktop'), projects, () => path);
+    expect(store.pathOf(again.film)).toBe(join(projects, 'Desktop.scripter'));
+  });
+
+  test('a film that can’t have a file yet is still kept safe', async () => {
+    const key = await leftBy02('Untitled');
+    await writeFile(projects, 'a file, not a folder');
+    const opened = await store.recover(key, projects, nowhere);
+    expect(store.pathOf(opened.film)).toBeNull();
+    expect(await recovered(store)).toEqual([words(opened.parts)]);
   });
 });
 

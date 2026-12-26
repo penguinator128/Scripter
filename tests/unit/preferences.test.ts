@@ -4,6 +4,7 @@ import { differentNames, exportNameFor } from '../../src/shared/film/names';
 import { defaultPreferences, readPreferences } from '../../src/shared/preferences';
 import { markFromWords } from '../../src/shared/script/watermark';
 import { clashWith, keysFrom, reasonNot, shortcutsWith, usualShortcut } from '../../src/shared/shortcuts';
+import { builtInWorkspaces } from '../../src/shared/workspaces';
 
 describe('reading saved settings', () => {
   test('keeps what makes sense, and goes back to normal for the rest', () => {
@@ -24,8 +25,12 @@ describe('reading saved settings', () => {
     expect(readPreferences({ watermarks, newWatermark: 'Draft' })).toMatchObject({ watermarks, newWatermark: 'Draft' });
     expect(readPreferences({ watermarks: [{ name: 'Odd', design: null }] }).watermarks).toEqual([]);
   });
-  test('keeps the settings from 0.2', () => {
-    const saved = { theme: 'light', zoom: 1.25, typewriter: true, backupLimitMB: 500, projectsFolder: '/films' };
+  test('keeps every setting from 0.2', () => {
+    const { dock } = builtInWorkspaces[1]!;
+    const saved = {
+      recent: ['/films/Kite.scripter'], backupLimitMB: 500, dock, workspace: 'Mine', workspaces: [{ name: 'Mine', dock }], theme: 'light',
+      pageView: false, darkPage: true, typewriter: true, spellcheck: false, zoom: 1.25, words: ['gaffer'],
+    };
     expect(readPreferences(saved)).toMatchObject(saved);
   });
 });

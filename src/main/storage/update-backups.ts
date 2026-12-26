@@ -98,6 +98,7 @@ async function areSame(one: string, other: string): Promise<boolean> {
  */
 export class UpdateBackups {
   #queue: Promise<unknown> = Promise.resolve();
+  #lastMade = 0;
 
   constructor(
     readonly folder: string,
@@ -237,7 +238,9 @@ export class UpdateBackups {
   }
 
   async #make({ version, before, films, settings }: Making): Promise<{ key: string; about: About }> {
-    const madeAt = Date.now();
+    // Two made in the same moment are still one after the other.
+    const madeAt = Math.max(Date.now(), this.#lastMade + 1);
+    this.#lastMade = madeAt;
     await mkdir(this.folder, { recursive: true });
     await this.#clearUnfinished();
     const sizes = await Promise.all(films.map(({ path }) => stat(path).then(({ size }) => size, () => 0)));

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import {
@@ -83,6 +83,20 @@ test('says so plainly when it can’t save, keeps the words safe, and lets you c
   await expect(again.page.locator('.save-state')).toContainText(/^Saved at/);
   await expect(again.page.locator('.project-name')).toHaveText('Shed');
   expect(wordsIn(path)).toEqual(['int. shed - dawn']);
+});
+
+test('a film that was never saved in 0.2 is waiting on the first screen, and gets a file of its own', async ({ openApp }) => {
+  const folder = newFolder();
+  await mkdir(join(folder, 'Recovery'));
+  await copyFile('tests/files/made-in-0.2.scripter', join(folder, 'Recovery', '1798279907819 film00000002 Untitled.scripter'));
+  const opened = await openApp({ folder });
+  const { page } = opened;
+  await page.getByRole('button', { name: /^Open “Untitled” from/ }).click();
+  await expect(page.locator('.save-state')).toContainText(/^Saved at/);
+  await goHome(opened);
+  await expect(filmCard(opened, 'Untitled')).toBeVisible();
+  await expect(page.getByText('kept safe')).toHaveCount(0);
+  expect(wordsIn(join(projectsFolder(opened), 'Untitled.scripter'))).toEqual(wordsIn('tests/files/made-in-0.2.scripter'));
 });
 
 test('saves by itself, so a crash loses nothing you can see is saved', async ({ openFile }) => {

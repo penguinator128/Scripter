@@ -319,12 +319,12 @@ export class Projects {
   async #find(source: OpenSource): Promise<{ opened: Opened | null; isRecovered: boolean; note?: string }> {
     switch (source.from) {
       case 'recovery':
-        return { opened: await this.#store.recover(source.key), isRecovered: true };
+        return { opened: await this.#recover(source.key), isRecovered: true };
       case 'interrupted': {
         const note = this.#interrupted;
         if (!note) return { opened: null, isRecovered: false };
         const copy = (await this.#store.recovery.list()).find(({ projectId }) => projectId === note.id);
-        if (copy) return { opened: await this.#store.recover(copy.key), isRecovered: true };
+        if (copy) return { opened: await this.#recover(copy.key, note.path), isRecovered: true };
         return { opened: note.path ? await this.#store.open(note.path) : null, isRecovered: true };
       }
       case 'updated': {
@@ -354,6 +354,10 @@ export class Projects {
         return { opened: path ? await this.#store.open(path) : null, isRecovered: false };
       }
     }
+  }
+
+  #recover(key: string, path: string | null = null): Promise<Opened> {
+    return this.#store.recover(key, this.folder, (id) => path ?? this.#shelf.pathOfFilm(id));
   }
 
   /** A folder can go by more than one name, when part of the way there is a shortcut to somewhere else. */

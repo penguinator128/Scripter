@@ -118,14 +118,22 @@ export class FilmStore {
     }
   }
 
-  /** Opens a safety copy, and carries on in the film's own file if it's still there. */
-  async recover(key: string): Promise<Opened> {
+  /**
+   * Opens a safety copy, and carries on in the film's own file if it's still there. Copies made by 0.2
+   * don't say where that is, so `whereIs` does. One that's never had a file gets one in this folder.
+   */
+  async recover(key: string, folder: string, whereIs: (id: string) => string | null): Promise<Opened> {
     const { copy, parts, from } = await this.recovery.read(key);
-    const isThere = from !== null && (await fingerprint(from.path).catch(() => null)) !== null;
-    const inFile = isThere ? await this.look(from.path).then(({ parts }) => parts, () => null) : null;
+    const path = from ? from.path : whereIs(copy.projectId);
+    const isThere = path !== null && (await fingerprint(path).catch(() => null)) !== null;
+    if (!from && !isThere) {
+      const { film } = await this.create(folder, copy.projectName, parts, false);
+      return { film, parts, name: this.#films.get(film)!.name };
+    }
+    const inFile = isThere ? await this.look(path).then(({ parts }) => parts, () => null) : null;
     return this.#add({
-      name: isThere ? nameOf(from.path) : copy.projectName,
-      path: isThere ? from.path : null,
+      name: isThere ? nameOf(path) : copy.projectName,
+      path: isThere ? path : null,
       parts,
       inFile,
       lastSeen: from?.seen ?? null,
