@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { Item } from '../../../shared/film/items';
-import type { Scene } from '../../../shared/script/scenes';
+import { type Scene, sceneName } from '../../../shared/script/scenes';
 import { type GatheredItem, mentionsOf } from '../../../shared/script/tags';
 import { joinItems } from '../../../shared/film/items';
 import { changeItem, changeItems, tagMentions } from '../../editor/tag-commands';
@@ -53,24 +53,22 @@ export const ItemSection = memo(function ItemSection({ app, session, item }: Par
 
       <h4>{formatCount(item.inScenes.length, 'scene')}</h4>
       <SceneChips app={app} scenes={item.inScenes} />
-      <div className="inline">
-        {free.length > 0 && (
-          <SceneMenu
-            label="Add it to a scene"
-            first="Add to a scene…"
-            scenes={free}
-            onChoose={(scene) => change({ scenes: [...item.scenes, scene] })}
-          />
-        )}
-        {byHand.length > 0 && (
-          <SceneMenu
-            label="Take it out of a scene"
-            first="Take out of a scene…"
-            scenes={byHand}
-            onChoose={(scene) => change({ scenes: item.scenes.filter((one) => one !== scene) })}
-          />
-        )}
-      </div>
+      {free.length > 0 && (
+        <SceneMenu
+          label="Add it to a scene"
+          first="Add to a scene…"
+          scenes={free}
+          onChoose={(scene) => change({ scenes: [...item.scenes, scene] })}
+        />
+      )}
+      {byHand.length > 0 && (
+        <SceneMenu
+          label="Take it out of a scene"
+          first="Take out of a scene…"
+          scenes={byHand}
+          onChoose={(scene) => change({ scenes: item.scenes.filter((one) => one !== scene) })}
+        />
+      )}
 
       {item.tags.length > 0 && (
         <>
@@ -127,9 +125,9 @@ function SceneMenu(props: { label: string; first: string; scenes: Scene[]; onCho
   return (
     <select aria-label={label} value="" onChange={(event) => onChoose(event.target.value)}>
       <option value="">{first}</option>
-      {scenes.map(({ id, number, heading }) => (
-        <option key={id} value={id}>
-          {number}. {heading || 'Untitled scene'}
+      {scenes.map((scene) => (
+        <option key={scene.id} value={scene.id}>
+          {sceneName(scene)}
         </option>
       ))}
     </select>

@@ -27,7 +27,7 @@ import { useLetGo } from '../controls';
 import { formatCount } from '../format';
 import { Icon } from '../Icon';
 import { nodeName } from '../inspector/BoardSections';
-import { type MenuChoice, PopupMenu } from '../PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from '../PopupMenu';
 import { AreaHandles, BoardAreas, resized } from './BoardAreas';
 import { BoardCard, type Finish } from './BoardCard';
 import { BoardLines, useRoutes } from './BoardLines';
@@ -78,7 +78,7 @@ export function BoardCanvas(props: {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [tool, setTool] = useState<ToolChoice>('select');
   const [writing, setWriting] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; choices: MenuChoice[]; message?: string } | null>(null);
+  const [menu, setMenu] = useState<(MenuPlace & { choices: MenuChoice[]; message?: string }) | null>(null);
   /** The area whose points are showing, and the point you've picked. */
   const [reshaping, setReshaping] = useState<{ id: string; picked: number | null } | null>(null);
   const [isTidying, setIsTidying] = useState(false);
@@ -481,10 +481,7 @@ export function BoardCanvas(props: {
     setMenu(null);
     takeKeys();
   };
-  const openMenu = ({ currentTarget }: { currentTarget: Element }, choices: MenuChoice[]) => {
-    const { left, bottom } = currentTarget.getBoundingClientRect();
-    setMenu({ x: left, y: bottom + 2, choices });
-  };
+  const openMenu = (event: { currentTarget: Element }, choices: MenuChoice[]) => setMenu({ ...under(event), choices });
 
   // The pointer
 
@@ -968,7 +965,7 @@ export function BoardCanvas(props: {
           else void addPictures(files, spotNear(nodes, middle(), heights));
         }}
       />
-      {menu && <PopupMenu key={menu.choices[0]?.name} label="Board" x={menu.x} y={menu.y} message={menu.message} choices={menu.choices} onClose={closeMenu} />}
+      {menu && <PopupMenu key={menu.choices[0]?.name} label="Board" {...menu} onClose={closeMenu} />}
     </div>
   );
 }

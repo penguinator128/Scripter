@@ -5,6 +5,7 @@ import { moveEnds } from '../../editor/shot-commands';
 import { changeShotList, goToShot, placeHere } from '../../shots';
 import { tip } from '../controls';
 import { formatCount } from '../format';
+import { Icon } from '../Icon';
 import { ShotBox, ShotLink, useShots } from '../shot-parts';
 import type { PartProps } from './Inspector';
 import { Section } from './Section';
@@ -116,7 +117,7 @@ function ShotPlace({ app, session, shot }: PartProps & { shot: Shot }) {
             disabled={!covers}
             onClick={() => covers && changeShotList(session, (list, shots) => placeShot(list, shots, id, covers))}
           >
-            {by < 0 ? '↑' : '↓'}
+            <Icon name={by < 0 ? 'up' : 'down'} />
           </button>
         );
       })}

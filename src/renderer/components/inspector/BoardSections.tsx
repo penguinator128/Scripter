@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { type Board, type BoardFrame, type BoardLink, type BoardNode, boardsIn, insideOf, type NodeKind, nodeKinds, removeItems } from '../../../shared/script/board';
 import { faceOf } from '../../../shared/board/faces';
 import { characterName } from '../../../shared/script/scenes';
+import { shorten } from '../../../shared/shorten';
 import { changePerson } from '../../editor/people-commands';
 import { changeBoard, filledBoard, knownIn, type KnownNow } from '../../known';
 import type { Session } from '../../session';
@@ -41,7 +42,7 @@ export function nodeName(node: BoardNode, known: KnownNow): string {
   if (!face) return nodeKinds[node.kind];
   if (node.kind === 'scene' && node.link) return face.label;
   const start = (face.title || face.text).trim().split('\n')[0]!;
-  return start ? (start.length > 24 ? `${start.slice(0, 24).trimEnd()}…` : start) : nodeKinds[node.kind];
+  return shorten(start, 26) || nodeKinds[node.kind];
 }
 
 const useKnown = ({ editor }: Session) => knownIn(useStore(editor.settled));
@@ -128,6 +129,7 @@ const directions: Record<BoardLink['direction'], string> = { forward: 'One way',
 
 export function LinkSection({ app, session, board, link }: BoardProps & { link: BoardLink }) {
   const { editor } = session;
+  const arrowsId = useId();
   const known = useKnown(session);
   const change = (part: Partial<BoardLink>) =>
     editor.apply(
@@ -147,16 +149,18 @@ export function LinkSection({ app, session, board, link }: BoardProps & { link: 
         )}
       </div>
       <TextBox label="Label" value={link.label} isShort session={session} onChange={(label) => change({ label })} />
-      <label className="inline">
-        Arrows
-        <select value={link.direction} onChange={(event) => change({ direction: event.target.value as BoardLink['direction'] })}>
-          {Object.entries(directions).map(([direction, name]) => (
-            <option key={direction} value={direction}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <label htmlFor={arrowsId}>Arrows</label>
+      <select
+        id={arrowsId}
+        value={link.direction}
+        onChange={(event) => change({ direction: event.target.value as BoardLink['direction'] })}
+      >
+        {Object.entries(directions).map(([direction, name]) => (
+          <option key={direction} value={direction}>
+            {name}
+          </option>
+        ))}
+      </select>
       <ColourPicker title="Colour" session={session} colour={link.colour} onChange={(colour) => change({ colour })} />
       <button onClick={() => takeOff(session, board, link.id)}>Remove Connection</button>
     </Section>

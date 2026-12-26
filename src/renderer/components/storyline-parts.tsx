@@ -8,17 +8,12 @@ import { useStore } from '../store';
 import { tip } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
-import { type MenuChoice, PopupMenu } from './PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from './PopupMenu';
 
 // Storylines look and work the same on the board, in the outline, in your scenes and in the Inspector.
 
 type Props = { app: App; session: Session };
-type Menu = { x: number; y: number; choices: MenuChoice[]; message?: string };
-
-const under = ({ currentTarget }: { currentTarget: Element }) => {
-  const { left, bottom } = currentTarget.getBoundingClientRect();
-  return { x: left, y: bottom + 2 };
-};
+type Menu = MenuPlace & { choices: MenuChoice[]; message?: string };
 
 /** The storyline you're following, if there is one. */
 export function useFollowed({ editor, following }: Session) {
@@ -67,7 +62,7 @@ export function FollowStoryline({ app, session }: Props) {
           currentTarget.focus();
         }}
       >
-        {by > 0 ? '›' : '‹'}
+        <Icon name={by > 0 ? 'forward' : 'back'} />
       </button>
     );
   };
@@ -94,7 +89,7 @@ export function FollowStoryline({ app, session }: Props) {
           {stepButton(-1, 'The one before in this storyline')}
           {stepButton(1, 'The next one in this storyline')}
           <button className="tool" aria-label="Stop following" data-tip="Stop following" onClick={() => follow(session, null)}>
-            ✕
+            <Icon name="close" />
           </button>
         </>
       )}
@@ -134,7 +129,13 @@ export function StorylineChips({ app, session, value, onChange }: Props & { valu
           })
         }
       >
-        {value.length > 0 ? 'Change…' : '+ Storyline'}
+        {value.length > 0 ? (
+          'Change…'
+        ) : (
+          <>
+            <Icon name="add" /> Storyline
+          </>
+        )}
       </button>
       {menu && <PopupMenu label="Storylines" {...menu} onClose={() => setMenu(null)} />}
     </div>

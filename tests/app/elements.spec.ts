@@ -150,12 +150,25 @@ test('packing for some scenes, and everything as a PDF or a spreadsheet', async 
   await expect(list.getByRole('checkbox')).toHaveCount(1);
   await list.getByRole('checkbox', { name: 'gull' }).check();
   await expect(list.getByRole('status')).toHaveText('1 of 1 packed');
+  // The panel's Export button starts with the list you're looking at.
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Export Elements…' }).click();
+  await expect(dialog.getByRole('radio', { name: 'Packing Checklist' })).toBeChecked();
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toContainText('gull');
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).not.toContainText('red umbrella');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   await list.getByRole('button', { name: 'Everything', exact: true }).click();
   await expect(list.getByLabel('Status, gull')).toHaveValue('Packed');
-
-  await list.getByRole('button', { name: 'Export…' }).click();
-  const dialog = page.getByRole('dialog');
+  await list.getByLabel('Show scene').selectOption('1. EXT. HARBOUR - DAWN');
+  await page.getByRole('button', { name: 'Export Elements…' }).click();
   await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toContainText('red umbrella');
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).not.toContainText('gull');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await list.getByLabel('Show scene').selectOption('All scenes');
+
+  await page.getByRole('button', { name: 'Export Elements…' }).click();
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toContainText('red umbrella');
+  await expect(dialog.getByRole('img', { name: 'Page 1 of 1' })).toContainText('gull');
   const spreadsheet = join(folder, 'list.csv');
   await saveTo(opened, spreadsheet, () => dialog.getByRole('button', { name: 'Save Spreadsheet…' }).click());
   await expect(page.locator('.notice')).toContainText(savedText(opened, opened.isWebsite ? 'The Last Ferry - Element List.csv' : 'list.csv'));

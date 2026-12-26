@@ -60,9 +60,9 @@ const contents: Record<PanelName, ComponentType<{ app: App; session: Session }>>
   compare: ComparePanel,
 };
 
-/** What each panel's own Export button opens. The Elements panel has one beside each of its lists instead. */
+/** What each panel's own Export button opens. */
 const printed: Partial<Record<PanelName, ExportPart>> = {
-  shots: 'shots', storyboard: 'storyboard', characters: 'characters', board: 'board', outline: 'outline', notes: 'notes',
+  shots: 'shots', storyboard: 'storyboard', characters: 'characters', elements: 'elements', board: 'board', outline: 'outline', notes: 'notes',
 };
 
 const place = ({ x, y, width, height }: Rect) => ({ left: x, top: y, width, height });
@@ -273,7 +273,7 @@ function GroupView(props: {
           )}
           {active !== 'script' && !isCollapsed && (
             <button
-              className="tiny"
+              className="tiny close"
               aria-label={`Close ${panels[active].title}`}
               data-tip="Close this panel. View > Panels brings it back."
               onClick={() => app.closePanel(active)}
@@ -334,17 +334,20 @@ const sideNames: Record<Side, string> = {
   bottom: 'Below It',
 };
 
-/** A panel's own Export button, if there's something to export from it. */
+/** A panel's own Export button, if there's something to export from it. It starts with the list you're looking at. */
 export function ExportPanel({ app, session, panel, className }: { app: App; session: Session; panel: PanelName; className: string }) {
   const part = printed[panel];
   if (!part) return null;
+  const open = () => {
+    if (part === 'characters' && session.castView.value === 'locations') return app.export('locations');
+    if (part !== 'elements') return app.export(part);
+    const { isPacking, packFor, scene } = session.itemView.value;
+    const listed = session.editor.snapshot.value.scenes.some(({ id }) => id === scene) ? [scene] : null;
+    const scenes = isPacking ? packFor : listed;
+    app.export(part, { elements: { what: isPacking ? 'packing' : 'list', which: scenes ? 'scenes' : 'all', ...(scenes && { scenes }) } });
+  };
   return (
-    <button
-      className={className}
-      aria-label={`Export ${panels[panel].title}…`}
-      data-tip="Export…"
-      onClick={() => app.export(part === 'characters' && session.castView.value === 'locations' ? 'locations' : part)}
-    >
+    <button className={className} aria-label={`Export ${panels[panel].title}…`} data-tip="Export…" onClick={open}>
       <Icon name="export" />
     </button>
   );

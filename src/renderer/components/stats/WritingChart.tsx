@@ -4,7 +4,7 @@ import { amountText, axisText, barName, measureNames, restText, stretchName, tic
 import type { App } from '../../app';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
-import { tip } from '../controls';
+import { Foldaway, tip } from '../controls';
 import { formatCount } from '../format';
 import { Icon } from '../Icon';
 import { Segments } from '../people-parts';
@@ -128,8 +128,7 @@ export function WritingChart({ app, session }: { app: App; session: Session }) {
         Only this film
       </label>
       {total > 0 && (
-        <details className="chart-numbers">
-          <summary>See it as a list</summary>
+        <Foldaway name="See it as a list" className="chart-numbers">
           <table>
             <tbody>
               {bars.toReversed().map(
@@ -143,7 +142,7 @@ export function WritingChart({ app, session }: { app: App; session: Session }) {
               )}
             </tbody>
           </table>
-        </details>
+        </Foldaway>
       )}
     </div>
   );

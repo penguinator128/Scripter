@@ -131,7 +131,7 @@ function QuickMenu({ app, session }: { app: App; session: Session }) {
     session.editor.focus();
   }, [app, session]);
   if (!menu) return null;
-  const { kind, x, y, isAbove } = menu;
+  const { kind, x, y, from, isAbove } = menu;
   if (kind === 'tag') {
     const tagging = tagMenu(app, session);
     return tagging && <PopupMenu label="Tag Element" x={x} y={y} onClose={close} {...tagging} />;
@@ -141,7 +141,7 @@ function QuickMenu({ app, session }: { app: App; session: Session }) {
     return linking && <PopupMenu label="Link to Shot" x={x} y={y} onClose={close} {...linking} />;
   }
   if (kind === 'highlight') return <PopupMenu label="Highlight" x={x} y={y} onClose={close} choices={highlightMenu(app, session)} />;
-  if (kind === 'people') return <PopupMenu label="Characters in This Scene" x={x} y={y} isAbove={isAbove} onClose={close} {...sceneMenu(app, session)} />;
+  if (kind === 'people') return <PopupMenu label="Characters in This Scene" x={x} y={y} from={from} isAbove={isAbove} onClose={close} {...sceneMenu(app, session)} />;
   return (
     <PopupMenu
       label="Line Type"

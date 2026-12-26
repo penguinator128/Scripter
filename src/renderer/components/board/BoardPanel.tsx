@@ -9,7 +9,7 @@ import { BoardOrderDialog } from '../BoardOrderDialog';
 import { tip } from '../controls';
 import { Icon } from '../Icon';
 import { Segments } from '../people-parts';
-import { type MenuChoice, PopupMenu } from '../PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from '../PopupMenu';
 import { FollowStoryline } from '../storyline-parts';
 import { BeatList } from './BeatList';
 import { BoardCanvas } from './BoardCanvas';
@@ -21,7 +21,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
   const view = useStore(session.boardView);
   const boardId = useStore(session.board);
   const [search, setSearch] = useState('');
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const [isOrdering, setIsOrdering] = useState(false);
   const showNext = useRef<() => void>(() => {});
   /** Whether you've gone to a board yourself, rather than opening this panel. */
@@ -105,10 +105,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
           aria-label="Board options"
           data-tip="Board Options"
           aria-haspopup="menu"
-          onClick={({ currentTarget }) => {
-            const { left, bottom } = currentTarget.getBoundingClientRect();
-            setMenu({ x: left, y: bottom + 2 });
-          }}
+          onClick={(event) => setMenu(under(event))}
         >
           <Icon name="more" />
         </button>
@@ -141,7 +138,7 @@ export function BoardPanel({ app, session }: { app: App; session: Session }) {
       ) : (
         <BoardCanvas key={board.id} app={app} session={session} board={board} search={search} showNext={showNext} isOpened={isOpened.current} />
       )}
-      {menu && <PopupMenu label="Board" x={menu.x} y={menu.y} choices={choices()} onClose={() => setMenu(null)} />}
+      {menu && <PopupMenu label="Board" {...menu} choices={choices()} onClose={() => setMenu(null)} />}
       {isOrdering && <BoardOrderDialog app={app} session={session} board={board} onClose={() => setIsOrdering(false)} />}
     </div>
   );

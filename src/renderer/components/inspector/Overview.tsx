@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { formatEighths, pagesUsed } from '../../../shared/script/layout';
-import { count, type Scene } from '../../../shared/script/scenes';
+import { count, type Scene, sceneName } from '../../../shared/script/scenes';
 import { statuses } from '../../../shared/script/schema';
 import { track } from '../../../shared/script/tracker';
 import { useLater } from '../../store';
@@ -57,7 +57,7 @@ export function Overview({ app, session }: PartProps) {
         <>
           <h4>Longest scene</h4>
           <button className="link" onClick={() => app.goToScene(longest.id)}>
-            {longest.number}. {longest.heading || 'Untitled scene'}
+            {sceneName(longest)}
           </button>
           <p className="quiet">{formatEighths(lengthOf(longest))} pages</p>
         </>

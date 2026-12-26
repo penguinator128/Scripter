@@ -52,7 +52,7 @@ export function BeatSection({ app, session, beat }: PartProps & { beat: BeatNow 
       <StorylineChips app={app} session={session} value={beat.storylines} onChange={(storylines) => change({ storylines })} />
       <h4>Picture</h4>
       <PictureBox app={app} picture={beat.picture} alt={title || 'this beat'} onChange={(picture) => change({ picture })} />
-      <div className="actions">
+      <div className="answers">
         {scene ? (
           <button onClick={() => goToStep(app, session, { kind: 'scene', id: scene.id })}>Go to Scene {scene.number}</button>
         ) : (
@@ -152,7 +152,7 @@ export function StorylineSection({ app, session, storyline, index }: PartProps &
       </button>
       <h4>{formatCount(steps.length, 'scene or beat', 'scenes and beats')}</h4>
       <Steps app={app} session={session} steps={steps} none="Nothing yet. Put a scene or a beat in it from the outline, a board or the Inspector." />
-      <div className="actions">
+      <div className="answers">
         <button
           data-tip="Adds a blank beat that’s part of it"
           onClick={() => {

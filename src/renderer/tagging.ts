@@ -2,6 +2,7 @@ import type { ItemCategory } from '../shared/film/items';
 import { settingsOf } from '../shared/script/schema';
 import { mentionsOf } from '../shared/script/tags';
 import { newId } from '../shared/id';
+import { shorten } from '../shared/shorten';
 import type { App } from './app';
 import { formatCount } from './components/format';
 import type { MenuChoice } from './components/PopupMenu';
@@ -27,8 +28,6 @@ function offerOthers(app: App, session: Session, id: string, text: string): void
   });
 }
 
-const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 38).trim()}…` : text);
-
 /** What you can tag the words you're on as. Null when there aren't any. */
 export function tagMenu(app: App, session: Session): { message: string; choices: MenuChoice[] } | null {
   const { state } = session.editor;
@@ -45,7 +44,7 @@ export function tagMenu(app: App, session: Session): { message: string; choices:
     tagAs(app, session, words, known ?? { id: newId(), name, colour: '' });
   };
   return {
-    message: `“${shorten(words.text)}”`,
+    message: `“${shorten(words.text, 40)}”`,
     choices: [
       ...itemCategories.map((category) => ({
         name: category.name,

@@ -11,12 +11,12 @@ import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { readPicture, unreadable } from '../title-art';
-import { CommandButton, commandTip, tip } from './controls';
+import { CommandButton, commandTip, Foldaway, tip } from './controls';
 import { FilmDrive } from './DriveParts';
 import { formatCount, formatDate, formatWhen } from './format';
 import { Icon } from './Icon';
 import { PhoneMenu } from './MenuBar';
-import { type MenuChoice, PopupMenu } from './PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from './PopupMenu';
 import { TextBox } from './TextBox';
 import { BackButton, SaveState } from './TopBar';
 
@@ -219,7 +219,7 @@ function Picture({ app, session, details }: Props & { details: FilmDetails }) {
 /** One line in a list, with a menu of what you can do with it. */
 function Row(props: { name: string; onOpen?: () => void; choices: MenuChoice[]; children: ReactNode }) {
   const { name, onOpen, choices, children } = props;
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   return (
     <li
       onContextMenu={(event) => {
@@ -239,11 +239,7 @@ function Row(props: { name: string; onOpen?: () => void; choices: MenuChoice[]; 
           className="tiny"
           aria-label={`More for ${name}`}
           aria-haspopup="menu"
-          aria-expanded={menu !== null}
-          onClick={(event) => {
-            const { left, bottom } = event.currentTarget.getBoundingClientRect();
-            setMenu({ x: left, y: bottom + 2 });
-          }}
+          onClick={(event) => setMenu(under(event))}
         >
           <Icon name="more" />
         </button>
@@ -363,11 +359,15 @@ function References({ app, session }: Props) {
     if (typed) session.renameReference(id, typed);
   };
   return (
-    <details className="film-references">
-      <summary>
-        <h2>Reference Scripts</h2>
-        <small>{references.length + elsewhere.length || ''}</small>
-      </summary>
+    <Foldaway
+      className="film-references"
+      name={
+        <>
+          <h2>Reference Scripts</h2>
+          <small>{references.length + elsewhere.length || ''}</small>
+        </>
+      }
+    >
       <header>
         <h3>Imported</h3>
         <span className="spring" />
@@ -417,7 +417,7 @@ function References({ app, session }: Props) {
           </Row>
         ))}
       </ul>
-    </details>
+    </Foldaway>
   );
 }
 

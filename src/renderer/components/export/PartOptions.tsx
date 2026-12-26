@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { boardSizes } from '../../../shared/print/board';
 import type { ItemDocument } from '../../../shared/print/items';
 import { directions, frameDetails, type FrameDetail } from '../../../shared/print/shots';
-import { eachLine, type Scene } from '../../../shared/script/scenes';
+import { eachLine, type Scene, sceneName } from '../../../shared/script/scenes';
 import { lineOf } from '../../../shared/script/schema';
 import { charactersIn, type NoteChoices, toneStyles } from '../../../shared/script/sheets';
 import { itemOrders } from '../../../shared/script/tags';
@@ -64,7 +64,7 @@ function hasLine(doc: Node, isLike: (line: Node) => boolean): boolean {
 }
 const isHighlighted = (line: Node) => line.children.some(({ marks }) => marks.some(({ type }) => type.name === 'highlight'));
 
-const scenesToTick = (scenes: Scene[]) => scenes.map(({ id, number, heading }) => ({ id, name: `${number}. ${heading || 'Untitled scene'}` }));
+const scenesToTick = (scenes: Scene[]) => scenes.map((scene) => ({ id: scene.id, name: sceneName(scene) }));
 
 function ScriptOptions({ app, session, source, choices, onChange }: Props<'script'>) {
   const { editor } = session;

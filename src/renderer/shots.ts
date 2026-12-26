@@ -5,8 +5,10 @@ import {
 import {
   cellOf, changeCell, colourShot, duplicateShot, placeShot, type Shot, shotsIn, stepShot,
 } from '../shared/script/shots';
+import { sceneName } from '../shared/script/scenes';
 import type { Speech } from '../shared/script/speeches';
 import { newId } from '../shared/id';
+import { shorten } from '../shared/shorten';
 import type { App } from './app';
 import { formatCount } from './components/format';
 import type { MenuChoice } from './components/PopupMenu';
@@ -30,11 +32,9 @@ export const fillIn = (session: Session, id: string, column: ShotColumn, value: 
 export const changeColumns = (session: Session, make: (columns: Column[]) => Column[]) =>
   changeShotList(session, (list) => ({ ...list, columns: saveColumns(make(columnsIn(list.columns))) }));
 
-export const shorten = (text: string, most = 40) => (text.length > most ? `${text.slice(0, most - 2).trim()}…` : text);
-
 /** A few words to know a shot by. */
 export const shotName = ({ number, cells }: Pick<Shot, 'number' | 'cells'>): string =>
-  [number, shorten(cells.description || cells.size)].filter(Boolean).join(' · ');
+  [number, shorten(cells.description || cells.size, 40)].filter(Boolean).join(' · ');
 
 /** Writes something of your own in a drop-down, and offers it from then on. */
 export function chooseOwn(app: App, session: Session, id: string, column: Column, value: string): void {
@@ -228,7 +228,7 @@ export function linkMenu(app: App, session: Session): { message: string; choices
   const here = shots.filter((shot) => !shot.place || shot.sceneId === sceneId);
   const others = scenes.flatMap(({ id, number, heading }) => {
     const there = id === sceneId ? [] : shots.filter((shot) => shot.place && shot.sceneId === id);
-    return there.length > 0 ? [{ name: shorten(`${number}. ${heading || 'Untitled scene'}`), choices: there.map(choice) }] : [];
+    return there.length > 0 ? [{ name: shorten(sceneName({ number, heading }), 40), choices: there.map(choice) }] : [];
   });
   return {
     message: `“${shorten(wordsIn(doc, words))}”`,
@@ -270,7 +270,7 @@ export function speechMenu(session: Session, id: string, speeches: Speech[]): Me
   const others = new Map<string, Speech[]>();
   for (const speech of spoken) {
     if (here.includes(speech)) continue;
-    const name = shorten(speech.scene ? `${speech.scene.number}. ${speech.scene.heading || 'Untitled scene'}` : 'Before the first scene');
+    const name = speech.scene ? shorten(sceneName(speech.scene), 40) : 'Before the first scene';
     others.set(name, [...(others.get(name) ?? []), speech]);
   }
   const elsewhere = [...others].map(([name, speeches]) => ({ name, choices: speeches.map(choice) }));

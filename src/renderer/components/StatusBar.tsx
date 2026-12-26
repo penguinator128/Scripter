@@ -27,7 +27,7 @@ function ScenePeople({ app, session }: { app: App; session: Session }) {
       onMouseDown={keepFocus}
       onClick={({ currentTarget }) => {
         const { left, top } = currentTarget.getBoundingClientRect();
-        app.quickMenu.set({ kind: 'people', x: left, y: top - 4, isAbove: true });
+        app.quickMenu.set({ kind: 'people', x: left, y: top - 4, from: currentTarget, isAbove: true });
       }}
     >
       <Icon name="people" />

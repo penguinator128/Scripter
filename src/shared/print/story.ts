@@ -4,7 +4,7 @@ import { beatLength, formatPages, type Known } from '../board/faces';
 import { labelShades } from '../script/label-colours';
 import type { Layout } from '../script/layout';
 import { type Act, actName, type BeatNow, beatsByScene, lengthsOf, plannedLength, type Step, storyOf, storylineName } from '../script/plan';
-import { eachLine, type Scene } from '../script/scenes';
+import { eachLine, type Scene, sceneName } from '../script/scenes';
 import { lineOf, type ScriptSettings, textOf } from '../script/schema';
 import { listStickies, pointsAt } from '../script/stickies';
 import { stickyInk, stickyPalette } from '../script/sticky-colours';
@@ -203,7 +203,7 @@ export function notesList(source: Omit<StorySource, 'known'> & { doc: Node }, ch
       ...(start.length > 0 ? ([{ kind: 'heading', text: 'Before the First Scene' }, ...start] satisfies Block[]) : []),
       ...scenes.flatMap((scene): Block[] => {
         const cards = cardsFor(scene.id);
-        return cards.length > 0 ? [{ kind: 'heading', text: `${scene.number}. ${scene.heading || 'Untitled scene'}` }, ...cards] : [];
+        return cards.length > 0 ? [{ kind: 'heading', text: sceneName(scene) }, ...cards] : [];
       }),
     ],
   };

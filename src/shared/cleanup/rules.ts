@@ -147,9 +147,11 @@ export function readLine(line: string, context: Context): Finding {
     });
   }
   if (headingPrefix.test(text)) {
-    // "Int" and "Ext" can start a sentence, so they need a full stop, a slash or capitals.
+    const why = startsWith(headingPrefix.exec(text)![0].length);
     const isClear = /^(?:int|ext|est|i)[./]/i.test(text) || /^(?:INT|EXT|EST)\b/.test(text);
-    if (isClear) return found('scene', 'sure', startsWith(headingPrefix.exec(text)![0].length));
+    if (isClear) return found('scene', 'sure', why);
+    // Typed in a hurry, such as "int kitchen - night".
+    if (/^(?:int|ext)\s+\S/i.test(text)) return found('scene', 'likely', why, { options: ['scene', 'action'] });
   }
   if (transition.test(text)) return found('transition', 'sure', 'It says how to move on to the next scene.');
 

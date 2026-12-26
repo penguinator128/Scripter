@@ -2,7 +2,8 @@ import type { Node } from 'prosemirror-model';
 import { Plugin, type Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import { lineOf, schema, settingsOf, textOf } from '../../../shared/script/schema';
-import { type Arrow, arrowIds, omittedArrows, pointedAt, shorten, type Sticky, unattached } from '../../../shared/script/stickies';
+import { type Arrow, arrowIds, omittedArrows, pointedAt, type Sticky, unattached } from '../../../shared/script/stickies';
+import { shorten } from '../../../shared/shorten';
 import { keepMarks } from './pasted';
 import { quietly } from './revisions';
 

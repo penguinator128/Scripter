@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { shorten } from '../../shared/shorten';
 import type { App } from '../app';
 import { setTone, type ToneReach, type ToneSpot, toneSpot } from '../editor/tone-commands';
 import type { Session } from '../session';
@@ -7,7 +8,7 @@ import { keepFocus } from './controls';
 import { Icon } from './Icon';
 import { TextBox } from './TextBox';
 
-const shorten = (words: string) => `“${words.length > 24 ? `${words.slice(0, 22).trimEnd()}…` : words}”`;
+const quoted = (words: string) => `“${shorten(words, 24)}”`;
 const isSame = (one: ToneSpot, other: ToneSpot) => one.from === other.from && one.to === other.to;
 
 /** Everything a note could be about from here, smallest first: a word, some words, or the whole speech. */
@@ -118,12 +119,12 @@ export function ToneBox({ app, session }: { app: App; session: Session }) {
               onMouseDown={keepFocus}
               onClick={() => session.toneBox.set({ reach: one.reach })}
             >
-              {one.spot.words ? shorten(one.spot.words) : 'Whole Speech'}
+              {one.spot.words ? quoted(one.spot.words) : 'Whole Speech'}
             </button>
           ))}
         </div>
       ) : (
-        <p className="quiet">{spot.words ? shorten(spot.words) : 'The whole speech'}</p>
+        <p className="quiet">{spot.words ? quoted(spot.words) : 'The whole speech'}</p>
       )}
       {field('above', 'Above', 'How it starts')}
       {field('below', 'Below', 'How it changes')}

@@ -32,10 +32,16 @@ const files: Record<Language, () => Promise<{ default: string }[]>> = {
     ]),
 };
 
+/** What people making films write, and everyday dictionaries leave out. */
+const filmWords = [
+  'intercut', 'voiceover', 'subheader', 'offscreen', 'closeup', 'logline', 'backlit', 'timelapse', 'fisheye', 'steadicam', 'gimbal', 'foley',
+  'VO', 'SFX', 'VFX', 'FX', 'POV', 'MCU', 'MWS', 'WS', 'EWS', 'OTS', 'BTS',
+];
+
 async function load(language: Language): Promise<Dictionary> {
   const [rules, words] = await files[language]();
   const dictionary = nspell(rules!.default, words!.default);
-  for (const word of ['intercut', 'voiceover', 'subheader', 'offscreen', 'closeup']) dictionary.add(word);
+  for (const word of filmWords) dictionary.add(word);
   return dictionary;
 }
 

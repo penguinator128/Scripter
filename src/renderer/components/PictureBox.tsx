@@ -1,6 +1,7 @@
 import type { App } from '../app';
 import { pictureUrl } from '../pictures';
 import { readPicture, unreadable } from '../title-art';
+import { Icon } from './Icon';
 
 interface Props {
   app: App;
@@ -24,7 +25,13 @@ export function PictureBox({ app, picture, alt, isFine, onSketch, onChange }: Pr
         isFine={isFine}
         onChange={onChange}
       >
-        {picture ? <img src={pictureUrl(picture)} alt={alt} /> : '+ Picture'}
+        {picture ? (
+          <img src={pictureUrl(picture)} alt={alt} />
+        ) : (
+          <>
+            <Icon name="add" /> Picture
+          </>
+        )}
       </PicturePicker>
       {onSketch && (
         <button type="button" className="link" onClick={onSketch}>

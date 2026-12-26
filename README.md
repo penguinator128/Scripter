@@ -241,7 +241,7 @@ Everything you can drag or right-click has a way to do it with the keyboard too.
 
 - **Characters** lists everyone who speaks, and anyone you add yourself
   - Click one for their page: picture, actor, description, story, notes, and every line they have
-  - **+ Add a Box** makes a box of your own, on every character's page
+  - **Add a Box** makes a box of your own, on every character's page
   - The button with two people, under the script, shows who's in the scene you're on
 - **Voices** such as `NARRATOR (V.O.)` are characters too
   - **Voice Only** swaps their description for tone, accent, pace, volume and recording notes. **Both** shows everything.
@@ -396,7 +396,7 @@ About once a day, Scripter asks GitHub if there's a newer version. When there is
 
 **Nothing's downloaded or installed until you say.** To look right now, choose **Help → Check for Updates**.
 
-> Version 0.2.1 can't do this yet, so get the next one from the [Releases page](https://github.com/penguinator128/Scripter/releases) and install it over the top.
+> Version 0.2.1 can't do this yet, so get 0.3.0 from the [Releases page](https://github.com/penguinator128/Scripter/releases) and install it over the top.
 
 ### On Windows
 
@@ -464,13 +464,13 @@ The desktop app and the website are the same code:
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, such as `0.3.0`
-2. Add release notes in `release-notes`, named after the version, such as `v0.3.0.md`
+1. Change `version` in `package.json`, such as `0.3.1`
+2. Add release notes in `release-notes`, named after the version, such as `v0.3.1.md`
    - Scripter shows them to people before they update, so plain English is best
    - It leaves out the sections about downloading, opening it the first time and testing
 3. Commit both to GitHub
 4. On GitHub, open [a new release](https://github.com/penguinator128/Scripter/releases/new?prerelease=1) and fill in:
-   - **Tag:** the version, such as `v0.3.0`, then choose to create it
+   - **Tag:** the version, such as `v0.3.1`, then choose to create it
    - **Target:** the branch with your changes
    - **Set as a pre-release:** ticked, because the downloads aren't there yet
 5. Click **Publish release**
@@ -479,7 +479,7 @@ GitHub then makes the Mac and Windows downloads, opens each one on a computer th
 
 Nobody's told about the new version until that's finished, because Scripter leaves out pre-releases when it checks for updates.
 
-If you use Git in a terminal, pushing a `v0.3.0` tag does the same job as steps 4 and 5.
+If you use Git in a terminal, pushing a `v0.3.1` tag does the same job as steps 4 and 5.
 
 ### What it's built with
 

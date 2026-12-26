@@ -29,21 +29,32 @@ export interface MenuChoice {
   isOff?: boolean;
 }
 
+/** Where a menu goes in the window, and the button it hangs from when there is one. */
+export interface MenuPlace {
+  x: number;
+  y: number;
+  from?: Element;
+}
+
+/** For a menu that hangs from what you pressed. */
+export function under({ currentTarget }: { currentTarget: Element }): MenuPlace {
+  const { left, bottom } = currentTarget.getBoundingClientRect();
+  return { x: left, y: bottom + 2, from: currentTarget };
+}
+
 /**
  * A small menu at a point in the window. Arrow keys move, Escape or a click elsewhere closes it. On a
  * phone it comes up from the bottom instead, and a smaller menu takes the place of the one it's in.
  */
-export function PopupMenu(props: {
+export function PopupMenu(props: MenuPlace & {
   label: string;
-  x: number;
-  y: number;
   /** Whether it goes above that point instead of under it. */
   isAbove?: boolean;
   choices: MenuChoice[];
   message?: string;
   onClose: () => void;
 }) {
-  const { x, y, isAbove, onClose, ...list } = props;
+  const { x, y, from, isAbove, onClose, ...list } = props;
   const { isPhone } = useStore(device);
   const element = useRef<HTMLDivElement>(null);
   useCloseWithBack(isPhone ? onClose : null);
@@ -57,15 +68,33 @@ export function PopupMenu(props: {
 
   useEffect(() => {
     const closeOutside = ({ target }: Event) => {
-      if (!element.current?.contains(target as Node) && !(target as Element).closest('.menu-shade')) onClose();
+      if (element.current?.contains(target as Node) || from?.contains(target as Node)) return;
+      if (!(target as Element).closest('.menu-shade')) onClose();
     };
     document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('dragstart', onClose);
     window.addEventListener('blur', onClose);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('dragstart', onClose);
       window.removeEventListener('blur', onClose);
     };
-  }, [onClose]);
+  }, [from, onClose]);
+
+  // The button it hangs from stays lit, and pressing that again puts the menu away.
+  useEffect(() => {
+    if (!from) return;
+    const putAway = (event: Event) => {
+      event.stopPropagation();
+      onClose();
+    };
+    from.setAttribute('aria-expanded', 'true');
+    from.addEventListener('click', putAway, true);
+    return () => {
+      from.removeAttribute('aria-expanded');
+      from.removeEventListener('click', putAway, true);
+    };
+  }, [from, onClose]);
 
   return (
     <>

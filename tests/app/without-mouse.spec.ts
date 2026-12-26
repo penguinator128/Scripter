@@ -17,6 +17,11 @@ const film = () =>
 
 const width = async (region: Locator) => Math.round((await region.boundingBox())!.width);
 const isOn = (locator: Locator) => locator.evaluate((one) => one === document.activeElement);
+/** Puts you in the script. It puts its cursor back a moment later, sooner than anyone could press a key. */
+async function goToScript({ page }: OpenApp): Promise<void> {
+  await page.locator('.ProseMirror').focus();
+  await page.waitForTimeout(60);
+}
 
 /** Goes down a menu, into smaller ones, and chooses the last. */
 async function choose({ page }: OpenApp, ...names: string[]): Promise<void> {
@@ -42,7 +47,7 @@ test('panels can be made bigger and moved, and F6 goes round them', async ({ ope
   await expect.poll(() => width(region('Scenes'))).toBe(before + 59);
   expect(Number(await bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
 
-  await page.locator('.ProseMirror').focus();
+  await goToScript(opened);
   await page.keyboard.press('F6');
   await expect(page.getByRole('tab', { name: 'Inspector' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -86,7 +91,7 @@ test('a menu’s about whatever you’re on', async ({ openFile }) => {
   const opened = await openFile(film());
   const { page } = opened;
   const editor = page.locator('.ProseMirror');
-  await editor.focus();
+  await goToScript(opened);
   await press(opened, 'Mod+ArrowUp');
   await goToRowEnd(opened);
   await page.keyboard.press('Shift+F10');
@@ -114,12 +119,11 @@ test('a menu’s about whatever you’re on', async ({ openFile }) => {
 test('keys only end up in the script while you’re in it', async ({ openFile }) => {
   const opened = await openFile(film());
   const { page } = opened;
-  const editor = page.locator('.ProseMirror');
   const before = await linesOnPage(opened);
   await goToRowEnd(opened);
   const places = [page.getByRole('tab', { name: 'Inspector' }), page.getByRole('separator', { name: 'Between Scenes and Script' })];
   for (const place of places) {
-    await editor.focus();
+    await goToScript(opened);
     await place.focus();
     for (const key of ['x', 'Backspace', 'Delete', 'Home', 'ArrowUp', 'y', 'Enter']) {
       await page.keyboard.press(key);
@@ -128,7 +132,7 @@ test('keys only end up in the script while you’re in it', async ({ openFile })
   }
   expect(await linesOnPage(opened)).toEqual(before);
   // Going back to it carries on from where you were.
-  await editor.focus();
+  await goToScript(opened);
   await page.keyboard.type('!');
   expect((await linesOnPage(opened))[0]).toBe('INT. KITCHEN - DAY!');
 });
@@ -193,8 +197,9 @@ test('a board can be filled, joined up and moved around', async ({ openFile }) =
   await choose(opened, 'Connect To', 'A storm');
   await expect(page.locator('.board-links [data-link]')).toHaveCount(1);
   await expect(board).toBeFocused();
+  await expect.poll(async () => (await saved())?.links.length).toBe(1);
   const [bell, storm] = [await nodeOf('A bell'), await nodeOf('A storm')];
-  await expect.poll(async () => (await saved()).links.map(({ from, to }) => [from, to])).toEqual([[bell.id, storm.id]]);
+  expect((await saved()).links.map(({ from, to }) => [from, to])).toEqual([[bell.id, storm.id]]);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowDown');
   await expect.poll(async () => ((one) => [one.x - bell.x, one.y - bell.y])(await nodeOf('A bell'))).toEqual([20, 1]);
@@ -245,11 +250,10 @@ test('a right-click’s about the card you clicked, not the one you’d picked',
 test('a note can be sized and pointed at something', async ({ openFile }) => {
   const opened = await openFile(film());
   const { page } = opened;
-  const editor = page.locator('.ProseMirror');
-  await editor.focus();
+  await goToScript(opened);
   await press(opened, 'Mod+Alt+M');
   await page.keyboard.type('Too small?');
-  await editor.focus();
+  await goToScript(opened);
   await goToRowStart(opened);
   for (const _letter of 'INT.') await page.keyboard.press('Shift+ArrowRight');
   const [notes, inspector] = [page.getByRole('tab', { name: 'Notes' }), page.getByRole('tab', { name: 'Inspector' })];

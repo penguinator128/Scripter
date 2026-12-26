@@ -2,6 +2,7 @@
 :root {
   --small: calc(1.1rem * var(--words, 1));
 
+  accent-color: var(--accent);
   background: var(--window, #1c1c1c);
   color: var(--text);
   font-size: calc(10px * var(--size, 1));
@@ -94,11 +95,17 @@ textarea {
   background: var(--field);
   color: var(--text);
 }
+select {
+  text-overflow: ellipsis;
+}
 textarea {
   resize: vertical;
 }
-input[type='checkbox'] {
-  accent-color: var(--accent);
+/* As big as the words beside them. */
+input:where([type='checkbox'], [type='radio']) {
+  flex: none;
+  width: calc(1.3rem * var(--words, 1));
+  height: calc(1.3rem * var(--words, 1));
 }
 ::placeholder {
   color: var(--quiet-text);
@@ -143,23 +150,29 @@ button.main:hover:not(:disabled) {
 .spring {
   flex: 1;
 }
-.group {
+/* Joined together. In segments, you pick one of them. */
+:is(.group, .segments) {
   display: flex;
 }
-.group button {
+:is(.group, .segments) button {
   border-radius: 0;
 }
-.group button:not(:first-child) {
+:is(.group, .segments) button:not(:first-child) {
   margin-left: -1px;
 }
-.group button:first-child {
-  border-radius: 0.4rem 0 0 0.4rem;
+:is(.group, .segments) button:first-child {
+  border-radius: 0.3rem 0 0 0.3rem;
 }
-.group button:last-child {
-  border-radius: 0 0.4rem 0.4rem 0;
+:is(.group, .segments) button:last-child {
+  border-radius: 0 0.3rem 0.3rem 0;
 }
-.group button[aria-pressed='true'] {
+:is(.group, .segments) button[aria-pressed='true'] {
   z-index: 1;
+}
+.segments button[aria-pressed='true'] {
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--button-text);
 }
 .tick {
   display: flex;
@@ -169,7 +182,26 @@ button.main:hover:not(:disabled) {
 /* Level with the middle of the words, instead of sitting on the line they do. */
 .tick > input {
   position: relative;
-  top: 0.2rem;
+  top: calc(0.2rem * var(--words, 1));
+}
+/* What's folded away has the same arrow everywhere. */
+summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  margin-left: -0.4rem;
+  color: var(--quiet-text);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary > .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+details:not([open]) > summary > .icon {
+  rotate: -90deg;
 }
 
 /* First screen */
@@ -261,13 +293,13 @@ button.main:hover:not(:disabled) {
 .home-tools input {
   width: 18rem;
 }
-.home-tools .group .icon {
+.home-tools .segments .icon {
   display: block;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
-.home-tools .group button {
-  padding: 0.25rem 0.7rem;
+.home-tools .segments button {
+  padding: 0.3rem 0.7rem;
 }
 .home-empty {
   padding: 3rem 0;
@@ -275,9 +307,6 @@ button.main:hover:not(:disabled) {
 }
 .home section > .quiet {
   padding-top: 1.6rem;
-}
-.home summary {
-  color: var(--quiet-text);
 }
 .home-archived,
 .home-elsewhere,
@@ -375,8 +404,8 @@ button.main:hover:not(:disabled) {
 }
 .film-words b .icon {
   flex: none;
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 .film-words :is(b span, small) {
   overflow: hidden;
@@ -576,12 +605,9 @@ button.main:hover:not(:disabled) {
 }
 .film-references > summary {
   margin-bottom: 0.4rem;
-}
-.film-references > summary h2 {
-  display: inline;
+  color: var(--text);
 }
 .film-references > summary small {
-  margin-left: 0.6rem;
   color: var(--quiet-text);
 }
 .film-list {
@@ -625,8 +651,8 @@ div.film-row {
   text-align: right;
 }
 .film-row .icon {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.8rem;
+  height: 1.8rem;
   color: var(--quiet-text);
 }
 .film-crew > li {
@@ -743,8 +769,8 @@ div.film-row {
   font-size: var(--small);
 }
 .beside header .quiet .icon {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 .beside-start {
   display: flex;
@@ -770,14 +796,15 @@ div.film-row {
 .compare-which {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: end;
-  gap: 0.8rem;
+  gap: 0.6rem 0.8rem;
   padding: 0.6rem 0.8rem;
   border-bottom: 1px solid var(--divider);
 }
 .compare-which label {
   display: flex;
-  flex: 1;
+  flex: 1 1 calc(11rem * var(--words, 1));
   flex-direction: column;
   gap: 0.3rem;
   min-width: 0;
@@ -1111,7 +1138,7 @@ div.film-row {
   justify-content: space-between;
   gap: 2.8rem;
   width: 100%;
-  padding: 0.2rem 0.8rem 0.2rem 2.2rem;
+  padding: 0.2rem 1rem 0.2rem 2.2rem;
   border-color: transparent;
   text-align: left;
 }
@@ -1183,8 +1210,8 @@ div.film-row {
   font-weight: 600;
 }
 .back .icon {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.4rem;
+  height: 1.4rem;
   stroke-width: 2;
 }
 .title-row .project-name {
@@ -1213,8 +1240,8 @@ button.project-name span {
 }
 .project-name .icon {
   flex: none;
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
   color: var(--quiet-text);
   opacity: 0;
 }
@@ -1235,8 +1262,8 @@ input.project-name {
   font-size: var(--small);
 }
 .save-state .icon {
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 .save-state.problem {
   height: 2.2rem;
@@ -1259,8 +1286,8 @@ button.drive-badge {
   border-color: transparent;
 }
 .drive-badge .icon {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.8rem;
+  height: 1.8rem;
 }
 .drive-badge[data-status='attention'] {
   border-color: var(--problem);
@@ -1276,8 +1303,8 @@ button.drive-badge {
 }
 .card-drive .icon {
   display: block;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 .card-drive[data-status='attention'] {
   color: var(--problem);
@@ -1432,8 +1459,9 @@ button.drive-badge {
   padding: 0 0.6rem;
 }
 .tools select {
-  width: 12.6rem;
+  width: calc(12.6rem * var(--words, 1));
   height: 2.4rem;
+  padding-block: 0;
 }
 .tools .divider {
   width: 1px;
@@ -1473,10 +1501,6 @@ button.drive-badge {
 .text-size .size {
   min-width: 4.08rem;
 }
-.text-size .icon {
-  width: 1.6rem;
-  height: 1.6rem;
-}
 
 /* Every tool, to use or to put in the top bar */
 
@@ -1489,7 +1513,7 @@ button.drive-badge {
   flex-direction: column;
   gap: 0.8rem;
   box-sizing: border-box;
-  width: min(79.2rem, calc(100vw - 1.2rem));
+  width: min(82rem, calc(100vw - 1.2rem));
   max-height: calc(100vh - 10rem);
   padding: 1rem;
   border: 1px solid var(--edge);
@@ -1508,7 +1532,7 @@ button.drive-badge {
 .tool-groups {
   overflow-y: auto;
   columns: 4 16.8rem;
-  column-gap: 1.4rem;
+  column-gap: 1.2rem;
 }
 .tool-groups h3 {
   break-after: avoid;
@@ -1536,10 +1560,9 @@ button.drive-badge {
   gap: 0.7rem;
   min-width: 0;
   padding: 0.2rem 0.5rem;
-  overflow: hidden;
   border-color: transparent;
   text-align: left;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 .tool-icon {
   flex: none;
@@ -1608,6 +1631,7 @@ button.drive-badge {
 
 .icon {
   display: block;
+  flex: none;
   width: 1.8rem;
   height: 1.8rem;
   fill: none;
@@ -1649,6 +1673,7 @@ button.drive-badge {
   background: var(--panel);
 }
 .dock-group > header {
+  container: names / inline-size;
   display: flex;
   flex: none;
   align-items: center;
@@ -1671,13 +1696,40 @@ button.drive-badge {
   color: var(--quiet-text);
   text-overflow: ellipsis;
 }
+/* The one you're looking at keeps its whole name. The others share what's left. */
 .dock-group [role='tab'][aria-selected='true'] {
+  flex: none;
+  max-width: 100%;
   background: var(--panel);
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 .dock-group [role='tab']:focus-visible {
   outline-offset: -2px;
+}
+/* With little room, the names matter more than these, which are in a tab's own menu too. */
+@container names (width < 22em) {
+  :root:not([data-touch]) header:has([role='tab']:nth-child(3)) > :is(.fill, .close) {
+    display: none;
+  }
+  header:has([role='tab']:nth-child(3)) [role='tab'] {
+    padding-inline: 0.6rem;
+  }
+}
+@container names (width < 15.5em) {
+  :root:not([data-touch]) header:has([role='tab']:nth-child(2)) > :is(.fill, .close) {
+    display: none;
+  }
+  header:has([role='tab']:nth-child(2)) [role='tab'] {
+    padding-inline: 0.6rem;
+  }
+}
+/* In with words, it's as big as they are. */
+:is(.link, .chip, .ignore, .picture-picker) > .icon {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
 }
 .tiny {
   flex: none;
@@ -1878,7 +1930,6 @@ button.drive-badge {
 }
 .stats-parts > header {
   display: flex;
-  justify-content: flex-end;
 }
 .stats-parts > div + div {
   padding-top: 1rem;
@@ -1899,15 +1950,6 @@ button.drive-badge {
     padding-top: 0;
     border-top: 0;
   }
-}
-.stats .with-icon {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.stats .with-icon .icon {
-  width: 1.6rem;
-  height: 1.6rem;
 }
 .meter {
   display: block;
@@ -1955,8 +1997,8 @@ button.drive-badge {
 }
 .goal-list .icon {
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.4rem;
+  height: 1.4rem;
   color: var(--accent);
 }
 .status-bar .goals-here {
@@ -1977,11 +2019,6 @@ button.drive-badge {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-}
-.writing-chart .segments button {
-  flex: auto;
-  height: 2.2rem;
-  padding: 0 0.4rem;
 }
 .chart-said {
   display: flex;
@@ -2070,9 +2107,6 @@ button.drive-badge {
   justify-content: space-between;
   gap: 0.4rem;
 }
-.chart-numbers summary {
-  color: var(--quiet-text);
-}
 .chart-numbers table {
   width: 100%;
   margin-top: 0.4rem;
@@ -2113,15 +2147,6 @@ button.drive-badge {
 .fact-lines dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.fact-lines .link {
-  text-align: left;
-  white-space: normal;
-}
-.name-list .link {
-  align-self: flex-start;
-  text-align: left;
-  white-space: normal;
 }
 
 .goal-boxes {
@@ -2294,7 +2319,6 @@ button.drive-badge {
 progress {
   width: 100%;
   height: 0.6rem;
-  accent-color: var(--accent);
 }
 
 .shots {
@@ -2355,7 +2379,8 @@ progress {
   display: block;
   padding: 0 0.6rem 0.4rem;
 }
-.shot-table .done .cell {
+/* A finished shot's words are quieter, and still easy to read. */
+:is(.shot-table .done, .story-card.done) :is(.cell, .shot-words .link) {
   color: var(--quiet-text);
 }
 .shot-table .dragged,
@@ -2431,7 +2456,8 @@ progress {
   background: var(--panel);
   color: var(--accent-text);
 }
-tr:is(:hover, :focus-within) .number-cell .tiny {
+tr:is(:hover, :focus-within) .number-cell .tiny,
+.number-cell .tiny[aria-expanded='true'] {
   opacity: 1;
 }
 .shot-table th {
@@ -2531,8 +2557,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   flex: 1;
   min-width: 0;
   color: var(--text);
-  text-align: left;
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 .shot-words b {
@@ -2560,7 +2584,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .shot-place > .link {
   flex-basis: 100%;
-  text-align: left;
 }
 .worked-out {
   padding: 0.3rem 0;
@@ -2579,7 +2602,7 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   color: var(--quiet-text);
 }
 .frame-shape :is(select, input) {
-  width: 16.4rem;
+  width: calc(16.4rem * var(--words, 1));
 }
 
 /* The storyboard */
@@ -2639,9 +2662,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .story-card[data-drop='after']::before {
   right: -0.7rem;
   left: auto;
-}
-.story-card.done > :not(header, .story-frame) {
-  opacity: 0.7;
 }
 .story-card > header {
   display: flex;
@@ -2790,13 +2810,12 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 /* The list of elements. Its rows are like the shot list's, with a heading for each group. */
 .elements table {
   width: 100%;
-  min-width: var(--least);
 }
 .elements header select {
-  max-width: 12.6rem;
+  max-width: calc(12rem * var(--words, 1));
 }
 .elements header input[type='search'] {
-  width: 11rem;
+  width: calc(10rem * var(--words, 1));
 }
 .elements td:first-child {
   padding: 0;
@@ -2849,7 +2868,7 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .add-item input {
   flex: 1;
-  width: 13rem;
+  width: calc(13rem * var(--words, 1));
   min-width: 0;
 }
 .add-item select {
@@ -2917,7 +2936,7 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   gap: 0.4rem 1.2rem;
-  margin: 0;
+  margin: 0 0 1rem;
   padding: 0;
   list-style: none;
 }
@@ -3149,6 +3168,9 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.note-node > .node-top {
+  color: color-mix(in srgb, var(--quiet-text), var(--text) 20%);
 }
 .node-top .icon {
   width: 13px;
@@ -3788,16 +3810,11 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
     padding: 0.4rem 0 0 0.5rem;
   }
 }
-.details .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
 
 /* The outline: the whole story by length, with a lane for each storyline */
 
 .outline {
-  --names: 15rem;
+  --names: calc(15rem * var(--words, 1));
 
   display: flex;
   flex: 1;
@@ -3866,9 +3883,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   top: 0;
   background: var(--panel);
   font-size: var(--small);
-}
-.ruler-row > .row-name {
-  gap: 0;
 }
 .ruler-row .tiny {
   flex: none;
@@ -4040,11 +4054,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .lane-name[aria-pressed='true'] {
   font-weight: 600;
 }
-.more-row .link {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
 .outline .faded {
   opacity: 0.3;
 }
@@ -4147,6 +4156,9 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   gap: 0.4rem 0.8rem;
   padding: 0.4rem 0.6rem;
 }
+.cast > header > [role='status'] {
+  margin-left: auto;
+}
 .cast-list {
   flex: 1;
   overflow-y: auto;
@@ -4159,7 +4171,7 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem * var(--words, 1)), 1fr));
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -4373,8 +4385,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .scene-lines > .link {
   margin-top: 0.6rem;
-  text-align: left;
-  white-space: normal;
 }
 .photos {
   display: grid;
@@ -4484,8 +4494,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .check > .link {
   color: var(--text);
-  text-align: left;
-  white-space: normal;
 }
 .check-words {
   display: -webkit-box;
@@ -4514,6 +4522,9 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   border-color: transparent;
   color: var(--quiet-text);
 }
+.check-fixes .ignore:first-child {
+  margin-left: -0.7rem;
+}
 
 .scenes {
   display: flex;
@@ -4523,11 +4534,12 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .scenes > header {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.2rem;
   padding: 0.6rem;
 }
 .scenes > header input {
-  flex: 1;
+  flex: 1 1 calc(9rem * var(--words, 1));
   min-width: 0;
 }
 .scenes .empty {
@@ -4616,9 +4628,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
-  padding: 0 0.5rem;
-  border-color: transparent;
-  color: var(--quiet-text);
 }
 .omitted-scene .heading {
   color: var(--quiet-text);
@@ -4647,6 +4656,18 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   flex-direction: column;
   gap: 0.4rem;
   user-select: text;
+}
+/* With little room, words and buttons go on to another row instead of off the edge. */
+:where(.details) button {
+  max-width: 100%;
+  white-space: normal;
+}
+.details :is(.group, .segments) {
+  flex-wrap: wrap;
+}
+.details :is(.group, .segments) button {
+  flex: auto;
+  padding-inline: 0.4rem;
 }
 .details h3 {
   overflow-wrap: anywhere;
@@ -4680,13 +4701,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .inspector-part > h4 {
   margin-bottom: 0.6rem;
 }
-.inspector .group {
-  flex-wrap: wrap;
-}
-.inspector .group button {
-  flex: 1;
-  padding-inline: 0.4rem;
-}
 .inspector-part > h4 .fold {
   display: flex;
   align-items: center;
@@ -4703,8 +4717,9 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 }
 .found h4 {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0 0.5rem;
 }
 .found h4 .link {
   margin-left: auto;
@@ -4727,8 +4742,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   min-width: 0;
   padding: 0.2rem 0.3rem;
   color: var(--text);
-  text-align: left;
-  white-space: normal;
 }
 .found li > .link + :is(.tiny, .quiet) {
   margin-right: auto;
@@ -4736,10 +4749,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .found li > .link + .tiny {
   margin-right: 0;
   margin-left: auto;
-}
-.chip .icon {
-  width: 1rem;
-  height: 1rem;
 }
 .facts {
   display: grid;
@@ -4755,10 +4764,6 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.facts .link {
-  text-align: left;
-  white-space: normal;
-}
 .facts:empty {
   display: none;
 }
@@ -4770,7 +4775,7 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .pairs > div {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 .pairs label {
@@ -4783,7 +4788,8 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
   justify-content: flex-end;
 }
 .inspector .shot-words {
-  padding: 0;
+  gap: 0.4rem;
+  padding: 0.8rem 0 0;
 }
 .inspector .picture-box {
   padding: 0;
@@ -4808,10 +4814,21 @@ tr:is(:hover, :focus-within) .number-cell .tiny {
 .details > label,
 .details legend,
 .details h4 {
-  margin-top: 0.8rem;
   padding: 0;
   color: var(--quiet-text);
   font-weight: 400;
+}
+/* Everything starts as far below what's above it as anything else of its kind. */
+.details > label,
+.details h4,
+.details > :is(fieldset, .pairs):not(:first-child, h4 + *) {
+  margin-top: 0.8rem;
+}
+.details > :is(.facts, .answers, button:not(.link)):not(:first-child) {
+  margin-top: 0.4rem;
+}
+.details > button:not(.link) {
+  align-self: flex-start;
 }
 fieldset {
   display: flex;
@@ -4949,8 +4966,6 @@ legend {
 .arrow-list li > div > :first-child:not(.tiny) {
   flex: 1;
   min-width: 0;
-  text-align: left;
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 .arrow-lines .tiny {
@@ -5031,8 +5046,8 @@ legend {
   gap: 0.4rem;
 }
 .status-bar .icon {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.4rem;
+  height: 1.4rem;
 }
 
 /* Small lists that float over the script */
@@ -5067,12 +5082,12 @@ legend {
   background: var(--hover);
 }
 .popup-menu button[aria-checked] {
-  padding-left: 2.4rem;
+  padding-left: 2.2rem;
 }
 .popup-menu button[aria-checked='true']::before {
   content: '✓';
   position: absolute;
-  margin-left: -1.6rem;
+  margin-left: -1.5rem;
 }
 .popup-menu {
   max-height: calc(100vh - 0.8rem);
@@ -5084,9 +5099,9 @@ legend {
 .popup-menu .separate:not(:first-child)::after {
   content: '';
   position: absolute;
-  top: -0.6rem;
-  right: 0;
-  left: 0;
+  top: calc(-0.5rem - 1px);
+  right: 0.2rem;
+  left: 0.2rem;
   border-top: 1px solid var(--divider);
 }
 .popup-menu p {
@@ -5243,11 +5258,14 @@ legend {
   align-items: center;
   gap: 0.8rem;
 }
+.inline > select {
+  min-width: 0;
+}
 
 .with-preview {
   display: grid;
   flex: 1;
-  grid-template-columns: 25.2rem 1fr;
+  grid-template-columns: calc(25.2rem * max(1, var(--words, 1))) 1fr;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 1.2rem 1.6rem;
   min-height: 0;
@@ -5268,7 +5286,7 @@ legend {
 .with-preview .options label:not(.tick) {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.4rem;
 }
 .options h3 {
   margin-top: 0.6rem;
@@ -5296,7 +5314,7 @@ legend {
   /* Keeps the choices off the scroll bar. */
   padding-right: 0.8rem;
 }
-.export .options .segments button {
+.options .segments button {
   flex: 1;
   padding-inline: 0.4rem;
 }
@@ -5307,7 +5325,7 @@ legend {
 .export .field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.4rem;
 }
 .export-parts {
   display: flex;
@@ -5347,8 +5365,8 @@ legend {
 }
 .export-part .icon {
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.8rem;
+  height: 1.8rem;
 }
 .export-part small + .icon {
   color: var(--quiet-text);
@@ -5394,7 +5412,6 @@ legend {
   grid-column: 1 / -1;
   width: 100%;
   padding: 0;
-  accent-color: var(--accent);
 }
 .mark-looks > div {
   display: grid;
@@ -5507,14 +5524,8 @@ legend {
   gap: 0.7rem;
 }
 .revision {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--edge);
-}
-.revision > button {
-  white-space: normal;
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--divider);
 }
 .paper-colour {
   width: 1.4rem;
@@ -5545,6 +5556,8 @@ legend {
   padding: 0;
   border: 0;
   color: var(--accent-text);
+  text-align: inherit;
+  white-space: normal;
 }
 .link:hover:not(:disabled) {
   background: none;
@@ -5654,7 +5667,7 @@ legend {
 .settings-body {
   display: grid;
   flex: 1;
-  grid-template-columns: 20rem 1fr;
+  grid-template-columns: minmax(20rem, max-content) 1fr;
   min-height: 0;
 }
 .settings nav {
@@ -5729,9 +5742,20 @@ legend {
 .setting-name small {
   display: block;
 }
+.setting:not(.wide-setting) > .setting-name {
+  flex: 1 1 calc(14rem * var(--words, 1));
+}
 .setting-control {
   flex: none;
   max-width: 100%;
+}
+/* A slider gets shorter before the words beside it get narrower. */
+.setting-control:has(> .slider) {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.setting:has(.slider) > .setting-name {
+  flex-shrink: 0;
 }
 .setting-control > input[type='text'] {
   width: 24rem;
@@ -5743,8 +5767,8 @@ legend {
 }
 .slider input {
   width: 22rem;
+  min-width: 8rem;
   padding: 0;
-  accent-color: var(--accent);
 }
 
 .switch {
@@ -5774,27 +5798,6 @@ legend {
 .switch:checked::before {
   background: var(--button-text);
   translate: 1.4rem;
-}
-.segments {
-  display: flex;
-}
-.segments button {
-  border-radius: 0;
-}
-.segments button:first-child {
-  border-radius: 0.4rem 0 0 0.4rem;
-}
-.segments button:last-child {
-  border-radius: 0 0.4rem 0.4rem 0;
-}
-.segments button:not(:first-child) {
-  margin-left: -1px;
-}
-.segments button[aria-pressed='true'] {
-  z-index: 1;
-  border-color: var(--button);
-  background: var(--button);
-  color: var(--button-text);
 }
 
 .themes {

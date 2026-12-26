@@ -13,6 +13,7 @@ import type { Session } from '../session';
 import { usePart, useStore } from '../store';
 import { keepFocus } from './controls';
 import { formatCount } from './format';
+import { Icon } from './Icon';
 import { SheetView } from './SheetView';
 import { ShotMarks } from './ShotMarks';
 import { FollowStoryline, useFollowed } from './storyline-parts';
@@ -332,10 +333,10 @@ function FindBar({ app, session }: { app: App; session: Session }) {
           }}
         />
         <button data-tip="Previous match" aria-label="Previous match" onClick={() => editor.selectMatch(-1)}>
-          ↑
+          <Icon name="up" />
         </button>
         <button data-tip="Next match" aria-label="Next match" onClick={() => editor.selectMatch(1)}>
-          ↓
+          <Icon name="down" />
         </button>
         <label className="tick">
           <input type="checkbox" checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />
@@ -350,7 +351,7 @@ function FindBar({ app, session }: { app: App; session: Session }) {
         </span>
         <span className="spring" />
         <button data-tip="Close" data-tip-keys="Esc" aria-label="Close find" onClick={close}>
-          ✕
+          <Icon name="close" />
         </button>
       </div>
       <div>

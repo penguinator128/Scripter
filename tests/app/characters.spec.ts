@@ -123,7 +123,7 @@ test('adds boxes of your own, and people who haven’t spoken yet', async ({ ope
   // There's a way in from the film's own page.
   await page.locator('.film-start').getByRole('button', { name: 'Characters' }).click();
   await page.locator('.card', { hasText: 'SAM' }).click();
-  await part(opened, 'Your Own Boxes').getByRole('button', { name: '+ Add a Box…' }).click();
+  await part(opened, 'Your Own Boxes').getByRole('button', { name: 'Add a Box…' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('Favourite song');
   await page.keyboard.press('Enter');
   await part(opened, 'Your Own Boxes').getByLabel('Favourite song', { exact: true }).fill('Anything slow');

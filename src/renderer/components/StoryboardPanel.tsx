@@ -13,7 +13,7 @@ import { tip } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PicturePicker } from './PictureBox';
-import { PopupMenu } from './PopupMenu';
+import { type MenuPlace, PopupMenu } from './PopupMenu';
 import {
   type Choices, dropOn, type DropTarget, FrameShape, isSameShot, ShotBox, ShotHandle, ShotLink, storyWidth, useShots, useShotToShow,
 } from './shot-parts';
@@ -25,7 +25,7 @@ export function StoryboardPanel({ app, session }: Props) {
   const { shots, scenes, columns, choices, chosen } = useShots({ app, session });
   const { frameShape } = useStore(session.editor.settled).settings;
   const shape = readFrame(frameShape) ?? readFrame(usualFrame)!;
-  const [menu, setMenu] = useState<{ x: number; y: number; shot: string } | null>(null);
+  const [menu, setMenu] = useState<(MenuPlace & { shot: string }) | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const holder = useRef<HTMLDivElement>(null);
@@ -92,6 +92,7 @@ export function StoryboardPanel({ app, session }: Props) {
           label="Shot"
           x={menu.x}
           y={menu.y}
+          from={menu.from}
           choices={shotMenu(app, session, menu.shot, 'storyboard')}
           onClose={() => setMenu(null)}
         />
@@ -107,7 +108,7 @@ interface CardProps extends Props {
   isChosen: boolean;
   isDragged: boolean;
   side: DropTarget['side'] | undefined;
-  onMenu: (menu: { x: number; y: number; shot: string }) => void;
+  onMenu: (menu: MenuPlace & { shot: string }) => void;
   onDrag: (id: string | null) => void;
   onTarget: (target: DropTarget | null) => void;
 }

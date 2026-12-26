@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model';
 import { newId } from '../id';
+import { shorten } from '../shorten';
 import { markedWords } from './marked-words';
 import { eachLine, type Scene } from './scenes';
 import { lineOf, settingsOf, textOf } from './schema';
@@ -117,15 +118,6 @@ export function omittedArrows(doc: Node): Set<string> {
     for (const id of ids) found.add(id);
   });
   return found;
-}
-
-/** Enough of some words to know them by. */
-export function shorten(text: string, most = 60): string {
-  const words = text.replace(/\s+/g, ' ').trim();
-  if (words.length <= most) return words;
-  // It stops between two words, unless there's a very long one.
-  const end = words.lastIndexOf(' ', most - 1);
-  return `${words.slice(0, end > most / 3 ? end : most - 1).replace(/[\s.,;:–—-]+$/, '')}…`;
 }
 
 /** What a note's called in lists and to a screen reader: how it starts. */

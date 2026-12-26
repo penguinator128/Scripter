@@ -5,10 +5,10 @@ import type { App } from '../app';
 import { type Badge, type DriveView, statusNames, troubleWords } from '../drive';
 import type { Session } from '../session';
 import { Store, useStore } from '../store';
-import { keepFocus, tip } from './controls';
+import { Foldaway, keepFocus, tip } from './controls';
 import { formatCount, formatDay } from './format';
 import { Icon, type IconName } from './Icon';
-import { type MenuChoice, PopupMenu } from './PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from './PopupMenu';
 
 // Everything about Google Drive outside its Settings page. None of it's here until the app has an ID to sign in with.
 
@@ -31,7 +31,7 @@ export const BadgeWords = ({ badge: { status } }: { badge: Badge }) => (
 
 /** Synced, Syncing, Offline or Needs attention. Clicking it says more, and what you can do. */
 function BadgeButton({ drive, badge, choices }: { drive: DriveView; badge: Badge; choices: MenuChoice[] }) {
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const { status, text, fix } = badge;
   const name = status === 'here' ? `Only ${onThisDevice}` : statusNames[status];
   return (
@@ -41,12 +41,8 @@ function BadgeButton({ drive, badge, choices }: { drive: DriveView; badge: Badge
         data-status={status}
         aria-label={`Google Drive: ${name}`}
         aria-haspopup="menu"
-        aria-expanded={menu !== null}
         onMouseDown={keepFocus}
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: left, y: bottom + 2 });
-        }}
+        onClick={(event) => setMenu(under(event))}
         {...tip(name, text)}
       >
         <Icon name={icons[status]} />
@@ -197,8 +193,7 @@ export function FilmsElsewhere({ app }: { app: App }) {
   if (!state || state.elsewhere.length === 0) return null;
   const { drive } = app;
   return (
-    <details className="home-elsewhere" open={state.elsewhere.some(({ problem }) => problem) || undefined}>
-      <summary>Only in Google Drive ({state.elsewhere.length})</summary>
+    <Foldaway name={`Only in Google Drive (${state.elsewhere.length})`} className="home-elsewhere" isOpen={state.elsewhere.some(({ problem }) => problem)}>
       <ul>
         {state.elsewhere.map((film) => (
           <li key={film.id}>
@@ -214,7 +209,7 @@ export function FilmsElsewhere({ app }: { app: App }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Foldaway>
   );
 }
 

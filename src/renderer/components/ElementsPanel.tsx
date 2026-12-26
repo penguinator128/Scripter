@@ -1,7 +1,7 @@
-import { type CSSProperties, memo, type ReactNode, useState } from 'react';
+import { memo, type ReactNode, useState } from 'react';
 import { type Item, type ItemCategory, itemDetails, itemStatuses, totalCost } from '../../shared/film/items';
 import { notPacked } from '../../shared/print/items';
-import { characterName, type Scene } from '../../shared/script/scenes';
+import { characterName, type Scene, sceneName } from '../../shared/script/scenes';
 import {
   filterItems, type GatheredItem, type ItemOrder, groupItems, isNeededIn, itemOrders, mentionsOf,
 } from '../../shared/script/tags';
@@ -14,7 +14,7 @@ import { pictureUrl } from '../pictures';
 import type { Session } from '../session';
 import { useStore } from '../store';
 import { MoreButton } from './controls';
-import { formatCount } from './format';
+import { columnWidth, formatCount } from './format';
 import { Icon } from './Icon';
 import { SceneChips } from './inspector/PeopleSections';
 import { AddItem, CategorySelect, Dot, StatusSelect, useItems } from './item-parts';
@@ -122,7 +122,7 @@ function List({ app, session }: Props) {
           [
             ...(session.hasOtherScripts ? [['script', 'Only this script'] as [string, string]] : []),
             ['none', 'Not in a scene'],
-            ...scenes.filter(({ omitted }) => !omitted).map(({ id, number, heading }): [string, string] => [id, `${number}. ${heading || 'Untitled scene'}`]),
+            ...scenes.filter(({ omitted }) => !omitted).map((one): [string, string] => [one.id, sceneName(one)]),
           ],
           (scene) => change({ scene }),
         )}
@@ -134,10 +134,6 @@ function List({ app, session }: Props) {
         <button className="tool with-text" data-tip="Change their names and colours, or add your own" onClick={() => app.dialog.set({ kind: 'categories' })}>
           <Icon name="palette" />
           Categories…
-        </button>
-        <button className="tool with-text" onClick={() => app.export('elements', { elements: { what: 'list' } })}>
-          <Icon name="export" />
-          Export…
         </button>
         <span className="quiet" role="status">
           {isFiltered && `${found.length} of `}
@@ -161,10 +157,10 @@ function List({ app, session }: Props) {
         <ShortList app={app} groups={groups} order={order} categories={categories} onMenu={setMenu} />
       ) : (
         <div className="shot-table">
-          <table style={{ '--least': `${columns.reduce((total, { width }) => total + width, 0) / 10}rem` } as CSSProperties}>
+          <table style={{ minWidth: columnWidth(columns.reduce((total, { width }) => total + width, 0)) }}>
             <colgroup>
               {columns.map(({ name, width }) => (
-                <col key={name} style={{ width: `${width / 10}rem` }} />
+                <col key={name} style={{ width: columnWidth(width) }} />
               ))}
             </colgroup>
             <thead>
@@ -433,15 +429,6 @@ function Packing({ app, session }: Props) {
             </button>
           ))}
         </div>
-        <button
-          className="tool with-text"
-          onClick={() =>
-            app.export('elements', { elements: { what: 'packing', ...(packFor ? { which: 'scenes', scenes: chosen.map(({ id }) => id) } : { which: 'all' }) } })
-          }
-        >
-          <Icon name="export" />
-          Export…
-        </button>
         {packed.length > 0 && (
           <button className="tool with-text" data-tip="Marks everything here as Have again" onClick={empty}>
             Untick All

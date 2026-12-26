@@ -5,6 +5,7 @@ import type { BackupSet, NewVersion, UpdateState } from '../../../shared/updates
 import type { App } from '../../app';
 import { whenWords } from '../../drive';
 import { wantedText } from '../../updates';
+import { Foldaway } from '../controls';
 import { formatDate, formatDay, formatSize } from '../format';
 import { notesHere, ReleaseNotes } from '../ReleaseNotes';
 import { type Details, type Group, type Row, type Section, startingWith, switchFor } from './rows';
@@ -55,10 +56,9 @@ export function updatesSection({ app, preferences, change }: Details, state: Upd
           isWide: true,
           isHidden: notesHere.length === 0,
           control: (
-            <details className="notes-here">
-              <summary>Read what’s new</summary>
+            <Foldaway name="Read what’s new" className="notes-here">
               <ReleaseNotes notes={notesHere} />
-            </details>
+            </Foldaway>
           ),
         },
         {

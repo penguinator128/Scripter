@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { afterPress } from '../press';
+import { Icon } from './Icon';
 
 export const startingTags = ['VO', 'Flashback', 'Dream', 'Montage', 'Location', 'Stunt', 'Night shoot', 'Extras'];
 
@@ -18,7 +19,7 @@ export function TagBox(props: { tags: string[]; noticed: string[]; known: string
     <div className="tag-box">
       {tags.map((tag) => (
         <button key={tag} className="chip" aria-label={`Remove tag ${tag}`} data-tip="Remove this tag" onClick={() => onChange(tags.filter((one) => one !== tag))}>
-          {tag} ×
+          {tag} <Icon name="close" />
         </button>
       ))}
       {noticed.filter((tag) => !has(tag)).map((tag) => (

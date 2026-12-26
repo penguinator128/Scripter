@@ -10,6 +10,7 @@ import { usePreviewSwitch } from './controls';
 import { Dialog } from './Dialog';
 import { formatDate } from './format';
 import { Icon } from './Icon';
+import { Segments } from './people-parts';
 import { SheetView } from './SheetView';
 
 const inch = 72;
@@ -111,13 +112,12 @@ function TitleOptions({ page, change, widest }: PartProps & { widest: number }) 
         Title
         <textarea rows={2} value={title} onChange={(event) => redraw({ title: event.target.value })} />
       </label>
-      <div className="group" role="group" aria-label="Title style">
-        {([['plain', 'Plain Courier'], ['font', 'Your fonts'], ['logo', 'Logo']] as const).map(([key, name]) => (
-          <button type="button" key={key} aria-pressed={style === key} onClick={() => change({ style: key })}>
-            {name}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label="Title style"
+        value={style}
+        choices={{ plain: 'Plain Courier', font: 'Your Fonts', logo: 'Logo' }}
+        onChange={(style) => change({ style })}
+      />
       {style === 'font' && (
         <>
           <label>
@@ -269,7 +269,7 @@ function CreditOptions({ page, change }: PartProps) {
                   setAdded(id);
                 }}
               >
-                + Another name
+                <Icon name="add" /> Another name
               </button>
             )}
           </div>

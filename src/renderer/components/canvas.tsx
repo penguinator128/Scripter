@@ -2,6 +2,7 @@ import { type Dispatch, type RefObject, type SetStateAction, useLayoutEffect, us
 import type { Point } from '../../shared/film/people';
 import { grid } from '../../shared/script/board';
 import { usePinch } from '../pinch';
+import { Icon } from './Icon';
 
 // A space to move around in and zoom, which the node board and the character map share.
 
@@ -142,13 +143,13 @@ export function ZoomButtons({ canvas: { view, zoomTo, fit }, all }: { canvas: Ca
   return (
     <>
       <button className="tool" aria-label="Zoom out" onClick={() => zoomTo(view.zoom / 1.25)}>
-        −
+        <Icon name="less" />
       </button>
       <button className="tool with-text" data-tip="Back to 100%" onClick={() => zoomTo(1)}>
         {Math.round(view.zoom * 100)}%
       </button>
       <button className="tool" aria-label="Zoom in" onClick={() => zoomTo(view.zoom * 1.25)}>
-        +
+        <Icon name="add" />
       </button>
       <button className="tool with-text" data-tip={all} onClick={() => fit()}>
         Fit

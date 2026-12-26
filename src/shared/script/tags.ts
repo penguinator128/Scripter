@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { castCategory, type Item, itemFinder, itemKey, newItem } from '../film/items';
 import { aboutPerson, isCast, pageFinder } from '../film/people';
-import { characterName, eachLine, type Scene } from './scenes';
+import { characterName, eachLine, type Scene, sceneName } from './scenes';
 import { lineOf, type ScriptSettings } from './schema';
 
 /** Some words in the script that say what an element is. */
@@ -182,7 +182,7 @@ export function groupItems(items: GatheredItem[], order: ItemOrder, scenes: Scen
     for (const { id, name, colour } of itemCategories) add(id, name || 'Unnamed Category', ({ category }) => category === id, colour);
     add('', 'No Category', ({ category }) => !itemCategories.some(({ id }) => id === category));
   } else if (order === 'scene') {
-    for (const scene of scenes) add(scene.id, `${scene.number}. ${scene.heading || 'Untitled scene'}`, (item) => isNeededIn(item, scene));
+    for (const scene of scenes) add(scene.id, sceneName(scene), (item) => isNeededIn(item, scene));
     add('', 'Not in a Scene', ({ inScenes }) => inScenes.length === 0);
   } else if (order === 'status') {
     for (const status of ['Need', 'Have', 'Packed', 'Returned']) add(status, status, (item) => item.status === status);

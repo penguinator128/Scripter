@@ -19,7 +19,7 @@ export function StatsPanel({ app, session }: { app: App; session: Session }) {
     <div className="stats">
       <div className="stats-parts">
         <header>
-          <button className="with-icon" onClick={() => openGoals(app)} {...tip('Choose Stats', 'Pick what’s shown here, and set your goals')}>
+          <button className="tool with-text" onClick={() => openGoals(app)} {...tip('Choose Stats', 'Pick what’s shown here, and set your goals')}>
             <Icon name="settings" />
             Choose Stats…
           </button>

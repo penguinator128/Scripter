@@ -1,7 +1,7 @@
 import { formatCount } from '../count';
 import { castCategory, totalCost } from '../film/items';
 import { formatEighths, type Layout } from '../script/layout';
-import { parseHeading, type Scene } from '../script/scenes';
+import { parseHeading, type Scene, sceneName } from '../script/scenes';
 import type { ScriptSettings } from '../script/schema';
 import { type GatheredItem, groupItems, isNeededIn, itemOrders, type ItemOrder } from '../script/tags';
 import type { Block, Paperwork } from './paperwork';
@@ -171,7 +171,7 @@ export function breakdown(source: ItemSource, choices: ItemChoices): Paperwork {
       : groups;
     return [
       ...(index > 0 ? [{ kind: 'new-page' } as const] : []),
-      { kind: 'heading', text: `${scene.number}. ${scene.heading || 'Untitled scene'}` },
+      { kind: 'heading', text: sceneName(scene) },
       {
         kind: 'facts',
         facts: [

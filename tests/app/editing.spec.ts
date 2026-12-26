@@ -293,6 +293,26 @@ test('the icon for the line you are on is lit, and clicking one changes the line
   await expect(page.locator('.line').nth(1)).toHaveAttribute('data-type', 'transition');
 });
 
+test('the button a menu hangs from stays lit, and clicking it again puts the menu away', async ({ openFile }) => {
+  const opened = await openFile(makeProject('Menus', script(threeScenes)));
+  const { page } = opened;
+  for (const name of ['Text size, 100%', 'More for scene 2']) {
+    const button = page.getByRole('button', { name });
+    await button.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await button.click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(button).not.toHaveAttribute('aria-expanded', 'true');
+    await button.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    // Anywhere else puts it away too, such as beside the bottom of the page.
+    const { height } = (await page.locator('.desk').boundingBox())!;
+    await page.locator('.desk').click({ position: { x: 5, y: height - 30 } });
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  }
+});
+
 test('you can carry on typing after choosing something from a menu, or closing it', async ({ openFile }) => {
   const opened = await openFile(makeProject('Menus', script([['action', 'One']])));
   const { page } = opened;

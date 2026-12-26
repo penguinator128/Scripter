@@ -29,6 +29,7 @@ const drawings = {
   title: 'M4.5 3h11v14h-11z M7.5 8h5 M8.5 10.5h3',
   export: 'M10 12.5V3.5 M6.8 6.5 10 3.3l3.2 3.2 M4 11.5v5h12v-5',
   add: 'M10 4v12 M4 10h12',
+  less: 'M4 10h12',
   spelling: 'M3 11.5 5.8 4l2.8 7.5 M4 9h3.7 M9.5 13l2.7 2.8L17 9.5',
   check: 'M4 10.5l4 4 8-9',
   pages: 'M5 3h7.5v10H5z M8 13v4h7.5V7h-3',

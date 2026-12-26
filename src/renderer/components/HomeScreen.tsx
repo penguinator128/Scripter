@@ -6,14 +6,12 @@ import { isWebsite } from '../../shared/platform';
 import type { App } from '../app';
 import { device } from '../device';
 import { useStore } from '../store';
-import { CommandButton, commandTip, tip } from './controls';
+import { CommandButton, commandTip, Foldaway, tip } from './controls';
 import { CardDrive, FilmsElsewhere, FilmsToSort, HomeDrive, keepChoice, useDrive } from './DriveParts';
 import { formatCount, formatDay, formatDeadline, formatWhen } from './format';
 import { Icon } from './Icon';
 import { PhoneMenu } from './MenuBar';
-import { type MenuChoice, PopupMenu } from './PopupMenu';
-
-type Point = { x: number; y: number };
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from './PopupMenu';
 
 /** The first screen: every film you've made, and the ways to start another. */
 export function HomeScreen({ app }: { app: App }) {
@@ -111,7 +109,7 @@ export function HomeScreen({ app }: { app: App }) {
                   </option>
                 ))}
               </select>
-              <span className="group" role="group" aria-label="Show films as">
+              <span className="segments" role="group" aria-label="Show films as">
                 {(['cards', 'list'] as const).map((view) => (
                   <button
                     key={view}
@@ -134,17 +132,15 @@ export function HomeScreen({ app }: { app: App }) {
             )}
             {archived.length > 0 && (
               // Searching looks in here too, so it opens to show what it found.
-              <details className="home-archived" open={Boolean(search.trim()) || undefined}>
-                <summary>Archived ({archived.length})</summary>
+              <Foldaway name={`Archived (${archived.length})`} className="home-archived" isOpen={Boolean(search.trim())}>
                 {list(archived)}
-              </details>
+              </Foldaway>
             )}
           </section>
         )}
         {home && <FilmsElsewhere app={app} />}
         {home && home.problems.length > 0 && (
-          <details className="home-problems">
-            <summary>{formatCount(home.problems.length, 'file')} couldn’t be read</summary>
+          <Foldaway name={`${formatCount(home.problems.length, 'file')} couldn’t be read`} className="home-problems">
             <ul>
               {home.problems.map(({ name, message }) => (
                 <li key={name}>
@@ -152,7 +148,7 @@ export function HomeScreen({ app }: { app: App }) {
                 </li>
               ))}
             </ul>
-          </details>
+          </Foldaway>
         )}
 
         <footer>
@@ -266,13 +262,13 @@ function ContinueWriting({ app, film }: { app: App; film: FilmCard }) {
 
 function Film({ app, film }: { app: App; film: FilmCard }) {
   const { pinnedFilms, archivedFilms, filmView } = useStore(app.preferences);
-  const [menu, setMenu] = useState<Point | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const { key, id, name, folder, scripts, status, editedAt } = film;
   const isPinned = pinnedFilms.includes(id);
   const isArchived = archivedFilms.includes(id);
   const pages = formatCount(pagesOf(film), 'page');
   const deadline = formatDeadline(film.deadline);
-  const openMenu = (event: MouseEvent, at: Point) => {
+  const openMenu = (event: MouseEvent, at: MenuPlace) => {
     event.preventDefault();
     setMenu(at);
   };
@@ -320,11 +316,7 @@ function Film({ app, film }: { app: App; film: FilmCard }) {
         className="tiny film-more"
         aria-label={`More for ${name}`}
         aria-haspopup="menu"
-        aria-expanded={menu !== null}
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          openMenu(event, { x: left, y: bottom + 2 });
-        }}
+        onClick={(event) => openMenu(event, under(event))}
       >
         <Icon name="more" />
       </button>

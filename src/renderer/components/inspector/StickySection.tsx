@@ -54,7 +54,7 @@ export function StickySection({ app, session, note: { sticky, arrows } }: PartPr
                 {now && (
                   <div className="arrow-lines">
                     <button className="tiny" aria-label="One line fewer" data-tip="One line fewer" disabled={count < 2} onClick={() => setLines(count - 1)}>
-                      −
+                      <Icon name="less" />
                     </button>
                     <span>{count === 0 ? 'Only these words' : formatCount(count, 'line')}</span>
                     <button
@@ -64,7 +64,7 @@ export function StickySection({ app, session, note: { sticky, arrows } }: PartPr
                       {...tip(count === 0 ? 'Include the whole line' : 'One line more', 'A bracket shows how much it’s about')}
                       onClick={() => setLines(count + 1)}
                     >
-                      +
+                      <Icon name="add" />
                     </button>
                   </div>
                 )}

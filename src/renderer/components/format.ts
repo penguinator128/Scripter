@@ -48,5 +48,8 @@ export function formatShortTime(minutes: number): string {
   const whole = Math.floor(seconds / 60);
   return [whole > 0 && `${whole} min`, seconds % 60 > 0 && `${seconds % 60} sec`].filter(Boolean).join(' ');
 }
+/** A column's width, which is in pixels at the usual sizes, and grows with the words in it. */
+export const columnWidth = (pixels: number) => `${pixels / 12}em`;
+
 export const formatSize = (bytes: number) =>
   bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;

@@ -150,7 +150,7 @@ export function Segments<T extends string>(props: {
   return (
     <div className="segments" role="group" aria-label={label}>
       {(Object.entries(choices) as [T, string][]).map(([key, name]) => (
-        <button key={key} aria-pressed={key === value} onClick={() => onChange(key)}>
+        <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}>
           {name}
         </button>
       ))}

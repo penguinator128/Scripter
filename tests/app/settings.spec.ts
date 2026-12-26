@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { emptyTitlePage } from '../../src/shared/script/title-page';
 import { markFromWords } from '../../src/shared/script/watermark';
 import {
   clickMenu, closeApp, goHome, linesOnPage, makeProject, newFolder, newScript, type OpenApp, press, savedScript, settingsMenu,
@@ -69,6 +70,19 @@ test('looks change straight away, can be put back, and are still there next time
   const again = await openApp({ folder });
   await expect.poll(() => colourOf(again.page, 'window')).toBe('#ffffff');
   await expect(again.page.locator('html')).toHaveCSS('font-size', '12.5px');
+});
+
+test('a dark page takes the title page with it', async ({ openFile }) => {
+  const opened = await openFile(makeProject('Night', script([['action', 'One.']], { titlePage: { ...emptyTitlePage, title: 'NIGHT' } })));
+  const { page } = opened;
+  const colour = (selector: string) => page.locator(selector).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const light = await colour('.page');
+  expect(await colour('.title-sheet')).toBe(light);
+  await expect(page.locator('.title-sheet .sheet')).toHaveCSS('filter', 'none');
+  await clickMenu(opened, 'View > Dark Page');
+  await expect.poll(() => colour('.page')).not.toBe(light);
+  expect(await colour('.title-sheet')).toBe(await colour('.page'));
+  await expect(page.locator('.title-sheet .sheet')).not.toHaveCSS('filter', 'none');
 });
 
 test('a script’s own page settings stay with it, and new scripts start with your usual ones', async ({ openFile }) => {

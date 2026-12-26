@@ -7,6 +7,7 @@ import { openMenuOn } from '../long-press';
 import { useStore } from '../store';
 import { iconFor } from '../tools';
 import { Icon, type IconName } from './Icon';
+import { under } from './PopupMenu';
 
 const macKeys: Record<string, string> = { CmdOrCtrl: '⌘', Alt: '⌥', Shift: '⇧', Up: '↑', Down: '↓', Left: '←', Right: '→', Enter: '↩' };
 const macOrder = ['Alt', 'Shift', 'CmdOrCtrl'];
@@ -106,13 +107,26 @@ export function MoreButton({ label }: { label: string }) {
       aria-haspopup="menu"
       onClick={(event) => {
         event.stopPropagation();
-        const { currentTarget } = event;
-        const { left, bottom } = currentTarget.getBoundingClientRect();
-        openMenuOn(currentTarget, left, bottom + 2);
+        const { x, y } = under(event);
+        openMenuOn(event.currentTarget, x, y);
       }}
     >
       <Icon name="more" />
     </button>
+  );
+}
+
+/** What's under this line stays folded away until you open it. */
+export function Foldaway(props: { name: ReactNode; className?: string; isOpen?: boolean; children: ReactNode }) {
+  const { name, className, isOpen, children } = props;
+  return (
+    <details className={className} open={isOpen || undefined}>
+      <summary>
+        <Icon name="collapse" />
+        {name}
+      </summary>
+      {children}
+    </details>
   );
 }
 

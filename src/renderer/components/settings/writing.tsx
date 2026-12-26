@@ -343,7 +343,14 @@ function ScriptText(props: { id: string; session: Session; setting: 'header' | '
   const { editor } = session;
   const { settings } = useStore(editor.snapshot);
   return (
-    <TextBox id={id} isShort value={settings[setting]} session={session} onChange={(text) => editor.changeSettings({ [setting]: text })} />
+    <TextBox
+      id={id}
+      isShort
+      value={settings[setting]}
+      placeholder={{ header: 'Top of every page', footer: 'Bottom of every page' }[setting]}
+      session={session}
+      onChange={(text) => editor.changeSettings({ [setting]: text })}
+    />
   );
 }
 

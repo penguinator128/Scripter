@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { readShot } from '../cleanup/shot-words';
 import { addTimes } from '../time';
-import { eachLine, findNode, listScenes, type Scene } from './scenes';
+import { eachLine, findNode, listScenes, type Scene, sceneName } from './scenes';
 import { lineOf, settingsOf, textOf } from './schema';
 import {
   type OwnColumn, type ShotCells, type ShotColumn, shotColours, type ShotField, fieldNames, type ShotList, type ShotRow,
@@ -125,19 +125,17 @@ function omittedLines(doc: Node): Set<string> {
 
 const blank = Object.fromEntries(fieldNames.map((key) => [key, ''])) as Record<ShotField, string>;
 
-const sceneName = ({ number, heading }: Scene) => `${number} ${heading}`.trim();
-
 /** The heading a shot goes under. */
 export function nameOfScene({ sceneId, cells, edits, place, isOmitted }: Shot, scenes: Scene[]): string {
   const scene = scenes.find(({ id }) => id === sceneId);
-  if (edits.scene === undefined && scene) return `${scene.number}. ${scene.heading || 'Untitled scene'}`;
+  if (edits.scene === undefined && scene) return sceneName(scene);
   if (cells.scene) return cells.scene;
   return isOmitted ? 'In an omitted scene' : place ? 'Before the first scene' : 'Not placed yet';
 }
 
 /** What the script knows about a shot by where it is. */
 const saysAbout = (scene: Scene | undefined): Partial<ShotCells> =>
-  scene ? { scene: sceneName(scene), location: scene.location } : {};
+  scene ? { scene: `${scene.number} ${scene.heading}`.trim(), location: scene.location } : {};
 
 /** Whether the shots and the words linked to them can't have changed, which is so for nearly everything you type. */
 export function hasSameShots(before: Node, after: Node): boolean {

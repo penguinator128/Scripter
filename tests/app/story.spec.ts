@@ -78,7 +78,7 @@ test('a storyline can be followed through your scenes, the script and the board'
   const faded = page.locator('.ProseMirror > .other-storyline');
 
   await page.getByText('Rain on the roof.').click();
-  await inspector(opened, 'Scene').getByRole('button', { name: '+ Storyline' }).click();
+  await inspector(opened, 'Scene').getByRole('button', { name: 'Storyline', exact: true }).click();
   await page.getByRole('menuitem', { name: 'New Storyline…' }).click();
   await page.getByRole('dialog').getByLabel('Name').fill('The lost dog');
   await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
@@ -86,7 +86,7 @@ test('a storyline can be followed through your scenes, the script and the board'
 
   // Another scene goes in the same one.
   await page.getByText('Hay.').click();
-  await inspector(opened, 'Scene').getByRole('button', { name: '+ Storyline' }).click();
+  await inspector(opened, 'Scene').getByRole('button', { name: 'Storyline', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'The lost dog' }).click();
   await inspector(opened, 'Scene').getByRole('button', { name: 'The lost dog' }).click();
   const line = inspector(opened, 'Storyline');

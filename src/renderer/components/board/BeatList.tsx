@@ -13,7 +13,7 @@ import { formatCount } from '../format';
 import { Icon } from '../Icon';
 import { PictureBox } from '../PictureBox';
 import { GoalBox, ProposedOrder } from '../plan-parts';
-import { type MenuChoice, PopupMenu } from '../PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from '../PopupMenu';
 import { StorylineChips } from '../storyline-parts';
 import { TextBox } from '../TextBox';
 
@@ -27,7 +27,7 @@ export function BeatList({ app, session, search }: Props & { search: string }) {
   const moves = useStore(session.proposed);
   const { plan } = snapshot.settings;
   const { beats } = knownIn(snapshot);
-  const [menu, setMenu] = useState<{ x: number; y: number; choices: MenuChoice[] } | null>(null);
+  const [menu, setMenu] = useState<(MenuPlace & { choices: MenuChoice[] }) | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   /** A beat you've just added, which is ready for its title. */
@@ -58,10 +58,7 @@ export function BeatList({ app, session, search }: Props & { search: string }) {
     const { story: now } = knownIn(editor.snapshot.value);
     setAdded(addBeat(session, step ? (now[now.findIndex(({ id }) => id === step.id) + 1]?.id ?? null) : null));
   };
-  const openMenu = ({ currentTarget }: { currentTarget: Element }, choices: MenuChoice[]) => {
-    const { left, bottom } = currentTarget.getBoundingClientRect();
-    setMenu({ x: left, y: bottom + 2, choices });
-  };
+  const openMenu = (event: { currentTarget: Element }, choices: MenuChoice[]) => setMenu({ ...under(event), choices });
 
   const targetAt = (event: DragEvent<HTMLElement>): Target | null => {
     const row = (event.target as Element).closest<HTMLElement>('[data-step]');

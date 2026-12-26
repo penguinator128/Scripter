@@ -1,7 +1,7 @@
 import { memo, useId } from 'react';
 import { castOf } from '../../../shared/script/cast';
 import { formatEighths } from '../../../shared/script/layout';
-import { parseHeading, type Scene } from '../../../shared/script/scenes';
+import { parseHeading, type Scene, sceneName } from '../../../shared/script/scenes';
 import { type SceneInfo, type Status, statuses } from '../../../shared/script/schema';
 import { changeSceneInfo } from '../../editor/scene-commands';
 import { goToShot, openShot } from '../../shots';
@@ -34,7 +34,7 @@ export const SceneSection = memo(function SceneSection({ app, session, scene }: 
   return (
     <Section app={app} name="scene" title="Scene">
       <h3>
-        {scene.number}. {scene.heading || 'Untitled scene'}
+        {sceneName(scene)}
       </h3>
       <p className="quiet">
         {scene.omitted

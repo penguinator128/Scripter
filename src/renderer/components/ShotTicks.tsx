@@ -9,6 +9,7 @@ import type { Session } from '../session';
 import { changeShotList } from '../shots';
 import { formatCount } from './format';
 import { Icon } from './Icon';
+import { type MenuPlace, under } from './PopupMenu';
 import { ShotLink } from './shot-parts';
 
 /** These have a place of their own on each shot. */
@@ -16,7 +17,7 @@ const ownPlace = new Set(['scene', 'description', 'dialogue', 'notes', 'frame', 
 
 /** The shot list on a phone: big ticks for shots as you film them, scene by scene. Tapping one opens everything about it. */
 export function ShotTicks({ app, session, shots, scenes, columns, onMenu }: {
-  app: App; session: Session; shots: Shot[]; scenes: Scene[]; columns: Column[]; onMenu: (menu: { x: number; y: number; shot: string }) => void;
+  app: App; session: Session; shots: Shot[]; scenes: Scene[]; columns: Column[]; onMenu: (menu: MenuPlace & { shot: string }) => void;
 }) {
   const short = columns.filter(({ key, kind }) => !ownPlace.has(key) && kind !== 'tick' && kind !== 'picture');
   const has = (key: string) => columns.some((column) => column.key === key);
@@ -68,10 +69,7 @@ export function ShotTicks({ app, session, shots, scenes, columns, onMenu }: {
                     className="tiny"
                     aria-label={`More for shot ${number}`}
                     aria-haspopup="menu"
-                    onClick={({ currentTarget }) => {
-                      const { left, bottom } = currentTarget.getBoundingClientRect();
-                      onMenu({ x: left, y: bottom, shot: id });
-                    }}
+                    onClick={(event) => onMenu({ ...under(event), shot: id })}
                   >
                     <Icon name="more" />
                   </button>

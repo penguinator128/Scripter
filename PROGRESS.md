@@ -24,7 +24,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 14: Finish the website | 12 of 12 | Nothing |
 | Stage 15: Updates | 9 of 9 | Nothing |
 | Stage 16: Goals and stats | 6 of 6 | Nothing |
-| Stage 17: Final clean-up | 2 of 5 | 3 not started |
+| Stage 17: Final clean-up | 4 of 5 | 1 not started |
 | The big test | 0 of 12 | 12 not started |
 <!-- /table -->
 
@@ -144,6 +144,17 @@ Things I chose while you were asleep. Any of them can be changed.
 - These keys are listed at the end of **Settings → Shortcuts**. They can't be changed, because most of them are what other apps use as well.
 - A right-click on the node board is about the card you clicked, even when you've picked others.
 - With a dark page, the title page is dark too. It used to stay white. It still prints black on white, with your logo as it is.
+
+**How it all matches**
+
+- Every panel's Export button is now in the same place, the top corner of the panel. In Elements it starts with the list you're looking at, such as packing for one scene.
+- When a panel has several tabs and gets narrow, its "fill the window" and "close" icons step aside so the names fit. Both are still in the tab's right-click menu.
+- Bigger text in Settings makes boxes, table columns and tick boxes bigger too, so words don't get cut off.
+- Little arrows, crosses and pluses on buttons are all drawn in the same style now. A button with a menu stays lit while its menu's open, and clicking it again closes it.
+- Finished shots are greyer instead of see-through, so they're easier to read.
+- On an iPad, the shot list's headings don't have a × any more, because it covered the words. Tap a heading and choose **Remove Column**.
+- If you change a revision's colour, its name changes too, such as "Pink Revision" to "Goldenrod Revision". A name you typed yourself is left alone.
+- Spelling knows words such as VO, SFX, POV and logline, so they don't get a red line any more.
 
 **Settings**
 
@@ -536,7 +547,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - [x] **Done** · Story arc, goal, fear and relationships
 - [x] **Done** · Every scene and line they have. Click one to jump to it.
 - [x] **Done** · Add my own fields
-  - _**+ Add a Box** puts it on every character's page._
+  - _**Add a Box** puts it on every character's page._
 - [x] **Done** · Characters can be added to the node board, with everything linked
 
 **Voiceover characters**
@@ -835,8 +846,10 @@ Things I chose while you were asleep. Any of them can be changed.
 
 ### Stage 17: Final clean-up
 
-- [ ] Not started · Check spacing, icons, panels, menus and pop-ups all match
-- [ ] Not started · Try every screen at small and large sizes, in black, dark and light
+- [x] **Done** · Check spacing, icons, panels, menus and pop-ups all match
+  - _Every panel, window, menu and Inspector page was photographed and compared. Buttons that open a menu work the same way everywhere, every symbol is a drawn icon, and joined buttons, tick boxes, colours and fold-away parts are the same thing wherever they turn up._
+- [x] **Done** · Try every screen at small and large sizes, in black, dark and light
+  - _About 110 screens in each look: dark, light and black, a very small window, a very large one, bigger text, and an iPad and a phone on their side and upright. Nothing gets cut off, and all the words are readable. A real iPad or phone is still worth a try._
 - [x] **Done** · Long scripts stay fast: 120 pages, 300 shots and 200 nodes
   - _Tried with a made-up film of 121 pages, 300 shots, 200 cards on the node board, 75 sticky notes and 150 scenes. Typing doesn't stutter, and the Shot List opens about three times faster than before. A test keeps an eye on it from now on._
 - [x] **Done** · Everything can be reached with a keyboard

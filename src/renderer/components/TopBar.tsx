@@ -15,10 +15,9 @@ import { CommandButton, commandTip, keepFocus, tip } from './controls';
 import { FilmDrive, useIsOnlyHere } from './DriveParts';
 import { formatTime } from './format';
 import { Icon } from './Icon';
-import { PopupMenu } from './PopupMenu';
+import { type MenuPlace, PopupMenu, under } from './PopupMenu';
 
 type Props = { app: App; session: Session };
-type Point = { x: number; y: number };
 
 /** Where you are, then every tool you've chosen in one row. */
 export function TopBar({ app, session }: Props) {
@@ -91,7 +90,7 @@ function FilmName({ app, session }: Props) {
 /** Which script you're in, and a quick way to the others. It's only here once a film has more than one. */
 function ScriptMenu({ app, session }: Props) {
   const { scripts } = useStore(session.index);
-  const [menu, setMenu] = useState<Point | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   if (scripts.length < 2) return null;
   const { name } = scripts.find(({ id }) => id === session.script)!;
   return (
@@ -101,10 +100,7 @@ function ScriptMenu({ app, session }: Props) {
         aria-haspopup="menu"
         aria-label={`Script: ${name}`}
         onMouseDown={keepFocus}
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: left, y: bottom + 2 });
-        }}
+        onClick={(event) => setMenu(under(event))}
         {...tip('Scripts in This Film', 'Go to another one')}
       >
         <span>{name}</span>
@@ -113,8 +109,7 @@ function ScriptMenu({ app, session }: Props) {
       {menu && (
         <PopupMenu
           label="Scripts in this film"
-          x={menu.x}
-          y={menu.y}
+          {...menu}
           onClose={() => setMenu(null)}
           choices={[
             ...pinnedFirst(scripts).map((script) => ({
@@ -181,7 +176,7 @@ function ToolRow({ app, session }: Props) {
   const { topBar } = useStore(app.preferences);
   const isOpen = useStore(app.isChoosingTools);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [menu, setMenu] = useState<(Point & { tool: ToolName }) | null>(null);
+  const [menu, setMenu] = useState<(MenuPlace & { tool: ToolName }) | null>(null);
   const [isLong, setIsLong] = useState(false);
   const [isUnfolded, setIsUnfolded] = useState(false);
   const row = useRef<HTMLDivElement>(null);
@@ -413,7 +408,7 @@ function ElementMenu({ app, session }: Props) {
 /** How big the script looks. It only changes the screen, never what you export. */
 function TextSize({ app }: { app: App }) {
   const { zoom } = useStore(app.preferences);
-  const [menu, setMenu] = useState<Point | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   return (
     <span className="group text-size" role="group" aria-label="Text size">
       <button aria-label="Smaller text" onMouseDown={keepFocus} onClick={() => app.run('zoom-out', 'button')} {...commandTip(app, 'zoom-out')}>
@@ -424,10 +419,7 @@ function TextSize({ app }: { app: App }) {
         aria-haspopup="menu"
         aria-label={`Text size, ${Math.round(zoom * 100)}%`}
         onMouseDown={keepFocus}
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: left, y: bottom + 2 });
-        }}
+        onClick={(event) => setMenu(under(event))}
         {...tip('Text Size', 'Only on screen. Exports stay at 12 pt.')}
       >
         {Math.round(zoom * 100)}%
@@ -438,8 +430,7 @@ function TextSize({ app }: { app: App }) {
       {menu && (
         <PopupMenu
           label="Text size"
-          x={menu.x}
-          y={menu.y}
+          {...menu}
           message="On screen only"
           onClose={() => setMenu(null)}
           choices={[
@@ -459,7 +450,7 @@ function TextSize({ app }: { app: App }) {
 
 function WorkspaceMenu({ app }: { app: App }) {
   const { workspace, workspaces } = useStore(app.preferences);
-  const [menu, setMenu] = useState<Point | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const isSaved = workspaces.some(({ name }) => name === workspace);
   const isBuiltIn = builtInWorkspaces.some(({ name }) => name === workspace);
   return (
@@ -468,10 +459,7 @@ function WorkspaceMenu({ app }: { app: App }) {
         className="tool with-text"
         aria-haspopup="menu"
         onMouseDown={keepFocus}
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          setMenu({ x: left, y: bottom + 2 });
-        }}
+        onClick={(event) => setMenu(under(event))}
         {...tip('Workspace', 'Change or save the way your panels are laid out')}
       >
         <Icon name="layout" />
@@ -480,8 +468,7 @@ function WorkspaceMenu({ app }: { app: App }) {
       {menu && (
         <PopupMenu
           label="Workspace"
-          x={menu.x}
-          y={menu.y}
+          {...menu}
           onClose={() => setMenu(null)}
           choices={[
             ...app.workspaces.map(({ name }) => ({

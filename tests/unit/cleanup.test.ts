@@ -20,6 +20,7 @@ describe('one line at a time', () => {
   test.each([
     ['INT. HOUSE - DAY', ['sure', 'scene: INT. HOUSE - DAY']],
     ['ext. park', ['sure', 'scene: ext. park']],
+    ['int kitchen - night', ['likely', 'scene: int kitchen - night']],
     ['VO - I kept waiting.', ['sure', 'character vo: ', 'dialogue: I kept waiting.']],
     ['V.O.: I waited', ['sure', 'character vo: ', 'dialogue: I waited']],
     ['voiceover – I waited', ['sure', 'character vo: ', 'dialogue: I waited']],

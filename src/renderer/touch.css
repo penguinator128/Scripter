@@ -156,7 +156,6 @@
   .title-row .project-name .icon,
   .tool-groups li .pin,
   .shot-table .number-cell .tiny,
-  .shot-table thead .tiny,
   .shot-words p .tiny,
   .sticky-list li > .tiny,
   .check-fixes .ignore,
@@ -164,7 +163,8 @@
 ) {
   opacity: 1;
 }
-[data-touch] .suggestions .tip {
+/* These would cover part of the heading. Tapping it gives a menu that has the same thing. */
+[data-touch] :is(.suggestions .tip, .shot-table thead .tiny) {
   display: none;
 }
 
@@ -514,7 +514,7 @@
   white-space: pre-line;
 }
 .shot-ticks .done .plain {
-  opacity: 0.55;
+  color: var(--quiet-text);
 }
 .shot-ticks .done .about > :first-child {
   text-decoration: line-through;
@@ -772,6 +772,9 @@
   [data-phone] .home-tools h2 {
     flex-basis: 100%;
   }
+  [data-phone] .home-tools .spring {
+    display: none;
+  }
   [data-phone] .home-tools input {
     flex: 1;
     min-width: 0;
@@ -804,7 +807,7 @@
 }
 /* The buttons for its size are bigger, so the names are wider too. */
 [data-touch] .outline {
-  --names: 17.6rem;
+  --names: calc(17.6rem * var(--words, 1));
 }
 [data-phone] .outline {
   --names: 11rem;

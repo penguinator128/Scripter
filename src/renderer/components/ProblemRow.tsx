@@ -8,7 +8,8 @@ import type { Session } from '../session';
 import { openShot } from '../shots';
 import { useLater, useStore } from '../store';
 import { keepFocus, tip, useOneEnter } from './controls';
-import { PopupMenu } from './PopupMenu';
+import { Icon } from './Icon';
+import { type MenuPlace, PopupMenu, under } from './PopupMenu';
 
 /** Everything the checks have noticed, without what you've ignored or turned off. */
 export function useProblems(app: App, { editor }: Session): Problem[] {
@@ -52,7 +53,7 @@ export function ProblemRow(props: {
   const { editor } = session;
   const { kind, line, shot, message, words, always, fixes, needsName } = problem;
   const suggestions = useSuggestions(session, problem);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const leave = (key: string) => void editor.apply(ignore(editor.state, key));
 
@@ -100,13 +101,9 @@ export function ProblemRow(props: {
         <button
           className="ignore"
           aria-haspopup="menu"
-          aria-expanded={menu !== null}
-          onClick={(event) => {
-            const { left, bottom } = event.currentTarget.getBoundingClientRect();
-            setMenu({ x: left, y: bottom + 2 });
-          }}
+          onClick={(event) => setMenu(under(event))}
         >
-          Ignore ▾
+          Ignore <Icon name="collapse" />
         </button>
       </div>
       {menu && (
@@ -147,7 +144,7 @@ export function SpeakerBox({ session, id }: { session: Session; id: string }) {
         type="text"
         name="name"
         aria-label="Who’s speaking"
-        placeholder="Who’s speaking? Then Enter"
+        placeholder="Name, then Enter"
         autoComplete="off"
         list={list}
       />

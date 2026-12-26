@@ -15,9 +15,7 @@ export function ColourPicker(props: {
     <fieldset>
       <legend>{title}</legend>
       <div className="swatches">
-        <button aria-pressed={!colour} data-tip={`No ${title.toLowerCase()}`} onClick={() => onChange(null)}>
-          None
-        </button>
+        <button className="swatch none" aria-label="None" aria-pressed={!colour} data-tip={`No ${title.toLowerCase()}`} onClick={() => onChange(null)} />
         {labelColours.map((label) => (
           <button
             key={label}

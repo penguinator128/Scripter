@@ -120,7 +120,7 @@ test('storylines are lanes you can name, colour and fill in', async ({ openFile 
   await page.mouse.click(yard.x + 20, dog.y + dog.height / 2);
   await expect.poll(lines).toEqual([0, 1, 0]);
 
-  await page.getByRole('button', { name: 'Storyline', exact: true }).click();
+  await page.getByRole('region', { name: 'Outline' }).getByRole('button', { name: 'Storyline', exact: true }).click();
   await page.getByLabel('Name').fill('The storm');
   await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
   await page.getByRole('button', { name: 'More for The storm' }).click();

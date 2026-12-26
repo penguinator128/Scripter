@@ -3,7 +3,7 @@ import { beatLength, formatPages } from '../../../shared/board/faces';
 import {
   type Act, actName, beatsByScene, type BeatNow, type Gap, gapNear, lengthsOf, moveStep, plannedLength, sameOrder, type Span, type Step, stepsOfAct, storylineName,
 } from '../../../shared/script/plan';
-import type { Scene } from '../../../shared/script/scenes';
+import { type Scene, sceneName } from '../../../shared/script/scenes';
 import type { App } from '../../app';
 import { steady } from '../../device';
 import { changeBeat, removeAct } from '../../editor/plan-commands';
@@ -21,7 +21,7 @@ import { tip, useLetGo } from '../controls';
 import { formatCount } from '../format';
 import { Icon } from '../Icon';
 import { ProposedOrder } from '../plan-parts';
-import { type MenuChoice, PopupMenu } from '../PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from '../PopupMenu';
 import { useFollowed } from '../storyline-parts';
 import { Block } from './Block';
 
@@ -62,7 +62,7 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
   const followed = useFollowed(session);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; label: string; choices: MenuChoice[] } | null>(null);
+  const [menu, setMenu] = useState<(MenuPlace & { label: string; choices: MenuChoice[] }) | null>(null);
   const [room, setRoom] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
@@ -193,7 +193,7 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
     const scene = sceneById.get(span.id)!;
     const look = [scene.id === current?.id && 'current', scene.omitted && 'omitted-scene', stayed && !stayed.has(scene.id) && 'moved', isFaded({ kind: 'scene', id: scene.id }) && 'faded'];
     return block('scenes', span, {
-      colour: scene.info.label, look, name: [scene.number, scene.heading || 'Untitled scene'].join('. '), hint: sceneHint(scene),
+      colour: scene.info.label, look, name: sceneName(scene), hint: sceneHint(scene),
       children: (
         <>
           <b>{scene.number}</b> {scene.omitted ? 'Omitted' : scene.location || scene.heading}
@@ -222,7 +222,7 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
     order.flatMap((step) => {
       if (!linesOf(step).includes(id)) return [];
       const scene = sceneById.get(step.id);
-      const stepName = scene ? `${scene.number}. ${scene.heading}` : beatName(beats.get(step.id)!);
+      const stepName = scene ? sceneName(scene) : beatName(beats.get(step.id)!);
       return block(id, steps.get(step.id)!, { colour, look: [step.kind === 'beat' && 'waiting', step.id === current?.id && 'current'], name: stepName, hint: `In “${name}”` });
     });
   /** A thin line from the first thing in a storyline to the last, so it's easy to follow. */
@@ -452,13 +452,13 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
             'Pages',
             <>
               <button className="tiny" aria-label="Smaller" data-tip="Smaller" onClick={() => zoomTo(size / 1.4)}>
-                −
+                <Icon name="less" />
               </button>
               <button className="tiny" aria-label="Fit" {...tip('Fit', 'Shows your whole story at once')} onClick={() => session.outlineZoom.set('fit')}>
                 Fit
               </button>
               <button className="tiny" aria-label="Bigger" data-tip="Bigger" onClick={() => zoomTo(size * 1.4)}>
-                +
+                <Icon name="add" />
               </button>
               {length > 0 && (
                 <small className="quiet" data-tip="Pages" data-tip-hint="What’s written, plus the page goals of beats that aren’t yet">
@@ -510,12 +510,9 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
                   aria-label={`More for ${name}`}
                   data-tip="Name, colour and order"
                   aria-haspopup="menu"
-                  onClick={({ currentTarget }) => {
-                    const { left, bottom } = currentTarget.getBoundingClientRect();
-                    setMenu({ x: left, y: bottom + 2, label: name, choices: storylineMenu(app, session, line) });
-                  }}
+                  onClick={(event) => setMenu({ ...under(event), label: name, choices: storylineMenu(app, session, line) })}
                 >
-                  ⋯
+                  <Icon name="more" />
                 </button>
               </>,
               [thread(line.id), ...laneBlocks(line.id, line.colour, name)],

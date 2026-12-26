@@ -11,7 +11,7 @@ import { usePart, useStore } from '../store';
 import { CommandButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
-import { PopupMenu } from './PopupMenu';
+import { type MenuPlace, PopupMenu, under } from './PopupMenu';
 import { useFollowed } from './storyline-parts';
 
 const noFilters = { character: '', location: '', label: '', status: '', storyline: '', tag: '' };
@@ -28,7 +28,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
   const current = scenes.find(({ id }) => id === here);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Filters | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   /** The scene the dragged one would land in front of. Null means the end. */
   const [target, setTarget] = useState<string | null | undefined>(undefined);
@@ -100,16 +100,18 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <button
-          className="tool"
-          aria-label="Filter"
-          aria-pressed={filters !== null}
-          data-tip="Show only some scenes"
-          onClick={() => setFilters(filters ? null : noFilters)}
-        >
-          <Icon name="filter" />
-        </button>
-        <CommandButton app={app} command="add-scene" name="Add" hint="Add a scene after this one" icon="add" />
+        <span className="tools">
+          <button
+            className="tool"
+            aria-label="Filter"
+            aria-pressed={filters !== null}
+            data-tip="Show only some scenes"
+            onClick={() => setFilters(filters ? null : noFilters)}
+          >
+            <Icon name="filter" />
+          </button>
+          <CommandButton app={app} command="add-scene" name="Add" hint="Add a scene after this one" icon="add" />
+        </span>
       </header>
       {filters && (
         <div className="filters">
@@ -156,9 +158,9 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
             isDragged={scene.id === dragged}
             isTarget={scene.id === target}
             onOpen={() => app.goToScene(scene.id)}
-            onMenu={(x, y) => {
+            onMenu={(place) => {
               editor.showScene(scene.id);
-              setMenu({ x, y });
+              setMenu(place);
             }}
             onDragStart={() => setDragged(scene.id)}
             onDragEnd={endDrag}
@@ -173,8 +175,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
       {menu && current && (
         <PopupMenu
           label={`Scene ${current.number}`}
-          x={menu.x}
-          y={menu.y}
+          {...menu}
           onClose={() => setMenu(null)}
           choices={(
             [
@@ -207,7 +208,7 @@ function SceneItem(props: {
   isDragged: boolean;
   isTarget: boolean;
   onOpen: () => void;
-  onMenu: (x: number, y: number) => void;
+  onMenu: (place: MenuPlace) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
@@ -236,7 +237,7 @@ function SceneItem(props: {
       onDragEnd={props.onDragEnd}
       onContextMenu={(event) => {
         event.preventDefault();
-        props.onMenu(event.clientX, event.clientY);
+        props.onMenu({ x: event.clientX, y: event.clientY });
       }}
     >
       <button aria-current={props.isCurrent || undefined} onClick={props.onOpen} data-tip="Go to this scene">
@@ -268,15 +269,13 @@ function SceneItem(props: {
         )}
       </button>
       <button
-        className="more"
+        className="tiny more"
         aria-label={`More for scene ${scene.number}`}
+        aria-haspopup="menu"
         data-tip="Move, duplicate, omit or delete"
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          props.onMenu(left, bottom);
-        }}
+        onClick={(event) => props.onMenu(under(event))}
       >
-        ⋯
+        <Icon name="more" />
       </button>
     </li>
   );

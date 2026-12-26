@@ -7,6 +7,7 @@ import { changePlace, removePlace } from '../../editor/people-commands';
 import { pictureUrl } from '../../pictures';
 import { useStore } from '../../store';
 import { formatCount } from '../format';
+import { Icon } from '../Icon';
 import { NameBox, Segments, useCast } from '../people-parts';
 import { PicturePicker } from '../PictureBox';
 import { TextBox } from '../TextBox';
@@ -58,12 +59,12 @@ export function LocationPage({ app, session, location }: PartProps & { location:
                   app.sayWithUndo('Took that photo out.', session);
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             </figure>
           ))}
           <PicturePicker app={app} label={`Add a photo, ${name}`} isFine onChange={(picture) => change({ pictures: [...about.pictures, picture] })}>
-            + Photo
+            <Icon name="add" /> Photo
           </PicturePicker>
         </div>
         <Segments<Setting> label="Inside or outside" value={setting} choices={settingChoices} onChange={(setting) => change({ setting })} />

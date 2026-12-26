@@ -543,14 +543,14 @@
   justify-content: center;
   width: 1.6rem;
   border-radius: 0.2rem;
-  background: color-mix(in srgb, var(--label, var(--quiet-text)) 32%, var(--desk));
-  color: var(--desk-text);
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 32%, var(--panel));
+  color: var(--text);
 }
 .structure[data-beats] > .structure-bar:not(.beat) {
   right: calc(2.8rem + var(--lines));
 }
 .structure > .structure-bar:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--label, var(--quiet-text)) 55%, var(--desk));
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 45%, var(--panel));
 }
 .structure > .structure-bar.chosen {
   box-shadow: 0 0 0 1px var(--accent);
@@ -571,6 +571,10 @@
 .structure-bar:not(.beat) .bar-name {
   font-weight: 600;
 }
+/* The line for how much of it's written goes beside the name. */
+.structure > .structure-bar.beat {
+  padding-right: 0.2rem;
+}
 .bar-done {
   position: absolute;
   top: 0;
@@ -582,6 +586,7 @@
   overflow: hidden;
   border: 1px dashed color-mix(in srgb, var(--label, var(--quiet-text)) 70%, var(--desk));
   background: none;
+  color: var(--desk-text);
   line-height: 1.2rem;
 }
 .structure > .structure-line {
@@ -1038,7 +1043,8 @@
   min-width: calc(11 * var(--pt));
   padding: 0 calc(1.5 * var(--pt));
   border-radius: calc(2.5 * var(--pt));
-  background: var(--shot);
+  /* Dark enough for white to be easy to read on every one of them. */
+  background: color-mix(in srgb, var(--shot) 78%, black);
   color: #fff;
   font: 600 calc(7.5 * var(--pt)) / calc(11 * var(--pt)) 'Inter', sans-serif;
   text-align: center;

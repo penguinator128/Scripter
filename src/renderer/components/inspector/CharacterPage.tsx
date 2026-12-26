@@ -5,18 +5,20 @@ import {
 import { newId } from '../../../shared/id';
 import { type Character, relationshipsOf } from '../../../shared/script/cast';
 import { notConnected } from '../../../shared/script/map';
-import type { Scene } from '../../../shared/script/scenes';
+import { type Scene, sceneName } from '../../../shared/script/scenes';
 import { countWords, type Speech } from '../../../shared/script/speeches';
 import { inBrackets, listTones } from '../../../shared/script/tones';
 import { track } from '../../../shared/script/tracker';
+import { shorten } from '../../../shared/shorten';
 import type { App } from '../../app';
 import {
   changeFields, changeOwn, changePerson, connectPeople, labelRelationship, removePerson, removeRelationships,
 } from '../../editor/people-commands';
 import { formatCount } from '../format';
+import { Icon } from '../Icon';
 import { addToBoard, NameBox, Segments, useCast } from '../people-parts';
 import { PictureBox } from '../PictureBox';
-import { PopupMenu } from '../PopupMenu';
+import { type MenuPlace, PopupMenu, under } from '../PopupMenu';
 import { TextBox } from '../TextBox';
 import type { PartProps } from './Inspector';
 import { SceneChips, SpeechList } from './PeopleSections';
@@ -174,7 +176,7 @@ function Relationships({ app, session, character: { about } }: Props) {
               app.sayWithUndo(`“${nameOf(about.name)}” and “${nameOf(other(one))}” aren’t connected now.`, session);
             }}
           >
-            ✕
+            <Icon name="close" />
           </button>
           <TextBox
             label={`How they’re connected to ${nameOf(other(one))}`}
@@ -219,7 +221,7 @@ function Relationships({ app, session, character: { about } }: Props) {
 function OwnBoxes({ app, session, character: { about } }: Props) {
   const { editor } = session;
   const { personFields } = useCast(session).settings;
-  const [menu, setMenu] = useState<{ x: number; y: number; field: PersonField } | null>(null);
+  const [menu, setMenu] = useState<(MenuPlace & { field: PersonField }) | null>(null);
   const change = (fields: PersonField[]) => editor.apply(changeFields(editor.state, fields));
   const add = async () => {
     const name = await app.askFor({ title: 'New Box', label: 'Name', value: '', button: 'Add to Every Character' });
@@ -248,23 +250,21 @@ function OwnBoxes({ app, session, character: { about } }: Props) {
             className="tiny"
             aria-label={`Change the ${field.name} box`}
             aria-haspopup="menu"
-            onClick={({ currentTarget }) => {
-              const { left, bottom } = currentTarget.getBoundingClientRect();
-              setMenu({ x: left, y: bottom + 2, field });
-            }}
+            onClick={(event) => setMenu({ ...under(event), field })}
           >
-            ⋯
+            <Icon name="more" />
           </button>
         </div>
       ))}
       <button className="link" data-tip="For anything else you’d like to keep track of" onClick={() => void add()}>
-        + Add a Box…
+        <Icon name="add" /> Add a Box…
       </button>
       {menu && (
         <PopupMenu
           label="Box"
           x={menu.x}
           y={menu.y}
+          from={menu.from}
           onClose={() => setMenu(null)}
           choices={[
             { name: 'Rename…', run: () => void rename(menu.field) },
@@ -287,13 +287,11 @@ function SceneLink({ app, scene }: { app: App; scene: Scene | undefined }) {
   return (
     scene && (
       <button className="link" data-tip="Go to this scene" onClick={() => app.goToScene(scene.id)}>
-        {scene.number}. {scene.heading || 'Untitled scene'}
+        {sceneName(scene)}
       </button>
     )
   );
 }
-
-const shorten = (text: string) => (text.length > 60 ? `${text.slice(0, 58).trimEnd()}…` : text);
 
 /** Every tone note they have, in order, so you can see how they change. */
 function ToneThroughScript({ app, session, character: { name } }: Props) {

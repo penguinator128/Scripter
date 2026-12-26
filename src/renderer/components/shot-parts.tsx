@@ -1,6 +1,7 @@
 import { type CSSProperties, type DragEvent, type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PanelName } from '../../shared/panels';
-import type { Scene } from '../../shared/script/scenes';
+import { type Scene, sceneName } from '../../shared/script/scenes';
+import { shorten } from '../../shared/shorten';
 import {
   type Choice, choicesFor, type Column, columnsIn, frameShapes, readFrame, type ShotColumn, ticked,
 } from '../../shared/script/shot-list';
@@ -11,7 +12,7 @@ import type { App } from '../app';
 import { dialogueToLink, linkWords, unlinkWords } from '../editor/shot-commands';
 import type { Session } from '../session';
 import {
-  changeShotList, chooseOwn, fillIn, goToShot, goToWords, isDraggingWords, linkDragged, shorten, shotNow, speechMenu, usedIn,
+  changeShotList, chooseOwn, fillIn, goToShot, goToWords, isDraggingWords, linkDragged, shotNow, speechMenu, usedIn,
 } from '../shots';
 import { useStore } from '../store';
 import { ChoiceBox } from './ChoiceBox';
@@ -19,7 +20,7 @@ import { tip } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
 import { PictureBox } from './PictureBox';
-import { PopupMenu } from './PopupMenu';
+import { type MenuPlace, PopupMenu, under } from './PopupMenu';
 import { TextBox } from './TextBox';
 
 // What the shot list, storyboard and Inspector share, so a shot looks and works the same in all of them.
@@ -161,7 +162,7 @@ const sceneChoices = new WeakMap<Scene[], { value: string; text: string }[]>();
 function choicesFrom(scenes: Scene[]): { value: string; text: string }[] {
   let choices = sceneChoices.get(scenes);
   if (!choices) {
-    choices = scenes.filter(({ omitted }) => !omitted).map(({ id, number, heading }) => ({ value: id, text: `${number}. ${heading || 'Untitled scene'}` }));
+    choices = scenes.filter(({ omitted }) => !omitted).map((scene) => ({ value: scene.id, text: sceneName(scene) }));
     sceneChoices.set(scenes, choices);
   }
   return choices;
@@ -195,7 +196,7 @@ function SceneBox({ app, session, shot, column, scenes = [], isCell, label }: Bo
 export function DialogueBox({ app, session, shot }: Props & { shot: Shot }) {
   const { editor } = session;
   const { id, number, words, colour, coversMore } = shot;
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   return (
     <div className="shot-words" style={{ '--shot': colour } as CSSProperties}>
       {words.map(({ speaker, text }, index) => (
@@ -205,7 +206,7 @@ export function DialogueBox({ app, session, shot }: Props & { shot: Shot }) {
           </button>
           <button
             className="tiny"
-            aria-label={`Unlink “${shorten(text)}” from shot ${number}`}
+            aria-label={`Unlink “${shorten(text, 40)}” from shot ${number}`}
             data-tip="Unlink. The script stays as it is."
             onClick={() => {
               const now = shotNow(session, id)?.words[index];
@@ -231,10 +232,7 @@ export function DialogueBox({ app, session, shot }: Props & { shot: Shot }) {
           aria-label={`Link dialogue to shot ${number}`}
           aria-haspopup="menu"
           {...tip('Link dialogue', 'Choose what’s said during this shot. You can also drag words here from the script.')}
-          onClick={(event) => {
-            const { left, bottom } = event.currentTarget.getBoundingClientRect();
-            setMenu({ x: left, y: bottom + 2 });
-          }}
+          onClick={(event) => setMenu(under(event))}
         >
           <Icon name="add" />
         </button>
@@ -344,17 +342,14 @@ export function dropOn(
 export function ShotHandle(
   props: Props & {
     shot: Shot;
-    onMenu: (menu: { x: number; y: number; shot: string }) => void;
+    onMenu: (menu: MenuPlace & { shot: string }) => void;
     onDrag: (id: string | null) => void;
     onTarget: (target: DropTarget | null) => void;
   },
 ) {
   const { app, session, shot, onMenu, onDrag, onTarget } = props;
   const { id, number, place } = shot;
-  const openMenu = ({ currentTarget }: { currentTarget: Element }) => {
-    const { left, bottom } = currentTarget.getBoundingClientRect();
-    onMenu({ x: left, y: bottom + 2, shot: id });
-  };
+  const openMenu = (event: { currentTarget: Element }) => onMenu({ ...under(event), shot: id });
   return (
     <>
       <button

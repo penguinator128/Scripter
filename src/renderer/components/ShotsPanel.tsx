@@ -11,16 +11,16 @@ import type { Session } from '../session';
 import { useStore } from '../store';
 import { addShotBy, addShotHere, changeColumns, changeShotList, placeHere, shotMenu, shotName } from '../shots';
 import { tip } from './controls';
-import { formatCount } from './format';
+import { columnWidth, formatCount } from './format';
 import { Icon } from './Icon';
-import { type MenuChoice, PopupMenu } from './PopupMenu';
+import { type MenuChoice, type MenuPlace, PopupMenu, under } from './PopupMenu';
 import { ShotTicks } from './ShotTicks';
 import {
   type Choices, dropOn, type DropTarget, isSameShot, ShotBox, ShotHandle, ShotLink, startShotDrag, useShots, useShotToShow,
 } from './shot-parts';
 
 type Props = { app: App; session: Session };
-type Menu = { x: number; y: number } & ({ shot: string } | { column: ShotColumn } | { add: true });
+type Menu = MenuPlace & ({ shot: string } | { column: ShotColumn } | { add: true });
 
 /** Every shot, as a table you can fill in and arrange however you like. */
 export function ShotsPanel({ app, session }: Props) {
@@ -36,11 +36,6 @@ export function ShotsPanel({ app, session }: Props) {
   const length = addTimes(filmed.flatMap(({ cells }) => [cells.setup, cells.time]));
 
   useShotToShow(session, 'shots', holder);
-
-  const openMenu = (element: Element, menu: { shot: string } | { column: ShotColumn } | { add: true }) => {
-    const { left, bottom } = element.getBoundingClientRect();
-    setMenu({ x: left, y: bottom + 2, ...menu });
-  };
 
   return (
     <div className="shots">
@@ -107,14 +102,14 @@ export function ShotsPanel({ app, session }: Props) {
         <ShotTicks app={app} session={session} shots={shots} scenes={scenes} columns={columns} onMenu={setMenu} />
       ) : (
         <div className="shot-table" ref={holder}>
-          <table style={{ width: `${(columns.reduce((total, { width }) => total + width, 0) + 84 + 32) / 10}rem` }}>
+          <table style={{ width: columnWidth(columns.reduce((total, { width }) => total + width, 28 + 56 + 32)) }}>
             <colgroup>
-              <col style={{ width: '2.8rem' }} />
-              <col style={{ width: '5.6rem' }} />
+              <col style={{ width: columnWidth(28) }} />
+              <col style={{ width: columnWidth(56) }} />
               {columns.map(({ key, width }) => (
-                <col key={key} style={{ width: `${width / 10}rem` }} />
+                <col key={key} style={{ width: columnWidth(width) }} />
               ))}
-              <col style={{ width: '3.2rem' }} />
+              <col style={{ width: columnWidth(32) }} />
             </colgroup>
             <thead>
               <tr>
@@ -124,7 +119,7 @@ export function ShotsPanel({ app, session }: Props) {
                   <Heading
                     key={column.key}
                     column={column}
-                    onMenu={(element) => openMenu(element, { column: column.key })}
+                    onMenu={(place) => setMenu({ ...place, column: column.key })}
                     onChange={(make) => changeColumns(session, make)}
                   />
                 ))}
@@ -134,7 +129,7 @@ export function ShotsPanel({ app, session }: Props) {
                     aria-label="Add a column"
                     aria-haspopup="menu"
                     {...tip('Add a Column', 'Switch on more details, make your own, or save the way it’s set out')}
-                    onClick={(event) => openMenu(event.currentTarget, { add: true })}
+                    onClick={(event) => setMenu({ ...under(event), add: true })}
                   >
                     <Icon name="add" />
                   </button>
@@ -169,6 +164,7 @@ export function ShotsPanel({ app, session }: Props) {
           label={'shot' in menu ? 'Shot' : 'column' in menu ? 'Column' : 'Add a Column'}
           x={menu.x}
           y={menu.y}
+          from={menu.from}
           onClose={() => setMenu(null)}
           choices={
             'shot' in menu
@@ -301,7 +297,7 @@ function moveColumn(columns: Column[], key: ShotColumn, to: ShotColumn): Column[
 /** The least room a column can have. */
 const narrowest = 50;
 
-function Heading({ column, onMenu, onChange }: { column: Column; onMenu: (element: Element) => void; onChange: ChangeColumns }) {
+function Heading({ column, onMenu, onChange }: { column: Column; onMenu: (place: MenuPlace) => void; onChange: ChangeColumns }) {
   const { key, name, width } = column;
   const header = useRef<HTMLTableCellElement>(null);
   const start = useRef<{ at: number; unit: number } | null>(null);
@@ -328,14 +324,14 @@ function Heading({ column, onMenu, onChange }: { column: Column; onMenu: (elemen
       }}
       onContextMenu={(event) => {
         event.preventDefault();
-        onMenu(event.currentTarget);
+        onMenu(under(event));
       }}
     >
       <button
         className="heading"
         aria-haspopup="menu"
         {...tip(name, 'Click to rename, move or remove it. Drag to move it.')}
-        onClick={() => onMenu(header.current!)}
+        onClick={({ currentTarget }) => onMenu({ ...under({ currentTarget: header.current! }), from: currentTarget })}
       >
         {name}
       </button>
@@ -352,14 +348,14 @@ function Heading({ column, onMenu, onChange }: { column: Column; onMenu: (elemen
         onPointerDown={(event) => {
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
-          // Columns get wider with everything else when the interface is bigger.
-          start.current = { at: event.clientX, unit: parseFloat(getComputedStyle(document.documentElement).fontSize) / 10 };
+          const { width: seen } = header.current!.getBoundingClientRect();
+          start.current = { at: event.clientX, unit: seen / width };
         }}
         onPointerMove={(event) => {
           if (!start.current) return;
           const index = [...header.current!.parentElement!.children].indexOf(header.current!);
           const cols = header.current!.closest('table')!.querySelectorAll('col');
-          cols[index]!.style.width = `${widthAt(event) / 10}rem`;
+          cols[index]!.style.width = columnWidth(widthAt(event));
         }}
         onPointerUp={(event) => {
           if (!start.current) return;

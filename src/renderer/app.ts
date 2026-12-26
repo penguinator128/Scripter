@@ -38,6 +38,7 @@ import { Diary } from './diary';
 import { DriveView } from './drive';
 import { formatDay } from './components/format';
 import { roomBeside } from './components/page-parts';
+import type { MenuPlace } from './components/PopupMenu';
 import { watchLongPresses } from './long-press';
 import { watchMenuKeys } from './menu-key';
 import { restoreOriginal } from './editor/cleanup-commands';
@@ -126,10 +127,8 @@ export interface Notice {
 }
 
 /** A list open at the cursor: kinds of line, categories to tag some words with, who's in the scene, or colours. */
-export interface QuickMenu {
+export interface QuickMenu extends MenuPlace {
   kind: 'line-type' | 'tag' | 'link' | 'people' | 'highlight';
-  x: number;
-  y: number;
   /** Whether it's above that place instead of under it. */
   isAbove?: boolean;
 }

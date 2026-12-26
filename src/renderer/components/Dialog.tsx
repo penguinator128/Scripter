@@ -19,6 +19,8 @@ export function startsHere(element: HTMLElement | null): void {
   element?.focus();
 }
 
+const controls = ':is(button, input, select, textarea):not(:disabled), a[href], [tabindex]';
+
 /** The browser's own dialog, which keeps the keyboard inside it and closes with Escape. */
 export function Dialog({ title, className = '', onClose, children }: DialogProps) {
   const element = useRef<HTMLDialogElement>(null);
@@ -26,6 +28,8 @@ export function Dialog({ title, className = '', onClose, children }: DialogProps
   useEffect(() => {
     if (element.current!.open) return;
     element.current!.showModal();
+    // Left to itself, Chrome can start on a part that only scrolls.
+    if (!document.activeElement?.matches(controls)) element.current!.querySelector<HTMLElement>(controls)?.focus();
     // Small windows ask you for something. Everywhere else, the on-screen keyboard would only be in the way.
     if (opensKeyboard() && className !== 'small' && isTextField(document.activeElement)) (document.activeElement as HTMLElement).blur();
   }, []);
