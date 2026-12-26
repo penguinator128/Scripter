@@ -152,13 +152,29 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "/Applications/$name.app"
           plutil -extract CFBundleDocumentTypes.0.CFBundleTypeExtensions.0 raw "/Applications/$name.app/Contents/Info.plist" | grep -x scripter
           echo "APP_PATH=/Applications/$name.app/Contents/MacOS/$name" >> "$GITHUB_ENV"
+      # Version 0.2.1 can't update itself, so people put this one in over the top. That's tried here too,
+      # but not while publishing, so a release only needs its own files.
+      - name: Start with 0.2.1 on this PC
+        if: runner.os == 'Windows' && github.ref_type != 'tag'
+        run: |
+          gh release download v0.2.1 --pattern "*-Windows-Setup.exe" --dir before
+          Start-Process (Get-Item before/*.exe) -ArgumentList /S -Wait
+          New-Item "$env:APPDATA/scripter/settings.json" -Value "{}" -Force
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Install it on this PC
         if: runner.os == 'Windows'
         run: |
           $name = node -p "require('./package.json').productName"
+          $version = node -p "require('./package.json').version"
           Start-Process (Get-Item download/*.exe) -ArgumentList /S -Wait
           $app = Get-Item "$env:LOCALAPPDATA/Programs/*/$name.exe"
           "APP_PATH=$($app.FullName)" >> $env:GITHUB_ENV
+          $apps = Get-ChildItem "HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall" | Where-Object { "$($_.GetValue('DisplayName'))".StartsWith($name) }
+          $installed = $apps | ForEach-Object { $_.GetValue("DisplayVersion") }
+          "Installed: $installed"
+          if ("$installed" -ne $version) { throw "Windows lists $name $installed" }
+          if ((Test-Path before) -and -not (Test-Path "$env:APPDATA/scripter/settings.json")) { throw "The settings went with the old version" }
           $kind = (Get-Item "HKCU:/Software/Classes/.scripter").GetValue("")
           $opensWith = (Get-Item "HKCU:/Software/Classes/$kind/shell/open/command").GetValue("")
           if (-not $opensWith.Contains($app.FullName)) { throw "Projects open with $opensWith" }
