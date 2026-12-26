@@ -870,7 +870,7 @@
 .sticky:is(:hover, .picked) .sticky-handle {
   opacity: 1;
 }
-.sticky-handle:hover {
+.sticky-handle:hover:not(:disabled) {
   background: var(--line);
 }
 

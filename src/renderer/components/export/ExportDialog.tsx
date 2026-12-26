@@ -50,7 +50,7 @@ export function ExportDialog({ app, session, onClose, ...start }: Props) {
   const film = app.titleFor(session);
   const board = useStore(session.board);
   const source = useMemo(() => exportSource(film, snapshot, board), [film, snapshot, board]);
-  const amounts = useMemo(() => new Map(partNames.map((part) => [part, amountOf(part, source)])), [source]);
+  const amounts = useMemo(() => new Map(partNames.map((part) => [part, amountOf(part, source, choices)])), [source, choices]);
   const [tab, setTab] = useState<ExportTab>(start.tab ?? 'contents');
   const [open, setOpen] = useState<ExportPart | null>(start.part ?? choices.parts[0] ?? null);
 

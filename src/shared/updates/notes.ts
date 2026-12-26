@@ -23,13 +23,14 @@ const heading = /^(#{1,6})\s+(.*?)\s*#*$/;
 const point = /^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$/;
 const nothingToRead = /^\s*(\||<|!\[|([-*_]\s*){3,}$)/;
 
-/** Links become their words, and only bold is kept. */
+/** Links become their words, and only bold is kept. Apostrophes are curly, like everywhere else in the app. */
 function readWords(text: string): Words {
   const plain = text
     .replace(/<[^>]*>/g, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1');
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(?<=\p{L})'/gu, '’');
   const words = plain.split(/\*\*(.+?)\*\*/).map((part, index) => ({ text: part.replace(/(^|\W)[*_](\S.*?)[*_](?=\W|$)/g, '$1$2'), isBold: index % 2 === 1 }));
   return words.filter(({ text }) => text);
 }

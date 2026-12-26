@@ -151,9 +151,11 @@ test('shots and words can be dragged between the script, the shot list and the s
   await expect(waiting).toHaveCount(0);
   await expect.poll(async () => (await covered(opened))[1]).toEqual(['Things leave.']);
 
-  // A shot's number does the same.
+  // A shot's number does the same. The very next press works as well, which Safari would have lost.
   await drag(opened, row(opened, 2).locator('.shot-number'), line(opened, 'It was here'));
   await expect.poll(async () => (await covered(opened))[1]).toEqual(['It was here a minute ago.']);
+  await drag(opened, mark(opened, 2).locator('[data-end="last"]'), line(opened, 'Things leave'));
+  await expect.poll(async () => (await covered(opened))[1]).toEqual(['It was here a minute ago.', 'SOL', 'Things leave.']);
 
   // Selected words link to whatever they're dropped on: a marker, or a shot in the list.
   const picked = 'Things';

@@ -40,6 +40,7 @@ import { formatDay } from './components/format';
 import { roomBeside } from './components/page-parts';
 import type { MenuPlace } from './components/PopupMenu';
 import { watchLongPresses } from './long-press';
+import { watchLostPresses } from './lost-press';
 import { watchMenuKeys } from './menu-key';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
@@ -205,6 +206,7 @@ export class App {
     this.updates = new UpdateView(this, window.bridge.updates);
     this.diary = new Diary(this);
     watchDevice();
+    watchLostPresses();
     watchLongPresses();
     watchMenuKeys();
     watchStrayKeys();

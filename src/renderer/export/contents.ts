@@ -163,7 +163,7 @@ const storySource = ({ film, snapshot }: ExportSource) => {
 };
 
 /** How much there is of something, such as "12 shots". It's blank when there's nothing to print yet. */
-export function amountOf(part: ExportPart, source: ExportSource): string {
+export function amountOf(part: ExportPart, source: ExportSource, choices: ExportChoices): string {
   const { shots, cast, locations, items, boards, snapshot: { scenes, settings } } = source;
   const count = (number: number, one: string) => (number > 0 ? formatCount(number, one) : '');
   switch (part) {
@@ -180,8 +180,10 @@ export function amountOf(part: ExportPart, source: ExportSource): string {
     case 'elements':
       // Breakdown sheets have boxes to write in, so they only need a scene.
       return count(items.length, 'element') || (scenes.length > 0 ? 'None tagged yet' : '');
-    case 'board':
-      return count(boards.length, 'board');
+    case 'board': {
+      const chosen = boardsFor(source, choices.board.boards).length;
+      return `${chosen < boards.length ? `${chosen} of ` : ''}${count(boards.length, 'board')}`;
+    }
     case 'outline': {
       const beats = settings.plan.filter(({ kind }) => kind === 'beat').length;
       return count(beats, 'beat') || count(scenes.length, 'scene');

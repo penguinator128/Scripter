@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { packFilm, unpackFilm } from '../../src/shared/film/file';
-import { fileVersion, filmWith, readIndex, scriptIn } from '../../src/shared/film/film';
-import { isPicture, type Parts } from '../../src/shared/film/parts';
+import { fileVersion, filmWith, readIndex, readPart, scriptIn } from '../../src/shared/film/film';
+import { isPicture, type Parts, versionPart } from '../../src/shared/film/parts';
 import { listScenes } from '../../src/shared/script/scenes';
 import { settingsOf } from '../../src/shared/script/schema';
 import { gatherShots } from '../../src/shared/script/shots';
 import { markWords } from '../../src/shared/script/watermark';
 import { lineTexts } from '../helpers/script';
 
-// These two were written by the real 0.1 and 0.2, with something in every part of them.
+// These were written by the real 0.1, 0.2 and 0.3, with something in every part of them.
 const open = (version: string): Parts => unpackFilm(readFileSync(`tests/files/made-in-${version}.scripter`));
 const scriptOf = (parts: Parts) => scriptIn(parts, readIndex(parts).open);
 
@@ -124,6 +124,39 @@ test('a project from 0.2 keeps its revisions, shots, boards, watermark and pictu
   expect(new Set(names).size).toBe(1);
   expect(isPicture(names[0]!)).toBe(true);
   expect(Buffer.from(parts[names[0]!]!.slice(0, 4)).toString('latin1')).toBe('\x89PNG');
+});
+
+test('a film from 0.3 has everything in it, and is just the same when it’s saved again', () => {
+  const parts = open('0.3');
+  const index = readIndex(parts);
+  expect(index).toMatchObject({ title: 'The Last Tram Home', scripts: [{ name: 'Script 1', pages: 1, scenes: 2 }] });
+  // The draft before each revision was kept as it was.
+  expect(index.versions.map(({ revision }) => revision)).toEqual([null, index.scripts[0]!.revisions[0]!.id]);
+  for (const { id } of index.versions) expect(readPart(parts, versionPart(id)).childCount).toBeGreaterThan(10);
+
+  const doc = scriptOf(parts);
+  const settings = settingsOf(doc);
+  expect(listScenes(doc).map(({ heading }) => heading)).toEqual(['INT TRAM DEPOT - NIGHT', 'EXT. DEPOT GATES - DAWN']);
+  expect(settings.revisions.map(({ colour }) => colour)).toEqual(['blue', 'goldenrod']);
+  expect(settings.items.map(({ name, category }) => [name, category])).toEqual([['brass bell', 'props'], ['paper lantern', 'props']]);
+  expect(settings.stickies.map(({ text, arrows }) => [text, arrows.map(({ kind }) => kind)])).toEqual([
+    ['Say it like it is a secret', ['words']], ['All one breath', ['lines']],
+  ]);
+  expect(settings.watermark?.lines.map(({ text }) => text)).toEqual(['PAPER LANTERN', 'PICTURES']);
+  const board = settings.boards.find(({ id }) => id === index.scripts[0]!.board);
+  expect(board).toMatchObject({ name: 'Where it goes', frames: [{ name: 'The end' }] });
+  expect([board!.nodes.length, board!.links.length]).toEqual([5, 4]);
+
+  const shots = gatherShots(doc, listScenes(doc), settings.shotList);
+  expect(shots.map(({ cells }) => cells.description)).toEqual([
+    'mid shot of Nora at the last tram', 'slow pan along the empty track', 'Over her shoulder, the gate and the light',
+  ]);
+  const sketch = shots[2]!.cells.frame;
+  expect(isPicture(sketch) && Buffer.from(parts[sketch]!.slice(0, 4)).toString('latin1')).toBe('\x89PNG');
+
+  const again = unpackFilm(packFilm(parts));
+  expect(again).toEqual(parts);
+  expect(scriptOf(again).toJSON()).toEqual(doc.toJSON());
 });
 
 test('a film made now says it’s the newest kind', () => {

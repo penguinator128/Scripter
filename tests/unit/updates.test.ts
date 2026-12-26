@@ -77,7 +77,7 @@ describe('release notes', () => {
 
   test('are laid out as headings, paragraphs and lists', () => {
     const notes = [
-      'Goals, and a **page** for them.', 'It’s all in one place.', '', '## What’s new', '', '- **Goals.** Pages or words', '  - Days off are fine',
+      'Goals, and a **page** for them.', 'It\'s all in one place.', '', '## What\'s new', '', '- **Goals.** Pages or words', '  - Days off are fine',
       '    - Really', '  - So are quiet ones', '- See [the guide](https://example.com/a) and `Settings`', '  for more', '', '### Fixed ###', '1. One', '2. *Two*', '', 'The end.',
     ].join('\n');
     expect(show(readNotes(notes))).toEqual([

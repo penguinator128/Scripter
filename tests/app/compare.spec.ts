@@ -161,3 +161,19 @@ test('two drafts from another app are recognised as the same script', async ({ o
   // It isn't the one you're writing, so there's nothing to bring back into it.
   await expect(panel(page).getByRole('button', { name: 'Bring Back' })).toHaveCount(0);
 });
+
+test('a draft can be chosen from the moment it’s finished, before the film’s saved', async ({ openFile }) => {
+  const opened = await openFile(makeProject('Lamp', script(first)));
+  const { page } = opened;
+  await clickMenu(opened, 'View > Panels > Revisions');
+  await page.getByRole('button', { name: 'Start a Blue Revision' }).click();
+  // One press straight after the other, so there's no time to save in between.
+  const chosen = await page.evaluate(async () => {
+    for (const name of ['Start a Pink Revision', 'Compare with Blue Revision']) {
+      [...document.querySelectorAll('button')].find((button) => button.textContent === name)!.click();
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    }
+    return [...document.querySelectorAll<HTMLSelectElement>('.sight-menu select')].map((list) => list.selectedOptions[0]!.text);
+  });
+  expect(chosen).toEqual(['Blue Revision', 'Script 1 (Pink Revision, now)']);
+});

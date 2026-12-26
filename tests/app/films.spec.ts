@@ -295,6 +295,25 @@ test('any two can be opened side by side from the film’s page', async ({ openF
   await expect(page.locator('.beside .line')).toHaveText(['INT. ROOM - DAY', 'Rain.']);
 });
 
+test('a film opens again on the board you had open', async ({ openApp }) => {
+  const opened = await openApp();
+  const { page } = opened;
+  await newScript(opened);
+  await page.keyboard.type('One.');
+  await clickMenu(opened, 'View > Panels > Node Board');
+  await page.getByRole('button', { name: 'New board' }).click();
+  await answer(page, 'Where it goes');
+  const boards = page.getByRole('tablist', { name: 'Boards' });
+  await expect(boards.getByRole('tab', { selected: true })).toHaveText('Where it goes');
+  // Changing something, or only looking at another one, is remembered either way.
+  for (const name of ['Where it goes', 'Beats']) {
+    await boards.getByRole('tab', { name }).click();
+    await goHome(opened);
+    await openFromHome(opened, 'Untitled');
+    await expect(boards.getByRole('tab', { selected: true })).toHaveText(name);
+  }
+});
+
 test('Continue Writing goes back to where you left off, and the links on a film’s page go where they say', async ({ openApp }) => {
   const opened = await openApp({ preferences: { openAtPlace: false } });
   const { page } = opened;

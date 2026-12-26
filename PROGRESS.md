@@ -24,8 +24,8 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 14: Finish the website | 12 of 12 | Nothing |
 | Stage 15: Updates | 9 of 9 | Nothing |
 | Stage 16: Goals and stats | 6 of 6 | Nothing |
-| Stage 17: Final clean-up | 4 of 5 | 1 not started |
-| The big test | 0 of 12 | 12 not started |
+| Stage 17: Final clean-up | 5 of 5 | Nothing |
+| The big test | 12 of 12 | Nothing |
 <!-- /table -->
 
 ## Decisions for Josh
@@ -245,6 +245,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - Dragging a beat or an act moves it straight away. Dragging a scene, or an act with scenes in it, is only shown until you press **Change the Script**.
 - A beat with no page goal is drawn a page long with a dashed, faded edge, and is left out of every total.
 - The lanes in the outline are your storylines. You can name, colour and reorder them.
+- A film opens again on the board you had open last, unless you've turned off **Open scripts where I left off**.
 - The outline isn't open to start with. It has its own icon in the top bar, and a workspace called **Outline**.
 - The structure lines sit beside the page, to the left. They never print or move a word, and only turn up once you've planned something.
 - Following a storyline fades the other scenes in the script, but never the one you're writing in.
@@ -854,22 +855,28 @@ Things I chose while you were asleep. Any of them can be changed.
   - _Tried with a made-up film of 121 pages, 300 shots, 200 cards on the node board, 75 sticky notes and 150 scenes. Typing doesn't stutter, and the Shot List opens about three times faster than before. A test keeps an eye on it from now on._
 - [x] **Done** · Everything can be reached with a keyboard
   - _**F6** goes round the panels, and **Shift+F10** opens the menu for whatever you're on. Panels, cards, areas, notes, beats and columns can all be moved and sized with the arrow keys. They're listed in **Settings → Shortcuts**, and tried in Chrome's and Safari's engines and the desktop app._
-- [ ] Not started · Get the release notes and Mac and Windows downloads ready, but don't publish
+- [x] **Done** · Get the release notes and Mac and Windows downloads ready, but don't publish
+  - _The notes are in `release-notes/v0.3.0.md`, and Scripter shows them too. GitHub makes both downloads with every change, then opens and tries them on a clean Mac and PC. Nothing's published. The steps for that are in the README, under **Publish a new version**._
 
 ### The big test
 
-- [ ] Not started · Paste messy plain text with voiceover, `(pause)`, a mid shot and a slow pan
-- [ ] Not started · Let Scripter format it, and answer its questions
-- [ ] Not started · Fill in the narrator, and change the tone partway through
-- [ ] Not started · Tag two props
-- [ ] Not started · Add a shot, place it in the script and link it with dialogue
-- [ ] Not started · Add a sketch to that shot
-- [ ] Not started · Connect five nodes and an area, then press Tidy
-- [ ] Not started · Add a sticky note with an arrow to one word, and another with a bracket around three lines
-- [ ] Not started · Make Blue and Gold revisions, and compare them
-- [ ] Not started · Export everything with notes and a two-line watermark
-- [ ] Not started · Force-quit, reopen, and check it's all there
-- [ ] Not started · Open the same film in the website version, and check it all matches
+- [x] **Done** · Paste messy plain text with voiceover, `(pause)`, a mid shot and a slow pan
+- [x] **Done** · Let Scripter format it, and answer its questions
+  - _It asked who's speaking twice, and one Undo went back to the rough notes._
+- [x] **Done** · Fill in the narrator, and change the tone partway through
+- [x] **Done** · Tag two props
+- [x] **Done** · Add a shot, place it in the script and link it with dialogue
+- [x] **Done** · Add a sketch to that shot
+- [x] **Done** · Connect five nodes and an area, then press Tidy
+- [x] **Done** · Add a sticky note with an arrow to one word, and another with a bracket around three lines
+- [x] **Done** · Make Blue and Gold revisions, and compare them
+  - _Gold is **Goldenrod** in the list, its name in the film industry._
+- [x] **Done** · Export everything with notes and a two-line watermark
+  - _Nine pages: the script with its notes, then a part for everything else, with both lines of the watermark on each one._
+- [x] **Done** · Force-quit, reopen, and check it's all there
+  - _Everything was there, and the PDF came out the same as before._
+- [x] **Done** · Open the same film in the website version, and check it all matches
+  - _Every panel showed the same things, and the two PDFs matched on all nine pages. Safari shows a website in its own way, so the whole test was done in its engine too. From now on, all of this is tried automatically with every change._
 
 ---
 

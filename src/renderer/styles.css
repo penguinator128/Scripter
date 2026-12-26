@@ -984,7 +984,7 @@ div.film-row {
   color: var(--quiet-ink);
   font-size: var(--small);
 }
-.fold-row:hover {
+.fold-row:hover:not(:disabled) {
   background: var(--note);
   color: var(--ink);
 }

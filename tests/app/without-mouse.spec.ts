@@ -1,4 +1,4 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { Board } from '../../src/shared/script/board';
 import type { Plan } from '../../src/shared/script/plan';
 import { columnsIn } from '../../src/shared/script/shot-list';
@@ -17,10 +17,12 @@ const film = () =>
 
 const width = async (region: Locator) => Math.round((await region.boundingBox())!.width);
 const isOn = (locator: Locator) => locator.evaluate((one) => one === document.activeElement);
-/** Puts you in the script. It puts its cursor back a moment later, sooner than anyone could press a key. */
+/** Long enough for the script to see where its cursor is, by the page's own clock. Nobody's fingers are quicker. */
+const aMoment = (page: Page) => page.evaluate(() => new Promise((done) => setTimeout(done, 60)));
+
 async function goToScript({ page }: OpenApp): Promise<void> {
   await page.locator('.ProseMirror').focus();
-  await page.waitForTimeout(60);
+  await aMoment(page);
 }
 
 /** Goes down a menu, into smaller ones, and chooses the last. */
@@ -256,6 +258,7 @@ test('a note can be sized and pointed at something', async ({ openFile }) => {
   await goToScript(opened);
   await goToRowStart(opened);
   for (const _letter of 'INT.') await page.keyboard.press('Shift+ArrowRight');
+  await aMoment(page);
   const [notes, inspector] = [page.getByRole('tab', { name: 'Notes' }), page.getByRole('tab', { name: 'Inspector' })];
   await notes.focus();
   await page.keyboard.press('Enter');

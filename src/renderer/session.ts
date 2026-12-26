@@ -107,8 +107,8 @@ export class Session {
   #savedChanges = 0;
   /** False when all that's changed is what you're looking at, which isn't an edit. */
   #isEdited = false;
-  /** Where the cursor was when that was last noted down. */
-  #place: ScriptEntry['place'] = null;
+  /** Where the cursor was, and which board was open, when that was last noted down. */
+  #place: Pick<ScriptEntry, 'place' | 'board'> = { place: null, board: '' };
   #timer: ReturnType<typeof setTimeout> | undefined;
   #changedAt = 0;
   #saving: Promise<SaveResult> | null = null;
@@ -163,16 +163,23 @@ export class Session {
     return this.index.value.scripts.find(({ id }) => id === this.script)!;
   }
 
-  #edit(doc: Node, { place }: ScriptEntry): ScriptEditor {
+  #edit(doc: Node, { place, board }: ScriptEntry): ScriptEditor {
     const editor: ScriptEditor = new ScriptEditor({
       doc,
       preferences: () => this.preferences.value,
-      onChange: (typed) => this.#touch(true, typed),
+      onChange: (typed) => {
+        // Every list of drafts has a revision from the moment it's started.
+        const { revisions } = editor.snapshot.value.settings;
+        if (revisions !== this.#entry.revisions) this.#describe({ revisions });
+        this.#touch(true, typed);
+      },
       onMenu: (menu) => void this.#showMenu(menu),
       onRoughPaste: (pasted) => this.onRoughPaste(pasted),
     });
-    if (place && this.preferences.value.openAtPlace) editor.goToPlace(place);
-    this.#place = editor.place;
+    const { openAtPlace } = this.preferences.value;
+    if (place && openAtPlace) editor.goToPlace(place);
+    this.board.set(openAtPlace ? board : '');
+    this.#place = { place: editor.place, board: this.board.value };
     return editor;
   }
 
@@ -200,10 +207,11 @@ export class Session {
     this.comparing.set(before.comparing.value);
   }
 
-  /** Puts the cursor where you were last writing, even if scripts usually open at the start. */
+  /** Goes back to where you were last writing, even if scripts usually open at the start. */
   goToPlace(): void {
-    const { place } = this.#entry;
+    const { place, board } = this.#entry;
     if (place) this.editor.goToPlace(place);
+    this.board.set(board);
   }
 
   /** True when there's nothing here to lose. */
@@ -448,8 +456,15 @@ export class Session {
 
   /** Moving about isn't a change to your film, so where you've got to is only noted when you stop. */
   #notePlace(): void {
-    const { place } = this.editor;
-    if (place?.line !== this.#place?.line || place?.offset !== this.#place?.offset) this.#touch(false);
+    const { place, board } = this.#place;
+    const now = this.editor.place;
+    if (now?.line !== place?.line || now?.offset !== place?.offset || this.board.value !== board) this.#touch(false);
+  }
+
+  /** Changes what's listed about the script that's open, and about the film. */
+  #describe(change: Partial<ScriptEntry>, film: Partial<FilmIndex> = {}): void {
+    const scripts = this.index.value.scripts.map((one) => (one.id === this.script ? { ...one, ...change } : one));
+    this.index.set({ ...this.index.value, ...film, scripts });
   }
 
   /** Notes down what the script is like now, for places that list it without opening it. */
@@ -457,27 +472,22 @@ export class Session {
     const written = writeScript(this.editor.doc);
     if (this.#changes === this.#savedChanges) return written;
     const now = Date.now();
-    this.#place = this.editor.place;
-    let entry: ScriptEntry = { ...this.#entry, place: this.#place };
+    this.#place = { place: this.editor.place, board: this.board.value };
+    let change: Partial<ScriptEntry> = this.#place;
     if (written.text !== this.#text) {
       const { layout, scenes, doc, settings } = this.editor.snapshot.value;
-      entry = {
-        ...entry,
+      change = {
+        ...change,
         pages: layout.pageCount,
         scenes: scenes.length,
         words: count(doc).words,
         revisions: settings.revisions,
-        createdAt: entry.createdAt || now,
+        createdAt: this.#entry.createdAt || now,
         editedAt: now,
       };
       this.#text = written.text;
     }
-    const index = this.index.value;
-    this.index.set({
-      ...index,
-      scripts: index.scripts.map((one) => (one.id === entry.id ? entry : one)),
-      ...(this.#isEdited && { editedAt: now, revision: newId() }),
-    });
+    this.#describe(change, this.#isEdited ? { editedAt: now, revision: newId() } : {});
     this.#isEdited = false;
     return written;
   }

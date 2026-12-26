@@ -5,7 +5,7 @@ import { defineConfig } from '@playwright/test';
 
 // Dragging and pointing need the window in front, so another one opening can interrupt them.
 // These files wait until the others have finished, then run one at a time.
-const dragging = /(panels|board|topbar|markers|outline|stickies)\.spec\.ts/;
+const dragging = /(panels|board|topbar|markers|outline|stickies|whole-film)\.spec\.ts/;
 
 // GitHub's computers are shared, and can stop for several seconds while they save a file.
 const isGitHub = Boolean(process.env.CI);

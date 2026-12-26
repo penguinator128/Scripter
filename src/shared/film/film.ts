@@ -28,6 +28,8 @@ export interface ScriptEntry {
   editedAt: number;
   /** Where you were writing, to carry on from there. */
   place: { line: string; offset: number } | null;
+  /** The node board you had open, by its ID. */
+  board: string;
 }
 
 /** A script just as it was when a revision was finished, so you can always go back and read it. */
@@ -80,7 +82,7 @@ export interface FilmIndex {
 export function newScriptEntry(name: string, id = newId()): ScriptEntry {
   const now = Date.now();
   return {
-    id, name, isPinned: false, pages: 0, scenes: 0, words: 0, revisions: [], createdAt: now, editedAt: now, place: null,
+    id, name, isPinned: false, pages: 0, scenes: 0, words: 0, revisions: [], createdAt: now, editedAt: now, place: null, board: '',
   };
 }
 

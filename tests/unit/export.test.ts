@@ -47,13 +47,14 @@ const planned = (choices: ExportChoices, watermark: Watermark | null = null, peo
 
 describe('what can be exported', () => {
   test('says how much there is of everything', () => {
-    expect(partNames.map((part) => amountOf(part, source))).toEqual([
-      // The one of beats fills itself in. The empty one isn't counted.
-      '2 scenes', '1 shot', '1 shot', '2 characters', '2 locations', '2 elements', '3 boards', '1 beat', '1 note',
+    expect(partNames.map((part) => amountOf(part, source, startingChoices))).toEqual([
+      // The one of beats fills itself in, and the empty one isn't counted. Only the one you had open is ticked.
+      '2 scenes', '1 shot', '1 shot', '2 characters', '2 locations', '2 elements', '1 of 3 boards', '1 beat', '1 note',
     ]);
+    expect(amountOf('board', source, choose(['board'], { board: { ...startingChoices.board, boards: source.boards.map(({ id }) => id) } }))).toBe('3 boards');
     // A script can be printed before there's anything in it, and nothing else can.
     const blank = sourceOf(newScript());
-    expect(partNames.filter((part) => amountOf(part, blank))).toEqual(['script']);
+    expect(partNames.filter((part) => amountOf(part, blank, startingChoices))).toEqual(['script']);
   });
 
   test('prints every part, on the script’s paper', () => {
