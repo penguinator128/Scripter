@@ -396,7 +396,7 @@ About once a day, Scripter asks GitHub if there's a newer version. When there is
 
 **Nothing's downloaded or installed until you say.** To look right now, choose **Help → Check for Updates**.
 
-> Version 0.2.1 can't do this yet, so get 0.3.0 from the [Releases page](https://github.com/penguinator128/Scripter/releases) and install it over the top.
+> **Moving up from 0.2.1?** It can't do this yet. Save your film and close Scripter, then get 0.3.0 from the [Releases page](https://github.com/penguinator128/Scripter/releases) and install it over the top. The films you had open lately are waiting on the first screen. If one's missing, choose **Open…** once and it stays there.
 
 ### On Windows
 
