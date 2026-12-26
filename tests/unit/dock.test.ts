@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  arrange, closePanel, type Dock, foldGroup, foldToFit, group, groupsIn, movePanel, openPanel, readDock, resize, type Side, split, swapPanels,
+  arrange, closePanel, type Dock, foldGroup, foldToFit, group, groupsIn, movePanel, openPanel, placesFor, readDock, resize, type Side, split, swapPanels,
 } from '../../src/shared/dock';
 import { panelNames } from '../../src/shared/panels';
 import { allWorkspaces, builtInWorkspaces } from '../../src/shared/workspaces';
@@ -45,6 +45,28 @@ test('two things to read share one place, next to the script', () => {
   const reading = openPanel(split('row', [group('main', 'script'), 1], [group('side', 'details'), 0.3]), 'beside', 'a');
   expect(tabs(reading)).toEqual(['script', 'beside', 'details']);
   expect(tabs(openPanel(reading, 'compare', 'b'))).toEqual(['script', 'beside+compare', 'details']);
+});
+
+test('a bar knows what’s on each side of it, and how much of the room each has', () => {
+  const { groups, handles } = arrange(writing, area);
+  expect(handles.map(({ between }) => between)).toEqual([['scenes', 'script'], ['script', 'details']]);
+  expect(handles.map(({ after }) => after)).toEqual(['left', 'main']);
+  const [scenes, script] = groups;
+  expect(handles[0]!.share).toBeCloseTo(scenes!.width / (scenes!.width + script!.width), 5);
+  const [first] = arrange(resize(writing, handles[0]!, 100), area).handles;
+  expect(first!.share).toBeGreaterThan(handles[0]!.share);
+});
+
+test('a panel can go in with another one or on any side of it, but nowhere it already is', () => {
+  const places = (panel: 'scenes' | 'notes') => placesFor(writing, panel).map(({ target, others, sides }) => [target.id, others, sides]);
+  const around = ['left', 'right', 'top', 'bottom'];
+  expect(places('scenes')).toEqual([['main', ['script'], ['middle', ...around]], ['right', ['details', 'notes'], ['middle', ...around]]]);
+  // It shares a place with the Inspector, so it can go beside it but isn't offered the same place again.
+  expect(places('notes')).toEqual([['left', ['scenes'], ['middle', ...around]], ['main', ['script'], ['middle', ...around]], ['right', ['details'], around]]);
+  // Every one of them does something.
+  for (const { target, sides } of placesFor(writing, 'notes')) {
+    for (const side of sides) expect(movePanel(writing, 'notes', target.id, side, 'x')).not.toBe(writing);
+  }
 });
 
 test('swaps what’s beside the script with it, and each keeps its own width', () => {

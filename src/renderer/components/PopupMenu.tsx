@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LabelColour } from '../../shared/script/schema';
 import { useCloseWithBack } from '../back';
 import { covered, device, isKeyboardUp } from '../device';
@@ -84,8 +84,8 @@ interface PartProps {
   choices: MenuChoice[];
   message?: string;
   element: RefObject<HTMLDivElement | null>;
-  /** Whether the keyboard starts here. */
-  isFocused: boolean;
+  /** Whether the keyboard starts here, and if it's on the first choice straight away. */
+  isFocused: boolean | 'first';
   /** Closes the whole menu. */
   onClose: () => void;
   /** Goes back to the menu this one came from. */
@@ -94,14 +94,15 @@ interface PartProps {
 
 function MenuPart({ label, choices, message, element, isFocused, onClose, onBack }: PartProps) {
   const { isPhone } = useStore(device);
-  const [open, setOpen] = useState<{ index: number; isFocused: boolean } | null>(null);
+  const [open, setOpen] = useState<{ index: number; isFocused: boolean | 'first' } | null>(null);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);
   useEffect(() => {
     // While you're typing on the screen, the cursor stays where it is. Moving it would put the keyboard away.
     if (!isFocused || isKeyboardUp(covered.value)) return;
     const before = document.activeElement as HTMLElement | null;
-    (element.current!.querySelector<HTMLElement>(':scope > [aria-checked=true]') ?? element.current!).focus();
+    const start = element.current!.querySelector<HTMLElement>(':scope > [aria-checked=true]') ?? (isFocused === 'first' && buttons()[0]);
+    (start || element.current!).focus();
     // Once it's gone you can carry on typing where you were, unless what you chose has moved you somewhere else.
     return () => {
       if (document.activeElement === document.body && before?.isConnected) before.focus({ preventScroll: true });
@@ -158,8 +159,6 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
         const isOpen = open?.index === index;
         const button = (
           <button
-            // Never reused for another choice, so a click can't land on something that's just appeared.
-            key={`${name} ${choices.slice(0, index).filter((other) => other.name === name).length}`}
             role={isTicked === undefined ? 'menuitem' : 'menuitemradio'}
             aria-checked={isTicked}
             aria-haspopup={smaller && 'menu'}
@@ -167,9 +166,10 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
             className={separate ? 'separate' : undefined}
             disabled={isOff}
             onPointerEnter={({ pointerType }) => pointerType === 'mouse' && rest(smaller ? { index, isFocused: false } : null)}
-            onClick={() => {
+            onClick={({ detail }) => {
               clearTimeout(resting.current);
-              if (smaller) return setOpen({ index, isFocused: true });
+              // Clicks from the keyboard have nothing to count.
+              if (smaller) return setOpen({ index, isFocused: detail === 0 ? 'first' : true });
               onClose();
               run?.();
             }}
@@ -195,23 +195,26 @@ function MenuPart({ label, choices, message, element, isFocused, onClose, onBack
             {(detail || smaller) && <span className="quiet" aria-hidden={!detail}>{detail ?? '›'}</span>}
           </button>
         );
-        if (!smaller || !isOpen) return button;
-        return [
-          button,
-          <SmallerMenu
-            key={`${name} menu`}
-            label={name}
-            choices={smaller}
-            message={about}
-            isFocused={open.isFocused}
-            onClose={onClose}
-            onEnter={() => clearTimeout(resting.current)}
-            onBack={() => {
-              setOpen(null);
-              buttons().find((one) => one.ariaExpanded === 'true')?.focus();
-            }}
-          />,
-        ];
+        return (
+          // Never reused for another choice, so a click can't land on something that's just appeared.
+          <Fragment key={`${name} ${choices.slice(0, index).filter((other) => other.name === name).length}`}>
+            {button}
+            {smaller && isOpen && (
+              <SmallerMenu
+                label={name}
+                choices={smaller}
+                message={about}
+                isFocused={open.isFocused}
+                onClose={onClose}
+                onEnter={() => clearTimeout(resting.current)}
+                onBack={() => {
+                  setOpen(null);
+                  buttons().find((one) => one.ariaExpanded === 'true')?.focus();
+                }}
+              />
+            )}
+          </Fragment>
+        );
       })}
     </div>
   );

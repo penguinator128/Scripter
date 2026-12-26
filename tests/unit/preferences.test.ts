@@ -76,7 +76,7 @@ describe('shortcuts', () => {
     expect(keysFrom(press('Shift', 'ShiftLeft', { shiftKey: true }), false)).toBeNull();
   });
   test('can’t take keys that are needed for typing, or by the computer', () => {
-    expect(reasonNot('CmdOrCtrl+C', false)).toMatch(/computer/);
+    for (const keys of ['CmdOrCtrl+C', 'F10', 'Shift+F10']) expect(reasonNot(keys, false)).toMatch(/computer/);
     expect(reasonNot('Shift+A', false)).toMatch(/Ctrl/);
     expect(reasonNot('A', true)).toMatch(/Command/);
     for (const keys of ['F6', 'CmdOrCtrl+Shift+9', 'CmdOrCtrl+Alt+J']) expect(reasonNot(keys, false)).toBeNull();

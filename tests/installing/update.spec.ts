@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { productName } from '../../package.json' with { type: 'json' };
-import { clickMenu, installedCopy, newScript, test } from '../helpers/app';
+import { clickMenu, clickToClose, installedCopy, newScript, test } from '../helpers/app';
 
 // GitHub's computers have the finished download in this folder, and have installed the app from it.
 const { platform } = process;
@@ -39,7 +39,7 @@ test('the real download goes in the way it will for everyone', async ({ openApp,
     };
   }, isWindows);
   const closed = app.waitForEvent('close');
-  await install.click();
+  await clickToClose(install);
   await closed;
 
   if (isWindows) {

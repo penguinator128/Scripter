@@ -689,8 +689,7 @@ div.film-row {
   position: absolute;
   inset: 0 -0.4rem;
 }
-.side-handle:hover,
-.side-handle:active {
+.side-handle:is(:hover, :active, :focus-visible) {
   background: var(--accent);
 }
 .side-tools,
@@ -1025,11 +1024,11 @@ div.film-row {
   color: var(--quiet-ink);
   text-align: center;
 }
-/* Turned round to light words on the same dark page as yours. */
-.dark .pdf-page {
+/* Turned round to light words on the same dark page as yours, whatever's on it. */
+.dark :is(.pdf-page, .title-sheet) {
   isolation: isolate;
 }
-.dark .pdf-page canvas {
+.dark :is(.pdf-page canvas, .title-sheet .sheet) {
   filter: invert(1) hue-rotate(180deg) brightness(0.88);
   mix-blend-mode: screen;
 }
@@ -1766,8 +1765,12 @@ button.drive-badge {
 .handle.column::after {
   inset: -0.3rem 0;
 }
-.handle:hover {
+.handle:is(:hover, :focus-visible) {
   background: var(--accent);
+}
+/* Wide enough to see which one the arrow keys will move. */
+:is(.handle, .side-handle):focus-visible {
+  outline: 1px solid var(--accent);
 }
 
 .drop-area {

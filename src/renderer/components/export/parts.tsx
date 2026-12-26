@@ -94,7 +94,7 @@ export function Slide(props: {
     <label className="slide">
       {label}
       <output>{says}</output>
-      <input type="range" min={least} max={most} step={step} value={value} onChange={(event) => onChange(event.target.valueAsNumber)} />
+      <input type="range" aria-label={label} aria-valuetext={says} min={least} max={most} step={step} value={value} onChange={(event) => onChange(event.target.valueAsNumber)} />
     </label>
   );
 }

@@ -24,7 +24,7 @@ Every idea from the 0.3 plan is on this list, in order. Each one says **Done**, 
 | Stage 14: Finish the website | 12 of 12 | Nothing |
 | Stage 15: Updates | 9 of 9 | Nothing |
 | Stage 16: Goals and stats | 6 of 6 | Nothing |
-| Stage 17: Final clean-up | 1 of 5 | 4 not started |
+| Stage 17: Final clean-up | 2 of 5 | 3 not started |
 | The big test | 0 of 12 | 12 not started |
 <!-- /table -->
 
@@ -137,6 +137,13 @@ Things I chose while you were asleep. Any of them can be changed.
 **Long scripts**
 
 - While you're typing, the page itself keeps up with every key. The panels beside it catch up as soon as you pause for a moment, or click anything. That's what keeps a 120-page script feeling light.
+
+**Without a mouse**
+
+- `Shift+F10` opens the same menu as a right-click, on a Mac as well. Computers other than Macs have a Menu key that does it too.
+- These keys are listed at the end of **Settings → Shortcuts**. They can't be changed, because most of them are what other apps use as well.
+- A right-click on the node board is about the card you clicked, even when you've picked others.
+- With a dark page, the title page is dark too. It used to stay white. It still prints black on white, with your logo as it is.
 
 **Settings**
 
@@ -832,7 +839,8 @@ Things I chose while you were asleep. Any of them can be changed.
 - [ ] Not started · Try every screen at small and large sizes, in black, dark and light
 - [x] **Done** · Long scripts stay fast: 120 pages, 300 shots and 200 nodes
   - _Tried with a made-up film of 121 pages, 300 shots, 200 cards on the node board, 75 sticky notes and 150 scenes. Typing doesn't stutter, and the Shot List opens about three times faster than before. A test keeps an eye on it from now on._
-- [ ] Not started · Everything can be reached with a keyboard
+- [x] **Done** · Everything can be reached with a keyboard
+  - _**F6** goes round the panels, and **Shift+F10** opens the menu for whatever you're on. Panels, cards, areas, notes, beats and columns can all be moved and sized with the arrow keys. They're listed in **Settings → Shortcuts**, and tried in Chrome's and Safari's engines and the desktop app._
 - [ ] Not started · Get the release notes and Mac and Windows downloads ready, but don't publish
 
 ### The big test

@@ -5,7 +5,7 @@ import type { App } from '../../app';
 import { useStore } from '../../store';
 import { keysText, tip } from '../controls';
 import { Icon } from '../Icon';
-import { type Details, type Section, startingWith } from './rows';
+import { type Details, type Row, type Section, startingWith } from './rows';
 
 export function shortcutsSection({ app }: Details): Section {
   const commands = Object.entries(commandList) as [Command & keyof typeof commandList, (typeof commandList)[keyof typeof commandList]][];
@@ -14,18 +14,46 @@ export function shortcutsSection({ app }: Details): Section {
     name: 'Shortcuts',
     icon: 'keyboard',
     usual: startingWith('shortcuts'),
-    groups: commandGroups.map((group) => ({
-      name: group,
-      rows: commands
-        .filter(([, info]) => info.group === group)
-        .map(([command, { name }]) => ({
-          name,
-          words: `keyboard shortcut keys ${keysText(app.shortcuts.value[command] ?? '', app.info.isMac)}`,
-          control: <ShortcutField app={app} command={command} />,
-        })),
-    })),
+    groups: [
+      ...commandGroups.map((group) => ({
+        name: group,
+        rows: commands
+          .filter(([, info]) => info.group === group)
+          .map(([command, { name }]) => ({
+            name,
+            words: `keyboard shortcut keys ${keysText(app.shortcuts.value[command] ?? '', app.info.isMac)}`,
+            control: <ShortcutField app={app} command={command} />,
+          })),
+      })),
+      { name: 'Without a Mouse', note: 'These always stay the same.', rows: withoutMouse(app.info.isMac) },
+    ],
   };
 }
+
+/** What the arrow keys and a few others do, for everything that's usually dragged or right-clicked. */
+const withoutMouse = (isMac: boolean): Row[] =>
+  (
+    [
+      ['Open the menu for what you’re on', ['Shift+F10'], 'The same one as a right-click. The Menu key opens it too.'],
+      ['Move the line between two panels', ['Left', 'Right'], 'Go to the line with Tab first. Shift makes the steps smaller.'],
+      ['Pick another card on a board', ['Alt+Left', 'Alt+Right'], 'Shift as well keeps the ones you’ve already picked.'],
+      ['Move what’s picked on a board', ['Left', 'Right'], 'Shift makes the steps smaller.'],
+      ['Put something on a board', ['Enter'], 'Press its letter first, such as I for an idea.'],
+      ['Move a beat in the list', ['Up', 'Down'], 'While you’re on its handle.'],
+      ['Move a block in the outline, or an icon in the top bar', ['Alt+Left', 'Alt+Right'], undefined],
+    ] satisfies [string, string[], string | undefined][]
+  ).map(([name, all, hint]) => ({
+    name,
+    hint,
+    words: 'keyboard keys accessibility',
+    control: (
+      <span className="shortcut">
+        {all.map((keys) => (
+          <kbd key={keys}>{keysText(keys, isMac)}</kbd>
+        ))}
+      </span>
+    ),
+  }));
 
 const nameOf = (command: Command) => commandList[command as keyof typeof commandList].name;
 

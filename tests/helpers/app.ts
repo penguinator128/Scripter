@@ -108,9 +108,13 @@ export async function start(options: OpenOptions): Promise<OpenApp> {
 }
 
 /** Presses a button on the pretend Google's page. When it's in a window of its own, that closes at once. */
-export async function answerGoogle(window: Page, button: 'Continue' | 'Cancel'): Promise<void> {
-  await window.getByRole('button', { name: button }).click().catch((error) => {
-    if (!window.isClosed()) throw error;
+export const answerGoogle = (window: Page, button: 'Continue' | 'Cancel'): Promise<void> =>
+  clickToClose(window.getByRole('button', { name: button }));
+
+/** Clicks something that closes its window. That can be gone before the click's been answered. */
+export async function clickToClose(button: Locator): Promise<void> {
+  await button.click().catch((error) => {
+    if (!String(error).includes('has been closed')) throw error;
   });
 }
 

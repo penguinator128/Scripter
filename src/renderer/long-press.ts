@@ -5,9 +5,10 @@ const longEnough = 500;
 /** Holding these down already means something, such as picking up a scene or selecting words. */
 const ownHolds = '[draggable=true], input, textarea, select, a, [contenteditable=true], .popup-menu';
 
-/** Opens the same menu as a right-click would. */
-export function openMenuOn(element: Element, x: number, y: number): boolean {
-  return !element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+/** Opens the same menu as a right-click would. A browser gives −1 as the button when it's from the keyboard. */
+export function openMenuOn(element: Element, x: number, y: number, isFromKeys = false): boolean {
+  const button = isFromKeys ? -1 : 0;
+  return !element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button }));
 }
 
 /** Holding your finger on something opens its menu. Other touch screens do this by themselves, but an iPad and an iPhone don't. */

@@ -39,6 +39,7 @@ import { DriveView } from './drive';
 import { formatDay } from './components/format';
 import { roomBeside } from './components/page-parts';
 import { watchLongPresses } from './long-press';
+import { watchMenuKeys } from './menu-key';
 import { restoreOriginal } from './editor/cleanup-commands';
 import { switchDirection } from './editor/line-commands';
 import { wordsToLink } from './editor/shot-commands';
@@ -56,6 +57,7 @@ import { isTextField, stepField, watchFields } from './field-history';
 import { commandFor } from './keys';
 import { forgetPictures } from './pictures';
 import { Session } from './session';
+import { watchStrayKeys } from './stray-keys';
 import { addShotFromScript } from './shots';
 import { addNoteHere } from './stickies';
 import { Store } from './store';
@@ -205,6 +207,8 @@ export class App {
     this.diary = new Diary(this);
     watchDevice();
     watchLongPresses();
+    watchMenuKeys();
+    watchStrayKeys();
     this.#showLook();
     this.#systemDark.addEventListener('change', () => {
       this.#showLook();
@@ -1599,10 +1603,13 @@ function rememberedView(): 'film' | 'script' {
 /** Moves the keyboard from one part of the window to the next, because Tab belongs to the script. */
 function moveKeyboard(step: 1 | -1): void {
   const places = [...document.querySelectorAll<HTMLElement>('.top-bar, .dock-group, .status-bar')]
+    // Panels behind one that fills the window are still there, but can't be used.
+    .filter((panel) => panel.style.visibility !== 'hidden')
     .map((panel) => ({
       panel,
       target:
-        panel.querySelector<HTMLElement>('.ProseMirror, [aria-current]') ??
+        panel.querySelector<HTMLElement>('.ProseMirror, :is(button, [tabindex])[aria-current]') ??
+        panel.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
         panel.querySelector<HTMLElement>('input, button, select'),
     }))
     .filter(({ target }) => target);

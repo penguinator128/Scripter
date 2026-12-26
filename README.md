@@ -156,6 +156,24 @@ Hover over any icon to see its shortcut.
   - **Writing** for the script, **Planning** for the node board and shot list, **Outline** for your story by length, and **Review** for checking
   - Save your own layout with **Save Workspace**
 
+### Without a mouse
+
+Everything you can drag or right-click has a way to do it with the keyboard too. Only drawing a sketch needs a mouse, a finger or a Pencil.
+
+| To do this | Mac | Windows |
+|---|---|---|
+| Open the menu for what you're on, like a right-click | ⇧F10 | Shift+F10, or the Menu key |
+| Move to the next panel, or the one before | F6, ⇧F6 | F6, Shift+F6 |
+| Resize panels | Tab to the line between them, then ← → | The same |
+| Move a panel | Its tab's menu, then **Move** | The same |
+| Go to another card on the node board | ⌥ and an arrow | Alt and an arrow |
+| Move a card | ← → ↑ ↓ | The same |
+| Join two cards | The card's menu, then **Connect To** | The same |
+| Add a card | Its letter, such as I for an idea, then Enter | The same |
+
+- **Hold Shift** with the arrows to move something only a little
+- **Settings → Shortcuts** lists every shortcut, with these at the end
+
 ### Clean up rough notes
 
 1. Type or paste your notes, such as `VO - I kept waiting` or `shot: gold text on black`

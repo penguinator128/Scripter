@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
-import { type Board, type BoardFrame, type BoardLink, type BoardNode, boardsIn, insideOf, type NodeKind, nodeKinds } from '../../../shared/script/board';
+import { type Board, type BoardFrame, type BoardLink, type BoardNode, boardsIn, insideOf, type NodeKind, nodeKinds, removeItems } from '../../../shared/script/board';
 import { faceOf } from '../../../shared/board/faces';
 import { characterName } from '../../../shared/script/scenes';
 import { changePerson } from '../../editor/people-commands';
 import { changeBoard, filledBoard, knownIn, type KnownNow } from '../../known';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
+import { smallest } from '../board/BoardAreas';
 import { formatCount } from '../format';
 import { useCast } from '../people-parts';
 import { PictureBox } from '../PictureBox';
@@ -14,8 +15,16 @@ import { TextBox } from '../TextBox';
 import { ColourPicker } from './ColourPicker';
 import type { PartProps } from './Inspector';
 import { Section } from './Section';
+import { SizeBoxes } from './SizeBoxes';
 
 type BoardProps = PartProps & { board: Board };
+
+/** Takes something off a board, and goes back to where you were writing. */
+function takeOff(session: Session, board: Board, id: string): void {
+  const { editor } = session;
+  editor.apply(changeBoard(editor, board.id, (now) => removeItems(now, new Set([id]))));
+  session.inspect({ kind: 'cursor' });
+}
 
 /** A board just as it's drawn, with every scene and beat that turns up on it by itself. */
 export function useBoard({ editor }: Session, id: string | null): Board | null {
@@ -93,7 +102,7 @@ export function NodeSection({ app, session, board, node }: BoardProps & { node: 
       </label>
       <h4>Connections</h4>
       {links.length === 0 ? (
-        <p className="quiet">Drag from the dot on the edge of a card to another one to join them.</p>
+        <p className="quiet">Drag from the dot on the edge of a card to another one to join them, or choose Connect To from its menu.</p>
       ) : (
         <ul className="jump-list">
           {links.map((link) => {
@@ -149,6 +158,7 @@ export function LinkSection({ app, session, board, link }: BoardProps & { link: 
         </select>
       </label>
       <ColourPicker title="Colour" session={session} colour={link.colour} onChange={(colour) => change({ colour })} />
+      <button onClick={() => takeOff(session, board, link.id)}>Remove Connection</button>
     </Section>
   );
 }
@@ -166,7 +176,9 @@ export function FrameSection({ app, session, board, frame }: BoardProps & { fram
     <Section app={app} name="frame" title="Area">
       <TextBox label="Name" value={frame.name} isShort session={session} onChange={(name) => change({ name })} />
       <ColourPicker title="Colour" session={session} colour={frame.colour} onChange={(colour) => change({ colour })} />
+      <SizeBoxes size={frame} least={{ width: smallest, height: smallest }} onChange={change} />
       <p className="quiet">{formatCount(inside.length, 'card')} inside. Moving the area moves them too, and Tidy leaves them alone.</p>
+      <button onClick={() => takeOff(session, board, frame.id)}>Remove Area</button>
     </Section>
   );
 }

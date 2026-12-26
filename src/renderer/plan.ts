@@ -82,8 +82,8 @@ export function beatInScript(app: App, session: Session, id: string): MenuChoice
   ];
 }
 
-/** Everything you can do with a beat, wherever it is. */
-export function beatMenu(app: App, session: Session, id: string): MenuChoice[] {
+/** Everything you can do with a beat, wherever it is. Where they're in order, it can be moved along too. */
+export function beatMenu(app: App, session: Session, id: string, moves: MenuChoice[] = []): MenuChoice[] {
   const { editor } = session;
   const beat = knownNow(session).beats.get(id);
   if (!beat) return [];
@@ -100,6 +100,7 @@ export function beatMenu(app: App, session: Session, id: string): MenuChoice[] {
       }),
     },
     { name: 'Colour', choices: colourChoices(session, beat.colour, (colour) => void editor.apply(changeBeat(editor.state, id, { colour }))) },
+    ...moves,
     { name: 'Delete Beat', separate: true, run: () => deleteBeats(app, session, [id]) },
   ];
 }
@@ -136,7 +137,7 @@ export function nameIt(session: Session, { kind, id }: { kind: 'beat' | 'act'; i
   session.inspect({ kind, id });
 }
 
-export function actChoices(app: App, session: Session, act: Act): MenuChoice[] {
+export function actChoices(app: App, session: Session, act: Act, moves: MenuChoice[] = []): MenuChoice[] {
   const { editor } = session;
   const name = actName(act, actsIn(session).findIndex(({ id }) => id === act.id));
   return [
@@ -148,6 +149,7 @@ export function actChoices(app: App, session: Session, act: Act): MenuChoice[] {
       },
     },
     { name: 'Colour', choices: colourChoices(session, act.colour, (colour) => void editor.apply(changeAct(editor.state, act.id, { colour }))) },
+    ...moves,
     {
       name: 'Remove Act',
       separate: true,
@@ -173,6 +175,25 @@ export function moveInStory({ editor, proposed }: Session, ...more: Move[]): voi
   if (scenesOf(moves.reduce(moveStep, story)) !== scenesOf(story)) return proposed.set(moves);
   proposed.set([]);
   editor.apply(moveSteps(editor.state, moves));
+}
+
+/** Moves something past the next thing in the story, or back before the last one. */
+export function stepInStory(session: Session, id: string, by: number): void {
+  const story = storyNow(session, session.proposed.value);
+  const at = story.findIndex((step) => step.id === id);
+  if (at < 0 || !story[at + by]) return;
+  moveInStory(session, { id, before: story[by < 0 ? at + by : at + by + 1]?.id ?? null });
+}
+
+/** The same, from a menu. Lists go up and down, and the outline goes along. */
+export function stepChoices(session: Session, id: string, [back, on]: [string, string]): MenuChoice[] {
+  const story = storyNow(session, session.proposed.value);
+  const at = story.findIndex((step) => step.id === id);
+  if (at < 0) return [];
+  return [
+    { name: `Move ${back}`, separate: true, isOff: at === 0, run: () => stepInStory(session, id, -1) },
+    { name: `Move ${on}`, isOff: at === story.length - 1, run: () => stepInStory(session, id, 1) },
+  ];
 }
 
 /** Puts the script in the order you've been trying out. */

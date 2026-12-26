@@ -14,7 +14,7 @@ import type { App } from '../app';
 import { placeSticky, type Pointed } from '../editor/sticky-commands';
 import type { Session } from '../session';
 import {
-  addNote, changeNote, colourNote, deleteNote, foldNote, noteMenu, pointNote, removeArrowFrom, writeNote,
+  addNote, changeNote, colourNote, deleteNote, foldNote, noteMenu, pointAtSelection, pointNote, removeArrowFrom, writeNote,
 } from '../stickies';
 import { useStore } from '../store';
 import { afterPress } from '../press';
@@ -675,7 +675,15 @@ function Bar({ app, session, sticky, hands }: { app: App; session: Session; stic
     <div className="sticky-bar" role="toolbar" aria-label="Sticky note" onMouseDown={keepFocus}>
       <StickySwatches colour={colour} onChoose={(next) => colourNote(app, session, id, next)} />
       <span className="divider" />
-      <button type="button" className="tool" aria-label="Add an arrow" {...tip('Add an arrow', 'Click a word, or beside a line')} onPointerDown={(event) => hands.current.arrow(event, sticky, null)}>
+      <button
+        type="button"
+        className="tool"
+        aria-label="Add an arrow"
+        {...tip('Add an arrow', 'Click a word, or beside a line')}
+        onPointerDown={(event) => hands.current.arrow(event, sticky, null)}
+        // With the keyboard there's no pointing, so it goes to what's selected.
+        onClick={({ detail }) => detail === 0 && pointAtSelection(app, session, id)}
+      >
         <Icon name="point-at" />
       </button>
       <button type="button" className="tool" aria-label="Fold" aria-pressed={isFolded} {...tip(isFolded ? 'Unfold' : 'Fold', 'Only shows its first few words')} onClick={() => foldNote(session, sticky)}>

@@ -22,6 +22,7 @@ import { filmSettings, lineOf, newLine, schema, type ScriptSettings, settingsOf 
 import { listTones } from '../../shared/script/tones';
 import { type Typed, TypedCount } from '../../shared/script/typed';
 import { opensKeyboard } from '../device';
+import { isFromKeys } from '../menu-key';
 import { Speller } from '../spelling/speller';
 import { Store } from '../store';
 import { dispatchAlone } from './one-step';
@@ -199,7 +200,8 @@ export class ScriptEditor {
           // Holding a finger down selects words, and brings up the device's own choices for them.
           if ((event as PointerEvent).pointerType === 'touch') return false;
           const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          if (!place || !this.openMenu(place.pos, { x: event.clientX, y: event.clientY })) return false;
+          const isOpen = isFromKeys(event) ? this.openMenu() : place && this.openMenu(place.pos, { x: event.clientX, y: event.clientY });
+          if (!isOpen) return false;
           event.preventDefault();
           return true;
         },
@@ -259,6 +261,8 @@ export class ScriptEditor {
     const isInside = !selection.empty && selection.from <= pos && pos <= selection.to;
     if (!isInside) view.dispatch(tr.setSelection(TextSelection.create(doc, pos)));
     const mistake = mistakeAt(view.state, pos);
+    // From the keyboard, you might have scrolled away from the cursor.
+    if (!at) this.keepInView();
     if (mistake || !at) {
       const { left, bottom } = view.coordsAtPos(mistake ? mistake.from : pos);
       at = { x: left, y: bottom + 4 };

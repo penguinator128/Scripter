@@ -12,7 +12,7 @@ import { type OutlineZoom, rulerStep, sizeOf } from '../../outline-zoom';
 import { usePinch } from '../../pinch';
 import {
   actChoices, addBeat, beatMenu, colourChoices, deleteBeats, follow, goToStep, makeStoryline, moveInStory, nameIt, setStorylines, startAct, stepAfterScene,
-  storylineChoices, storylineMenu, storyNow,
+  stepChoices, stepInStory, storylineChoices, storylineMenu, storyNow,
 } from '../../plan';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
@@ -352,9 +352,10 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
   const menuFor = (row: string, id: string): MenuChoice[] => {
     const act = acts.find((one) => one.id === id);
     const step = order.find((one) => one.id === id);
-    if (act) return actChoices(app, session, act);
+    const moves = stepChoices(session, id, ['Earlier', 'Later']);
+    if (act) return actChoices(app, session, act, moves);
     if (!step) return [];
-    const about = row === 'beats' || step.kind === 'beat' ? beatMenu(app, session, written.get(id)?.id ?? id) : sceneMenu(sceneById.get(id)!);
+    const about = row === 'beats' || step.kind === 'beat' ? beatMenu(app, session, written.get(id)?.id ?? id, moves) : [...sceneMenu(sceneById.get(id)!), ...moves];
     const line = storylines.find((one) => one.id === row);
     if (!line) return about;
     const out = `Take It Out of “${storylineName(line, storylines.indexOf(line))}”`;
@@ -370,12 +371,8 @@ export function OutlinePanel({ app, session }: { app: App; session: Session }) {
     const across = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     const down = { ArrowUp: -1, ArrowDown: 1 }[event.key];
     if (event.key === 'Enter' || event.key === ' ') open(row, id);
-    else if (across && event.altKey) {
-      // Past the next thing in the story, or back before the last one.
-      const at = story.findIndex((step) => step.id === id);
-      const before = across < 0 ? story[at - 1]?.id : (story[at + 2]?.id ?? null);
-      if (before !== undefined && (across < 0 || at < story.length - 1)) moveInStory(session, { id, before });
-    } else if (across) {
+    else if (across && event.altKey) stepInStory(session, id, across);
+    else if (across) {
       const all = [...found.parentElement!.querySelectorAll<HTMLElement>('.block')];
       all[all.indexOf(found) + across]?.focus();
     } else if (down) {

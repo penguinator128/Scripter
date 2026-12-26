@@ -8,7 +8,7 @@ import { useStore } from '../store';
 import { iconFor } from '../tools';
 import { Icon, type IconName } from './Icon';
 
-const macKeys: Record<string, string> = { CmdOrCtrl: '⌘', Alt: '⌥', Shift: '⇧', Up: '↑', Down: '↓', Enter: '↩' };
+const macKeys: Record<string, string> = { CmdOrCtrl: '⌘', Alt: '⌥', Shift: '⇧', Up: '↑', Down: '↓', Left: '←', Right: '→', Enter: '↩' };
 const macOrder = ['Alt', 'Shift', 'CmdOrCtrl'];
 
 /** A shortcut the way each system writes it: ⌥⌘1 on a Mac, Ctrl+Alt+1 elsewhere. */
@@ -33,6 +33,13 @@ export const tip = (name: string, hint?: string, keys?: string) => ({
 export function commandTip(app: App, command: Command, name?: string, hint?: string) {
   const info = isKnownCommand(command) ? commandList[command] : null;
   return tip(name ?? info?.name ?? '', hint ?? info?.hint, shortcutText(app, command));
+}
+
+/** How far an arrow key moves the bar between two things. With Shift, it's only a little. */
+export function barStep({ key, shiftKey }: KeyboardEvent, isRow: boolean): number {
+  const [less, more] = isRow ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+  const step = shiftKey ? 1 : 20;
+  return key === more ? step : key === less ? -step : 0;
 }
 
 /** Keeps the cursor in the script while you click a button. */

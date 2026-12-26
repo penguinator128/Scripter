@@ -42,7 +42,8 @@ export function Tooltips({ app }: { app: App }) {
       // Moving along a row of icons shows each label at once.
       timer = setTimeout(
         () => {
-          const { tip: name, tipHint: hint, tipKeys: keys } = (target as HTMLElement).dataset;
+          const { tip, keyTip, tipHint: hint, tipKeys: keys } = (target as HTMLElement).dataset;
+          const name = tip ?? keyTip;
           if (!name || !target.isConnected) return;
           const isBeside = target.closest('[data-tips-beside]') !== null;
           setTip({ name, hint, keys, around: target.getBoundingClientRect(), isBeside });
@@ -50,7 +51,7 @@ export function Tooltips({ app }: { app: App }) {
         performance.now() - hiddenAt < 250 ? 0 : delay,
       );
     };
-    const find = (event: Event) => (event.target instanceof Element ? event.target.closest('[data-tip]') : null);
+    const find = (event: Event, which = '[data-tip]') => (event.target instanceof Element ? event.target.closest(which) : null);
     const move = (event: PointerEvent) => {
       if (event.pointerType === 'touch' || event.buttons !== 0) return;
       if (tapped && Math.hypot(event.clientX - tapped.clientX, event.clientY - tapped.clientY) < 2) return;
@@ -61,7 +62,8 @@ export function Tooltips({ app }: { app: App }) {
       hide();
     };
     const focus = (event: FocusEvent) => {
-      const target = find(event);
+      // Some only need explaining when you've come to them with the keyboard.
+      const target = find(event, '[data-tip], [data-key-tip]');
       if (target?.matches(':focus-visible')) point(target, 500);
     };
     const leave = () => hide();
@@ -99,6 +101,12 @@ export function Tooltips({ app }: { app: App }) {
     const { left, right, top, bottom } = tip.around;
     const gap = 6;
     const inside = (place: number, size: number, room: number) => Math.max(4, Math.min(place, room - size - 4));
+    // Something that takes up a lot of the window, such as the node board, has it inside, at the top.
+    if (bottom - top > innerHeight / 3 && !tip.isBeside) {
+      element.style.left = `${inside((left + right - width) / 2, width, innerWidth)}px`;
+      element.style.top = `${top + gap}px`;
+      return;
+    }
     if (tip.isBeside) {
       const fitsLeft = left - gap - width >= 4;
       element.style.left = `${fitsLeft ? left - gap - width : right + gap}px`;

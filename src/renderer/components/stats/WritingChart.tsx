@@ -112,13 +112,13 @@ export function WritingChart({ app, session }: { app: App; session: Session }) {
         </div>
       </div>
       <div className="chart-when">
-        <button className="tool" disabled={!hasEarlier(bars, days)} onClick={() => step(1)} {...tip('Earlier')}>
+        <button className="tool" aria-label="Earlier" disabled={!hasEarlier(bars, days)} onClick={() => step(1)} {...tip('Earlier')}>
           <Icon name="back" />
         </button>
         <span className="quiet" role="status">
           {when}
         </span>
-        <button className="tool" disabled={isNow} onClick={() => step(-1)} {...tip('Later')}>
+        <button className="tool" aria-label="Later" disabled={isNow} onClick={() => step(-1)} {...tip('Later')}>
           <Icon name="forward" />
         </button>
       </div>

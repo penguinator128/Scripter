@@ -54,7 +54,7 @@ export function keysFrom(event: KeyPress, isMac: boolean): string | null {
 }
 
 /** Keys the computer or the browser needs, so Scripter never gets them. */
-const kept = new Set(['X', 'C', 'V', 'A', 'Q', 'W', 'H', 'M'].map((key) => `CmdOrCtrl+${key}`));
+const kept = new Set([...['X', 'C', 'V', 'A', 'Q', 'W', 'H', 'M'].map((key) => `CmdOrCtrl+${key}`), 'F10', 'Shift+F10']);
 const keptByBrowsers = new Set([...'NTW'].flatMap((key) => [`CmdOrCtrl+${key}`, `CmdOrCtrl+Shift+${key}`]));
 
 /** Why these keys can't be a shortcut, or null when they're fine. */

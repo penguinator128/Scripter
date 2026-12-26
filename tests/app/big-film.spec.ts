@@ -6,8 +6,11 @@ import { lineTexts } from '../helpers/script';
 const words = ' She waits for the tide to turn, and it does.';
 
 test('a film with 120 pages, 300 shots and 200 nodes keeps up with you', async ({ openFile }) => {
-  const opened = await openFile(makeProject('Signal House', bigFilm()));
+  const opened = await openFile(makeProject('Signal House', bigFilm()), { staysOnFilmPage: true });
   const { page } = opened;
+  // On a busy computer this much script takes a moment to open.
+  await page.locator('#start-writing').click({ timeout: 20_000 });
+  await page.locator('.ProseMirror-focused').waitFor();
   await expect(page.locator('.status-bar')).toContainText(/of 12\d/);
 
   const line = page.locator('.ProseMirror p', { hasText: 'A long quiet.' }).nth(18);

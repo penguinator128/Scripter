@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { type ListedSticky, pointsAt } from '../../../shared/script/stickies';
-import { everyRow, rowsOfArrow, setArrowLines } from '../../editor/sticky-commands';
-import { changeNote, colourNote, deleteNote, foldNote, removeArrowFrom } from '../../stickies';
-import { useStore } from '../../store';
+import { leastSticky, type ListedSticky, pointsAt } from '../../../shared/script/stickies';
+import { everyRow, rowsOfArrow, selectedWords, setArrowLines } from '../../editor/sticky-commands';
+import { changeNote, colourNote, deleteNote, foldNote, pointAtSelection, removeArrowFrom } from '../../stickies';
+import { usePart, useStore } from '../../store';
 import { tip } from '../controls';
 import { formatCount } from '../format';
 import { Icon } from '../Icon';
@@ -10,12 +10,14 @@ import { StickySwatches } from '../sticky-parts';
 import { TextBox } from '../TextBox';
 import type { PartProps } from './Inspector';
 import { Section } from './Section';
+import { SizeBoxes } from './SizeBoxes';
 
 export function StickySection({ app, session, note: { sticky, arrows } }: PartProps & { note: ListedSticky }) {
   const { editor } = session;
   const { doc, layout } = useStore(editor.settled);
   const rows = useMemo(() => everyRow(doc, layout), [doc, layout]);
   const { id, text, colour, isDone, isFolded } = sticky;
+  const hasSelected = usePart(editor.snapshot, () => selectedWords(editor.state) !== null);
   return (
     <Section app={app} name="sticky" title="Sticky Note">
       <TextBox label="Note" value={text} session={session} onChange={(value) => changeNote(session, id, { text: value })} />
@@ -71,6 +73,11 @@ export function StickySection({ app, session, note: { sticky, arrows } }: PartPr
           })}
         </ul>
       )}
+      <button disabled={!hasSelected} {...tip(hasSelected ? 'Adds an arrow to it' : 'Select some of the script first')} onClick={() => pointAtSelection(app, session, id)}>
+        Point at What’s Selected
+      </button>
+      <h4>Size</h4>
+      <SizeBoxes size={sticky} least={leastSticky} onChange={(part) => changeNote(session, id, part)} />
       <label className="tick">
         <input type="checkbox" checked={isDone} onChange={() => changeNote(session, id, { isDone: !isDone })} />
         Done

@@ -1,6 +1,7 @@
 import { type ClipboardEvent, type DragEvent, type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Point } from '../../../shared/film/people';
 import { type Face, faceOf } from '../../../shared/board/faces';
+import { closestTo, nextThatWay, type Way } from '../../../shared/board/near';
 import { type Box, overlaps } from '../../../shared/board/routes';
 import { pointsOf, type Shape, shapeFrom, type ShapePoint, shapePath, shapeThrough } from '../../../shared/board/shapes';
 import { tidy } from '../../../shared/board/tidy';
@@ -15,7 +16,8 @@ import { device, steady } from '../../device';
 import { addToPlan, changeBeat, newBeat, removeBeats, toggled } from '../../editor/plan-commands';
 import { changeLineText, changeSceneInfo } from '../../editor/scene-commands';
 import { changeBoard, filledBoard, knownIn } from '../../known';
-import { beatInScript, deleteBeats, sendToScript, stepAfterBeat, storylineChoices } from '../../plan';
+import { isFromKeys } from '../../menu-key';
+import { beatInScript, colourChoices, deleteBeats, sendToScript, stepAfterBeat, storylineChoices } from '../../plan';
 import type { Session } from '../../session';
 import { fillIn } from '../../shots';
 import { useStore } from '../../store';
@@ -24,6 +26,7 @@ import { areaAround, dotsFor, spaceFor, useCanvas, type View, ZoomButtons } from
 import { useLetGo } from '../controls';
 import { formatCount } from '../format';
 import { Icon } from '../Icon';
+import { nodeName } from '../inspector/BoardSections';
 import { type MenuChoice, PopupMenu } from '../PopupMenu';
 import { AreaHandles, BoardAreas, resized } from './BoardAreas';
 import { BoardCard, type Finish } from './BoardCard';
@@ -298,35 +301,35 @@ export function BoardCanvas(props: {
     if (beats.length > 0) deleteBeats(app, session, beats);
   };
 
-  const setColour = (colour: LabelColour | null) => {
+  const setColour = (colour: LabelColour | null, ids = selected) => {
     const { state } = editor;
     const tr = state.tr;
-    for (const { kind, link } of picked) {
-      if (kind === 'scene' && link) changeSceneInfo(state, link, { label: colour }, tr);
-      if (kind === 'beat' && link) changeBeat(state, link, { colour }, tr);
+    for (const { id, kind, link } of nodes) {
+      if (!ids.has(id) || !link) continue;
+      if (kind === 'scene') changeSceneInfo(state, link, { label: colour }, tr);
+      if (kind === 'beat') changeBeat(state, link, { colour }, tr);
     }
-    const paint = <T extends { id: string; colour: LabelColour | null }>(item: T): T =>
-      selected.has(item.id) && item.colour !== colour ? { ...item, colour } : item;
+    const paint = <T extends { id: string; colour: LabelColour | null }>(item: T): T => (ids.has(item.id) && item.colour !== colour ? { ...item, colour } : item);
     change((now) => ({ ...now, nodes: now.nodes.map(paint), links: now.links.map(paint), frames: now.frames.map(paint) }), tr);
   };
 
-  /** Puts everything that's picked in a storyline, or takes it out. A shot goes by its scene. */
-  const setStoryline = (id: string, isIn: boolean) => {
+  /** Puts some cards in a storyline, or takes them out. A shot goes by its scene. */
+  const setStoryline = (cards: BoardNode[]) => (id: string, isIn: boolean) => {
     const { state } = editor;
     const tr = state.tr;
     const { storylines: all } = editor.snapshot.value.settings;
     const next = (now: string[]) => (now.includes(id) === isIn ? now : toggled(all, now, id));
-    for (const node of picked) {
+    for (const node of cards) {
       const now = faces.get(node.id)!.storylines;
       if (node.kind === 'scene' && node.link) changeSceneInfo(state, node.link, { storylines: next(now) }, tr);
       if (node.kind === 'beat' && node.link) changeBeat(state, node.link, { storylines: next(now) }, tr);
     }
-    changeNodes(new Set(picked.filter(({ link }) => !link).map((node) => node.id)), (node) => ({ storylines: next(node.storylines ?? []) }), tr);
+    changeNodes(new Set(cards.filter(({ link }) => !link).map((node) => node.id)), (node) => ({ storylines: next(node.storylines ?? []) }), tr);
   };
-  const storylineMenu = () =>
-    storylineChoices(app, session, picked.filter(({ kind, link }) => kind !== 'shot' || !link).map(({ id }) => faces.get(id)!.storylines), setStoryline);
+  const storylineMenu = (cards = picked) =>
+    storylineChoices(app, session, cards.filter(({ kind, link }) => kind !== 'shot' || !link).map(({ id }) => faces.get(id)!.storylines), setStoryline(cards));
 
-  const setLocked = (isLocked: boolean) => changeNodes(new Set(picked.map(({ id }) => id)), () => ({ isLocked }));
+  const setLocked = (isLocked: boolean, cards = picked) => changeNodes(new Set(cards.map(({ id }) => id)), () => ({ isLocked }));
 
   // The words are the idea's own, and its colour and storylines go with them.
   const makeBeat = (node: BoardNode) => {
@@ -436,29 +439,42 @@ export function BoardCanvas(props: {
     ...(Object.keys(addTools) as AddKind[]).map((kind) => ({ name: addTools[kind].name, run: () => add(kind, cardAt(at), {}, joined) })),
     ...(joined ? [] : [{ name: 'Picture…', run: () => choosePicture(null) }, ...more('From the Script', scriptChoices(cardAt(at)), true)]),
   ];
+  /** The menu for a card. What it does to one that's picked, it does to everything else that is too. */
   const cardChoices = (node: BoardNode): MenuChoice[] => {
     const face = faces.get(node.id)!;
     const beat = node.kind === 'beat' ? known.beats.get(node.link!) : undefined;
+    const cards = selected.has(node.id) ? picked : [node];
+    const ids = new Set(cards.map(({ id }) => id));
+    const joined = new Map(links.flatMap(({ id, from, to }) => (from === node.id ? [[to, id]] : to === node.id ? [[from, id]] : [])));
+    const middleOf = ({ x, y }: BoardNode) => ({ x: x + nodeWidth / 2, y: y + nodeHeight / 2 });
+    const nearest = (one: BoardNode) => ((a, b) => Math.hypot(a.x - b.x, a.y - b.y))(middleOf(one), middleOf(node));
+    const others = nodes.filter((one) => one !== node).toSorted((one, two) => nearest(one) - nearest(two));
+    const cardsNamed = (cards: BoardNode[], run: (card: BoardNode) => void) => cards.map((card) => ({ name: nodeName(card, known), run: () => run(card) }));
     return [
       ...(!beat && (face.scene || (node.kind === 'shot' && node.link)) ? [{ name: 'Go to It in the Script', run: () => goTo(node) }] : []),
       ...(face.scene?.omitted || node.kind === 'image' ? [] : [{ name: 'Edit', run: () => write(node.id) }]),
       { name: 'Add the Next One', detail: 'Tab', run: () => addNext(node) },
       ...(node.kind === 'idea' ? [{ name: 'Turn into a Beat', separate: true, run: () => makeBeat(node) }, { name: 'Turn into a Scene', run: () => makeScene(node) }] : []),
       ...(beat ? beatInScript(app, session, beat.id).map((choice, index) => ({ ...choice, separate: index === 0 })) : []),
-      { name: 'Storylines', separate: true, choices: storylineMenu() },
+      ...more('Connect To', cardsNamed(others.filter(({ id }) => !joined.has(id)), ({ id }) => void change((now) => connect(now, node.id, id, newId()))), true),
+      ...more('Disconnect From', cardsNamed(others.filter(({ id }) => joined.has(id)), ({ id }) => void change((now) => removeItems(now, new Set([joined.get(id)!])))), others.length === joined.size),
+      { name: 'Storylines', separate: true, choices: storylineMenu(cards) },
+      { name: 'Colour', choices: colourChoices(session, face.colour, (colour) => setColour(colour, ids)) },
       ...(node.kind === 'character' ? [] : [{ name: face.picture ? 'Change Its Picture…' : 'Add a Picture…', run: () => choosePicture(node.id) }]),
       ...(node.image || beat?.picture ? [{ name: 'Take Its Picture Off', run: () => void setPicture(node.id, null) }] : []),
-      { name: node.isLocked ? 'Unlock' : 'Lock in Place', run: () => setLocked(!node.isLocked) },
-      { name: saved.hasAllBeats && beat ? 'Delete Beat' : 'Take off the Board', separate: true, run: () => remove(selected.has(node.id) ? selected : new Set([node.id])) },
+      { name: node.isLocked ? 'Unlock' : 'Lock in Place', run: () => setLocked(!node.isLocked, cards) },
+      { name: saved.hasAllBeats && beat ? 'Delete Beat' : 'Take off the Board', separate: true, run: () => remove(selected.has(node.id) ? selected : ids) },
     ];
   };
-  const areaChoices = ({ id, name }: BoardFrame): MenuChoice[] => [
+  const areaChoices = ({ id, name, colour }: BoardFrame): MenuChoice[] => [
     { name: name ? 'Rename' : 'Name It', run: () => write(id) },
     { name: 'Reshape', run: () => setReshaping({ id, picked: null }) },
+    { name: 'Colour', choices: colourChoices(session, colour, (next) => setColour(next, new Set([id]))) },
     { name: 'Remove Area', separate: true, run: () => remove(new Set([id])) },
   ];
   const linkChoices = (link: BoardLink): MenuChoice[] => [
     { name: 'Turn Round', run: () => changeLink(link.id, { from: link.to, to: link.from }) },
+    { name: 'Colour', choices: colourChoices(session, link.colour, (next) => setColour(next, new Set([link.id]))) },
     { name: 'Remove Connection', separate: true, run: () => remove(new Set([link.id])) },
   ];
   const closeMenu = () => {
@@ -604,11 +620,83 @@ export function BoardCanvas(props: {
     setReshaping({ id: area.id, picked: null });
   };
 
+  // The keyboard
+
+  /** Where everything you can go to is. An area's at its name, so it's never in the same place as what's in it. */
+  const spots = () =>
+    new Map<string, Point>([
+      ...nodes.map((node): [string, Point] => [node.id, { x: node.x + nodeWidth / 2, y: node.y + heights(node) / 2 }]),
+      ...board.frames.map(({ id, x, y }): [string, Point] => [id, { x: x + 2 * grid, y: y + grid / 2 }]),
+    ]);
+  /** Picks the next thing that way from the last one, or whatever's closest to the middle when nothing is. */
+  const goTowards = (way: Way, isAdding: boolean) => {
+    const all = spots();
+    const last = [...selected].findLast((id) => all.has(id));
+    const next = last ? nextThatWay(all, last, way) : closestTo(all, onCanvas({ x: size.width / 2, y: size.height / 2 }));
+    if (!next) return;
+    setSelected(new Set([...(isAdding ? selected : []), next]));
+    const card = nodeById.get(next);
+    const { x, y } = all.get(next)!;
+    show(card ? boxOf(card) : { x: x - 2 * grid, y: y - grid / 2, width: nodeWidth, height: nodeHeight });
+  };
+  /** In the window, just under a card, or beside an area's name. */
+  const underneath = (id: string): Point | null => {
+    const card = nodeById.get(id);
+    const at = card ? { x: card.x, y: card.y + heights(card) } : board.frames.find((area) => area.id === id);
+    const { left, top } = canvas.element.current!.getBoundingClientRect();
+    const { x, y, zoom } = canvas.view;
+    return at ? { x: left + x + at.x * zoom, y: top + y + at.y * zoom + 4 } : null;
+  };
+  /** Adds whatever you've chosen, in a free place near the middle, or puts an area around what's picked. */
+  const addInMiddle = () => {
+    if (isAddTool(tool)) return add(tool, spotNear(nodes, middle(), heights));
+    if (picked.length > 0) {
+      setTool('select');
+      return surround();
+    }
+    const { x, y } = onCanvas({ x: size.width / 2, y: size.height / 2 });
+    if (isAreaTool(tool)) makeArea(tool === 'drawn' ? 'rectangle' : tool, [], { x, y, width: 0, height: 0 });
+  };
+  const surround = () => {
+    const id = newId();
+    change((now) => frameAround(now, selected, id, heights));
+    setSelected(new Set([id]));
+    write(id);
+  };
+  /** Goes from point to point along an area's edge, and changes the one you're at. */
+  const pressOnPoint = (event: KeyboardEvent, area: BoardFrame, way: Way | undefined): boolean => {
+    const { key, shiftKey } = event;
+    const points = pointsOf(area);
+    const at = reshaping!.picked;
+    if (key === 'Tab') {
+      const next = at === null ? (shiftKey ? points.length - 1 : 0) : at + (shiftKey ? -1 : 1);
+      // After the last one, the keyboard goes on to whatever's next.
+      if (!points[next]) return false;
+      setReshaping({ id: area.id, picked: next });
+      return true;
+    }
+    if (at === null) return false;
+    const here = points[at]!;
+    const put = (all: ShapePoint[], picked = at) => {
+      changeArea(area.id, shapeThrough(all));
+      setReshaping({ id: area.id, picked });
+    };
+    if (way) {
+      const step = shiftKey ? 1 : grid / 2;
+      put(points.with(at, { ...here, x: here.x + way[0] * step, y: here.y + way[1] * step }));
+    } else if (key === 'Enter') put(points.with(at, { ...here, isCorner: !here.isCorner }));
+    else if (key === '+' || key === '=' || key === 'Insert') {
+      const next = points[(at + 1) % points.length]!;
+      put(points.toSpliced(at + 1, 0, { x: (here.x + next.x) / 2, y: (here.y + next.y) / 2, isCorner: false }), at + 1);
+    } else return false;
+    return true;
+  };
+
   const pressKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     const { key } = event;
     const isCommand = event.metaKey || event.ctrlKey;
-    const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[key];
+    const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, Way>)[key];
     const next = isCommand || event.altKey ? null : toolFor(key);
     const node = only ? nodeById.get(only) : undefined;
     const area = reshaping && board.frames.find(({ id }) => id === reshaping.id);
@@ -622,14 +710,19 @@ export function BoardCanvas(props: {
     } else if (next) setTool(next);
     else if (key.toUpperCase() === pictureKey && !isCommand && !event.altKey) choosePicture(null);
     else if (isCommand && key.toLowerCase() === 'a') setSelected(new Set(nodes.map(({ id }) => id)));
+    else if (key === 'Enter' && (isAddTool(tool) || isAreaTool(tool))) addInMiddle();
+    else if (area && !event.altKey && !isCommand && pressOnPoint(event, area, arrow)) return event.preventDefault();
+    else if (arrow && !isCommand && (event.altKey || selected.size === 0)) goTowards(arrow, event.shiftKey);
     else if (selected.size === 0) return;
     else if (key === 'Delete' || key === 'Backspace') {
       if (area && reshaping.picked !== null) changePoint(area, (points) => points.toSpliced(reshaping.picked!, 1));
       else remove(selected);
     } else if (key === 'Enter' && only && !links.some(({ id }) => id === only)) write(only);
     else if (key === 'Tab' && node && !event.shiftKey) addNext(node);
-    else if (arrow) change((now) => moveItems(now, new Set([...selected].filter((id) => !nodeById.get(id)?.isLocked)), arrow[0] * grid, arrow[1] * grid, heights));
-    else return;
+    else if (arrow) {
+      const step = event.shiftKey ? 1 : grid;
+      change((now) => moveItems(now, new Set([...selected].filter((id) => !nodeById.get(id)?.isLocked)), arrow[0] * step, arrow[1] * step, heights));
+    } else return;
     event.preventDefault();
   };
 
@@ -706,6 +799,8 @@ export function BoardCanvas(props: {
         role="application"
         aria-label="Node board"
         tabIndex={0}
+        data-key-tip="Node board"
+        data-tip-hint={`The arrow keys pick a card and move it. ${app.info.isMac ? 'Option' : 'Alt'} and an arrow goes on to the next one, and Shift+F10 opens its menu.`}
         style={dotsFor(canvas.view)}
         onPointerDown={press}
         onPointerMove={move}
@@ -733,13 +828,16 @@ export function BoardCanvas(props: {
         onContextMenu={(event) => {
           if ((event.target as Element).closest(ownClicks)) return;
           event.preventDefault();
-          const card = nodeById.get(idAt(event, 'item') ?? '');
-          const area = board.frames.find(({ id }) => id === (idAt(event, 'edge') ?? ''));
-          const link = links.find(({ id }) => id === (idAt(event, 'link') ?? ''));
+          // With the keyboard, it's about what's picked.
+          const last = isFromKeys(event) ? ([...selected].at(-1) ?? '') : null;
+          const card = nodeById.get(last ?? idAt(event, 'item') ?? '');
+          const area = board.frames.find(({ id }) => id === (last ?? idAt(event, 'edge')));
+          const link = links.find(({ id }) => id === (last ?? idAt(event, 'link')));
           const item = card ?? area ?? link;
           if (item && !selected.has(item.id)) setSelected(new Set([item.id]));
           const choices = card ? cardChoices(card) : area ? areaChoices(area) : link ? linkChoices(link) : addChoices(onCanvas(pointIn(event)));
-          setMenu({ x: event.clientX, y: event.clientY, choices });
+          const at = (last && underneath(last)) || { x: event.clientX, y: event.clientY };
+          setMenu({ ...at, choices });
         }}
         onDragEnter={over}
         onDragOver={over}
@@ -828,16 +926,11 @@ export function BoardCanvas(props: {
             isBeatBoard={Boolean(saved.hasAllBeats)}
             waiting={picked.flatMap(({ kind, link }) => (kind === 'beat' && link && !known.beats.get(link)?.scene ? [link] : []))}
             onLink={changeLink}
-            onColour={setColour}
+            onColour={(colour) => setColour(colour)}
             onNext={addNext}
-            onArea={() => {
-              const id = newId();
-              change((now) => frameAround(now, selected, id, heights));
-              setSelected(new Set([id]));
-              write(id);
-            }}
+            onArea={surround}
             onStorylines={(event) => openMenu(event, storylineMenu())}
-            onLock={setLocked}
+            onLock={(isLocked) => setLocked(isLocked)}
             onScene={makeScene}
             onSend={(ids) => sendToScript(app, session, ids)}
             onReshape={() => setReshaping(reshaping || !onlyArea ? null : { id: onlyArea.id, picked: null })}

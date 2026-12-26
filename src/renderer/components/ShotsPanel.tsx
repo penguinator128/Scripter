@@ -298,11 +298,14 @@ function moveColumn(columns: Column[], key: ShotColumn, to: ShotColumn): Column[
   return others.toSpliced(others.findIndex((one) => one.key === to) + (isLater ? 1 : 0), 0, moved);
 }
 
+/** The least room a column can have. */
+const narrowest = 50;
+
 function Heading({ column, onMenu, onChange }: { column: Column; onMenu: (element: Element) => void; onChange: ChangeColumns }) {
   const { key, name, width } = column;
   const header = useRef<HTMLTableCellElement>(null);
   const start = useRef<{ at: number; unit: number } | null>(null);
-  const widthAt = ({ clientX }: PointerEvent) => Math.max(50, Math.round(width + (clientX - start.current!.at) / start.current!.unit));
+  const widthAt = ({ clientX }: PointerEvent) => Math.max(narrowest, Math.round(width + (clientX - start.current!.at) / start.current!.unit));
   const resize = (width: number) => onChange((all) => all.map((one) => (one.key === key ? { ...one, width } : one)));
   return (
     <th
@@ -370,13 +373,17 @@ function Heading({ column, onMenu, onChange }: { column: Column; onMenu: (elemen
 }
 
 function headingMenu(app: App, session: Session, column: Column, shown: Column[]): MenuChoice[] {
-  const { key, name, isOwn, kind } = column;
+  const { key, name, isOwn, kind, width } = column;
   const index = shown.findIndex((one) => one.key === key);
+  const resize = (by: number) => () =>
+    void changeColumns(session, (all) => all.map((one) => (one.key === key ? { ...one, width: Math.max(narrowest, width + by) } : one)));
   const move = (to: Column | undefined) => ({ isOff: !to, run: () => void changeColumns(session, (all) => moveColumn(all, key, to!.key)) });
   return [
     { name: kind === 'choice' ? 'Rename or Change Choices…' : 'Rename…', run: () => app.dialog.set({ kind: 'column', column }) },
     { name: 'Move Left', separate: true, ...move(shown[index - 1]) },
     { name: 'Move Right', ...move(shown[index + 1]) },
+    { name: 'Make It Wider', separate: true, run: resize(40) },
+    { name: 'Make It Narrower', isOff: width <= narrowest, run: resize(-40) },
     {
       name: 'Remove Column',
       separate: true,

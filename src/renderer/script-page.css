@@ -488,7 +488,12 @@
   padding: 0;
   border: 0;
   border-radius: 0;
+  background: var(--page);
   box-shadow: 0 0 0 1px var(--page-edge);
+}
+.dark .title-sheet .sheet {
+  --page: #fff;
+  --ink: #000;
 }
 
 /* Words you've tagged as something the film needs. It's only on screen, and you can switch it off. */

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { homepage, productName, version } from '../../package.json' with { type: 'json' };
 import {
-  clickMenu, closeApp, goHome, newFolder, newScript, type OpenApp, type OpenOptions, projectsFolder, readProject, savedFilms, test,
+  clickMenu, clickToClose, closeApp, goHome, newFolder, newScript, type OpenApp, type OpenOptions, projectsFolder, readProject, savedFilms, test,
 } from '../helpers/app';
 import { lineTexts } from '../helpers/script';
 
@@ -174,7 +174,7 @@ test('backs up and leaves the rest to the installer, and you carry on where you 
   const install = await download(opened);
   await pretendToOpen(opened);
   let closed = opened.app.waitForEvent('close');
-  await install.click();
+  await clickToClose(install);
   await closed;
   expect(openedFiles(opened)).toEqual([realpathSync(join(folder, 'Updates', installer))]);
   const [set] = setsIn(folder);
@@ -189,7 +189,7 @@ test('backs up and leaves the rest to the installer, and you carry on where you 
   await same.page.getByRole('button', { name: 'Updates' }).click();
   await pretendToOpen(same);
   closed = same.app.waitForEvent('close');
-  await settingsOf(same).getByRole('button', { name: 'Back Up and Install' }).click();
+  await clickToClose(settingsOf(same).getByRole('button', { name: 'Back Up and Install' }));
   await closed;
 
   // This time it went in. The newer version is only this one again, so it's told that's what was expected.
@@ -252,7 +252,7 @@ test('asks what to do about a film that can’t be copied', async ({ openApp, gi
 
   await (await check(opened)).getByRole('button', { name: 'Back Up and Install' }).click();
   const closed = app.waitForEvent('close');
-  await question.getByRole('button', { name: 'Update Without It' }).click();
+  await clickToClose(question.getByRole('button', { name: 'Update Without It' }));
   await closed;
   expect(readdirSync(join(folder, 'Before Updates', setsIn(folder)[0]!, 'Films'))).toEqual(['Untitled.scripter']);
 });
@@ -276,7 +276,7 @@ test('on a Mac, it opens the download and says how to finish', async ({ openApp,
   await expect.poll(openedPage).toBe(`${homepage}/releases`);
   await pretendToOpen(opened);
   const closed = app.waitForEvent('close');
-  await install.click();
+  await clickToClose(install);
   await closed;
   expect(openedFiles(opened)).toEqual([realpathSync(join(folder, 'Updates', 'Scripter-99.0.0-Mac-Apple-silicon.dmg'))]);
 });

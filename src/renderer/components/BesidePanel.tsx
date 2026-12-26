@@ -5,7 +5,7 @@ import { byAge, type SightGroup, sightKey, sightName } from '../../shared/film/s
 import type { App } from '../app';
 import type { Session } from '../session';
 import { useLater, useStore } from '../store';
-import { CommandButton, tip } from './controls';
+import { barStep, CommandButton, tip } from './controls';
 import { Icon } from './Icon';
 import { ReadingPage } from './ReadingPage';
 import { SightMenu, useSights } from './SightMenu';
@@ -83,15 +83,31 @@ function SideTools({ app, session, beside }: Props & { beside: Sight[] }) {
 /** The bar between two things you're reading, which you drag to resize them. */
 function SideHandle({ session }: { session: Session }) {
   const isDragging = useRef(false);
+  const share = useStore(session.besideShare);
+  const put = (share: number) => session.besideShare.set(Math.max(0.2, Math.min(0.8, share)));
   const move = ({ currentTarget, clientX }: PointerEvent) => {
     const { left, width } = currentTarget.parentElement!.getBoundingClientRect();
-    if (isDragging.current) session.besideShare.set(Math.max(0.2, Math.min(0.8, (clientX - left) / width)));
+    if (isDragging.current) put((clientX - left) / width);
   };
   return (
     <div
       className="side-handle"
       role="separator"
       aria-orientation="vertical"
+      aria-label="Between what you’re reading"
+      aria-valuenow={Math.round(share * 100)}
+      aria-valuemin={20}
+      aria-valuemax={80}
+      tabIndex={0}
+      data-key-tip="Between what you’re reading"
+      data-tip-hint="The arrow keys move this line."
+      data-tips-beside
+      onKeyDown={(event) => {
+        const by = barStep(event, true);
+        if (by === 0) return;
+        event.preventDefault();
+        put(share + by / event.currentTarget.parentElement!.clientWidth);
+      }}
       onPointerDown={(event) => {
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);

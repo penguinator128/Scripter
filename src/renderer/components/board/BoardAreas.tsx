@@ -2,7 +2,8 @@ import { halfwaysOf, type ShapePoint, shapeOf, shapePath } from '../../../shared
 import { type BoardFrame, grid } from '../../../shared/script/board';
 import { CardText, type Finish } from './BoardCard';
 
-const smallest = 4 * grid;
+/** An area's never smaller than this either way. */
+export const smallest = 4 * grid;
 
 /** Every edge and corner you can drag, by the sides it moves. */
 const edges = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];

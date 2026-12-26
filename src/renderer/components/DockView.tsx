@@ -1,4 +1,4 @@
-import { type ComponentType, type DragEvent, type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentType, type DragEvent, Fragment, type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 import {
   arrange,
   foldGroup,
@@ -9,12 +9,14 @@ import {
   type Handle,
   movePanel,
   type PlacedGroup,
+  placesFor,
   type Rect,
   resize,
   showTab,
   type Side,
 } from '../../shared/dock';
 import { type PanelName, panels } from '../../shared/panels';
+import { joinWithAnd } from '../../shared/script/credits';
 import { newId } from '../../shared/script/schema';
 import type { App } from '../app';
 import { covered, device, isKeyboardUp, showWhereYouType, sizeOnTouch } from '../device';
@@ -26,12 +28,14 @@ import { BoardPanel } from './board/BoardPanel';
 import { CharactersPanel } from './CharactersPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { ComparePanel } from './ComparePanel';
+import { barStep } from './controls';
 import { Desk } from './Desk';
 import { ElementsPanel } from './ElementsPanel';
 import { Inspector } from './inspector/Inspector';
 import { Icon } from './Icon';
 import { NotesPanel } from './NotesPanel';
 import { OutlinePanel } from './outline/OutlinePanel';
+import { type MenuChoice, PopupMenu } from './PopupMenu';
 import { RevisionsPanel } from './RevisionsPanel';
 import { ScenesPanel } from './ScenesPanel';
 import { ShotsPanel } from './ShotsPanel';
@@ -101,6 +105,7 @@ export function DockView({ app, session }: { app: App; session: Session }) {
   const { groups, handles } = arrange(shown, { x: 0, y: 0, ...size }, header);
   // The others stay where they are underneath, so they're just the same when they come back.
   const isFull = !isFocused && groups.some(({ group }) => group.id === filling);
+  const bars = isFull ? [] : handles.filter(({ direction }) => shown === all || direction === 'column');
 
   const drop = () => {
     if (dragged && target) {
@@ -113,30 +118,33 @@ export function DockView({ app, session }: { app: App; session: Session }) {
   return (
     <div ref={area} className="dock">
       {groups.map((placed) => (
-        <GroupView
-          key={placed.group.id}
-          app={app}
-          session={session}
-          placed={isFull && placed.group.id === filling ? { ...placed, x: 0, y: 0, ...size } : placed}
-          isFull={isFull && placed.group.id === filling}
-          isCovered={isFull && placed.group.id !== filling}
-          isAlone={isFocused || isPhone}
-          isMadeToFit={shown !== all}
-          isDragging={dragged !== null}
-          side={target?.id === placed.group.id ? target.side : null}
-          onDragStart={setDragged}
-          onDragOver={(side) => setTarget({ id: placed.group.id, side })}
-          onDrop={drop}
-          onDragEnd={() => {
-            setDragged(null);
-            setTarget(null);
-          }}
-        />
+        <Fragment key={placed.group.id}>
+          <GroupView
+            app={app}
+            session={session}
+            placed={isFull && placed.group.id === filling ? { ...placed, x: 0, y: 0, ...size } : placed}
+            isFull={isFull && placed.group.id === filling}
+            isCovered={isFull && placed.group.id !== filling}
+            isAlone={isFocused || isPhone}
+            isMadeToFit={shown !== all}
+            isDragging={dragged !== null}
+            side={target?.id === placed.group.id ? target.side : null}
+            onDragStart={setDragged}
+            onDragOver={(side) => setTarget({ id: placed.group.id, side })}
+            onDrop={drop}
+            onDragEnd={() => {
+              setDragged(null);
+              setTarget(null);
+            }}
+          />
+          {/* The keyboard comes to a bar between the two panels it's between. */}
+          {bars
+            .filter(({ after }) => after === placed.group.id)
+            .map((handle) => (
+              <HandleView key={`${handle.path.join('.')}/${handle.index}`} app={app} handle={handle} />
+            ))}
+        </Fragment>
       ))}
-      {!isFull &&
-        handles
-          .filter(({ direction }) => shown === all || direction === 'column')
-          .map((handle) => <HandleView key={`${handle.path.join('.')}/${handle.index}`} app={app} handle={handle} />)}
     </div>
   );
 }
@@ -161,6 +169,7 @@ function GroupView(props: {
   const { app, session, placed, isAlone, isMadeToFit, isFull, isCovered, isDragging, side } = props;
   const { group, isStrip } = placed;
   const { id, tabs, active, isCollapsed } = group;
+  const [menu, setMenu] = useState<{ x: number; y: number; panel: PanelName } | null>(null);
   const show = (panel: PanelName) => {
     app.changeDock((dock) => showTab(dock, panel));
     if (isCollapsed) app.opened.set(id);
@@ -173,6 +182,38 @@ function GroupView(props: {
   const isScript = tabs.includes('script');
   const canFill = active !== 'script' && !isCollapsed;
 
+  /** Everything the buttons beside the tabs do, and a way to move a panel without dragging it. */
+  const menuFor = (panel: PanelName): MenuChoice[] => {
+    const isShown = panel === active && !isCollapsed;
+    const move = (target: string, side: Side) => {
+      app.changeDock((dock) => movePanel(dock, panel, target, side, newId()));
+      // Its tab is somewhere else now, so the keyboard goes there with it.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`.tabs [data-panel="${panel}"]`)?.focus());
+    };
+    const fill = () => {
+      if (!isShown) show(panel);
+      app.fillWindow(id);
+    };
+    return [
+      ...(isShown ? [] : [{ name: 'Show', run: () => show(panel) }]),
+      ...(panel === 'script' ? [] : [{ name: isFull ? 'Put It Back' : 'Fill the Window', run: fill }]),
+      ...(isScript || isFull || isCollapsed ? [] : [{ name: 'Fold Away', run: fold }]),
+      ...(isFull
+        ? []
+        : [
+            {
+              name: 'Move',
+              separate: true,
+              choices: placesFor(app.preferences.value.dock, panel).map(({ target, others, sides }) => ({
+                name: joinWithAnd(others.map((other) => panels[other].title)),
+                choices: sides.map((side) => ({ name: sideNames[side], run: () => move(target.id, side) })),
+              })),
+            },
+          ]),
+      ...(panel === 'script' ? [] : [{ name: 'Close', separate: true, run: () => app.closePanel(panel) }]),
+    ];
+  };
+
   return (
     <section
       className={['dock-group', isStrip && 'strip'].filter(Boolean).join(' ')}
@@ -182,14 +223,28 @@ function GroupView(props: {
     >
       {!isAlone && (
         <header>
-          <div className="tabs" role="tablist">
+          <div
+            className="tabs"
+            role="tablist"
+            onKeyDown={({ key, target, currentTarget }) => {
+              const by = { ArrowLeft: -1, ArrowRight: 1 }[key];
+              const all = [...currentTarget.children] as HTMLElement[];
+              if (by) all[all.indexOf(target as HTMLElement) + by]?.focus();
+            }}
+          >
             {tabs.map((panel) => (
               <button
                 key={panel}
                 role="tab"
+                data-panel={panel}
                 aria-selected={panel === active && !isCollapsed}
                 draggable
                 data-tip="Drag to move this panel"
+                data-tip-hint="Right-click for more"
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenu({ x: event.clientX, y: event.clientY, panel });
+                }}
                 onClick={() => show(panel)}
                 onDoubleClick={() => canFill && app.fillWindow(id)}
                 onDragStart={(event) => {
@@ -250,6 +305,7 @@ function GroupView(props: {
             </div>
           );
         })}
+      {menu && <PopupMenu label={panels[menu.panel].title} x={menu.x} y={menu.y} choices={menuFor(menu.panel)} onClose={() => setMenu(null)} />}
       {isDragging && (
         <div
           className="drop-area"
@@ -268,6 +324,15 @@ function GroupView(props: {
     </section>
   );
 }
+
+/** Where a panel goes, next to another one. */
+const sideNames: Record<Side, string> = {
+  middle: 'Into the Same Place, as a Tab',
+  left: 'To the Left of It',
+  right: 'To the Right of It',
+  top: 'Above It',
+  bottom: 'Below It',
+};
 
 /** A panel's own Export button, if there's something to export from it. */
 export function ExportPanel({ app, session, panel, className }: { app: App; session: Session; panel: PanelName; className: string }) {
@@ -300,12 +365,26 @@ function HandleView({ app, handle }: { app: App; handle: Handle }) {
   const drag = useRef<{ at: number; dock: ReturnType<typeof resize>; handle: Handle } | null>(null);
   const isRow = handle.direction === 'row';
   const position = (event: PointerEvent) => (isRow ? event.clientX : event.clientY);
+  const step = (event: KeyboardEvent) => {
+    const by = barStep(event, isRow);
+    if (by === 0) return;
+    event.preventDefault();
+    app.changeDock((dock) => resize(dock, handle, by));
+  };
+  const name = `Between ${joinWithAnd(handle.between.map((panel) => panels[panel].title))}`;
   return (
     <div
       className={`handle ${handle.direction}`}
       style={place(handle)}
       role="separator"
       aria-orientation={isRow ? 'vertical' : 'horizontal'}
+      aria-label={name}
+      aria-valuenow={Math.round(handle.share * 100)}
+      tabIndex={0}
+      data-key-tip={name}
+      data-tip-hint="The arrow keys move this line."
+      data-tips-beside={isRow || undefined}
+      onKeyDown={step}
       onPointerDown={(event) => {
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);

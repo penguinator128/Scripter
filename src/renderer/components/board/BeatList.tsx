@@ -1,10 +1,11 @@
 import { type DragEvent, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { beatLength, formatPages } from '../../../shared/board/faces';
 import { type Act, actName, beatsByScene, type BeatNow, type Step } from '../../../shared/script/plan';
 import type { App } from '../../app';
 import { addToPlan, changeAct, changeBeat, newAct } from '../../editor/plan-commands';
 import { knownIn } from '../../known';
-import { actChoices, addBeat, beatMenu, goToStep, moveInStory, sendToScript, storyNow } from '../../plan';
+import { actChoices, addBeat, beatMenu, goToStep, moveInStory, sendToScript, stepChoices, stepInStory, storyNow } from '../../plan';
 import type { Session } from '../../session';
 import { useStore } from '../../store';
 import { tip } from '../controls';
@@ -90,6 +91,15 @@ export function BeatList({ app, session, search }: Props & { search: string }) {
       draggable
       aria-label={`Move ${name}`}
       data-tip="Drag to move it"
+      data-tip-hint="Or press the up and down arrows"
+      onKeyDown={(event) => {
+        const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (!by) return;
+        event.preventDefault();
+        flushSync(() => stepInStory(session, step.id, by));
+        // Its row's somewhere else now, and the keyboard stays with it.
+        holder.current!.querySelector<HTMLElement>(`[data-step="${step.id}"] .grip`)?.focus();
+      }}
       onDragStart={(event) => {
         event.dataTransfer.setData('text/x-step', step.id);
         event.dataTransfer.effectAllowed = 'move';
@@ -161,7 +171,7 @@ export function BeatList({ app, session, search }: Props & { search: string }) {
               <li key={act.id} {...rowOf(step)} data-act={act.id} data-label={act.colour ?? undefined}>
                 {handle(step, name)}
                 <TextBox label={`Name of ${name}`} isBare isShort placeholder={name} value={act.name} session={session} onChange={(text) => editor.apply(changeAct(editor.state, act.id, { name: text }))} />
-                <button className="tiny" aria-label={`More for ${name}`} aria-haspopup="menu" onClick={(event) => openMenu(event, actChoices(app, session, act))}>
+                <button className="tiny" aria-label={`More for ${name}`} aria-haspopup="menu" onClick={(event) => openMenu(event, actChoices(app, session, act, stepChoices(session, act.id, ['Up', 'Down'])))}>
                   <Icon name="more" />
                 </button>
               </li>
@@ -208,7 +218,7 @@ export function BeatList({ app, session, search }: Props & { search: string }) {
                 className="tiny"
                 aria-label={`More for ${name}`}
                 aria-haspopup="menu"
-                onClick={(event) => openMenu(event, beatMenu(app, session, id))}
+                onClick={(event) => openMenu(event, beatMenu(app, session, id, stepChoices(session, step.id, ['Up', 'Down'])))}
               >
                 <Icon name="more" />
               </button>

@@ -42,6 +42,11 @@ export interface Handle extends Rect {
   /** How many pixels the neighbours have to share, and how much weight. */
   room: number;
   weight: number;
+  /** A panel you can see on each side of it, and how much of their room the first one has, from 0 to 1. */
+  between: [PanelName, PanelName];
+  share: number;
+  /** The ID of the group that comes just before it. */
+  after: string;
 }
 
 /** How tall a panel's tabs are, and how wide it is once it's folded into a strip, at the usual size. */
@@ -98,8 +103,11 @@ export function arrange(dock: Dock, area: Rect, header = headerHeight): { groups
       at += size;
       if (index === node.children.length - 1) return;
       const bar = isRow ? { ...rect, x: at, width: gap } : { ...rect, y: at, height: gap };
-      if (!isAway(child) && !isAway(node.children[index + 1]!)) {
-        handles.push({ ...bar, path, index, direction: node.direction, room, weight });
+      const next = node.children[index + 1]!;
+      if (!isAway(child) && !isAway(next)) {
+        const between: Handle['between'] = [groupsIn(child)[0]!.active, groupsIn(next)[0]!.active];
+        const share = node.weights[index]! / (node.weights[index]! + node.weights[index + 1]!);
+        handles.push({ ...bar, path, index, direction: node.direction, room, weight, between, share, after: groups.at(-1)!.group.id });
       }
       at += gap;
     });
@@ -221,6 +229,15 @@ export function movePanel(dock: Dock, panel: PanelName, targetId: string, side: 
       ? split(direction, [added, share], [target, 1])
       : split(direction, [target, 1], [added, share]);
   })!;
+}
+
+/** Everywhere else a panel could go: in with another group, or on any side of one. On its own, it's nowhere new beside itself. */
+export function placesFor(dock: Dock, panel: PanelName): { target: Group; others: PanelName[]; sides: Side[] }[] {
+  return groupsIn(dock).flatMap((target) => {
+    const others = target.tabs.filter((tab) => tab !== panel);
+    if (others.length === 0) return [];
+    return [{ target, others, sides: [...(target.tabs.includes(panel) ? [] : (['middle'] as const)), 'left', 'right', 'top', 'bottom'] }];
+  });
 }
 
 /** Opens a panel where it usually lives, next to others that live there. A touch screen gives one along the bottom more room, because everything in it's bigger. */
