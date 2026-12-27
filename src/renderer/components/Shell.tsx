@@ -85,7 +85,6 @@ function Film({ app, session }: { app: App; session: Session }) {
 function Workspace({ app, session }: { app: App; session: Session }) {
   const isFocused = useStore(app.isFocused);
   const { isPhone } = useStore(device);
-  useEffect(() => session.editor.focus(), [session]);
   const Bar = isPhone ? PhoneBar : TopBar;
   const Foot = isPhone && !isFocused ? PhoneTabs : StatusBar;
   return (

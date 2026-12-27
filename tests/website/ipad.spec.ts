@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 import type { Board } from '../../src/shared/script/board';
 import { shotsIn } from '../../src/shared/script/shots';
-import { clickMenu, makeProject, savedScript, savedSettings, test } from '../helpers/app';
+import { clickMenu, makeProject, savedScript, savedSettings, startWriting, test } from '../helpers/app';
 import { withNote } from '../helpers/notes';
 import { script, type TestLine } from '../helpers/script';
 import { longPress, moveFingers, showKeyboard, touchScreens } from '../helpers/touch';
@@ -154,6 +154,26 @@ test('a hand that lands just before the Pencil doesn’t leave a mark', async ({
   }, [x, y, width, height]);
   expect(await inkIn(pad, 0, 0, 1, 0.5)).toBeGreaterThan(0);
   expect(await inkIn(pad, 0, 0.6, 1, 1)).toBe(0);
+});
+
+test('the page is the right size from the moment it opens', async ({ openFile }) => {
+  for (const screen of ['iPad', 'iPad upright', 'phone'] as const) {
+    const opened = await openFile(film(), { screen, staysOnFilmPage: true });
+    const sizes = await opened.page.evaluateHandle(() => {
+      const seen = new Set<number>();
+      const look = () => {
+        const paper = document.querySelector('.desk .page');
+        if (paper) seen.add(Math.round(paper.getBoundingClientRect().width));
+        requestAnimationFrame(look);
+      };
+      look();
+      return seen;
+    });
+    await startWriting(opened);
+    await expect.poll(() => sizes.evaluate(({ size }) => size)).toBeGreaterThan(0);
+    await opened.page.waitForTimeout(300);
+    expect(await sizes.evaluate((seen) => [...seen]), screen).toHaveLength(1);
+  }
 });
 
 test('two fingers zoom the page and the board, and one finger moves the board', async ({ openFile }) => {

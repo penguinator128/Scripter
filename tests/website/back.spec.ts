@@ -70,6 +70,7 @@ test('on the first screen, Back leaves for wherever you were before', async ({ o
   await goHome(opened);
   await back(page);
   await expect.poll(() => page.url()).toContain('licences.txt');
+  await page.locator('pre').waitFor();
 
   // And forward again, where nothing's been lost.
   await page.goForward();

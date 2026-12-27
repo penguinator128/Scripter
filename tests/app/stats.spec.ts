@@ -35,7 +35,7 @@ test('a goal fills up as you write, and is still there next time', async ({ open
   await expect(goal).toHaveText('Goal: 6 words today');
   await page.keyboard.type('Rain falls on ');
   await expect(goal).toHaveText('3 of 6 words today');
-  await paste(opened, 'a tin roof in the middle of nowhere');
+  await paste(opened, 'a tin roof');
   await page.keyboard.type(' at');
   await expect(goal).toHaveText('4 of 6 words today');
   await page.keyboard.type(' night, softly.');

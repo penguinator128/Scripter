@@ -1,4 +1,14 @@
-import { type ComponentType, type DragEvent, Fragment, type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  type DragEvent,
+  Fragment,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   arrange,
   foldGroup,
@@ -75,7 +85,7 @@ export function DockView({ app, session }: { app: App; session: Session }) {
   const filling = useStore(app.filling);
   const opened = useStore(app.opened);
   useStore(app.phonePath);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [dragged, setDragged] = useState<PanelName | null>(null);
   const [target, setTarget] = useState<{ id: string; side: Side } | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -95,6 +105,12 @@ export function DockView({ app, session }: { app: App; session: Session }) {
     showWhereYouType();
     if (isKeyboardUp(covered.value) && session.editor.view.hasFocus()) session.editor.keepInView();
   }, [session, size]);
+  const isMeasured = size !== null;
+  useEffect(() => {
+    if (isMeasured) session.editor.focus();
+  }, [session, isMeasured]);
+  // Drawn once there's a size for them, so the page is never tiny for a moment first.
+  if (!size) return <div ref={area} className="dock" />;
 
   const pixel = sizeOnTouch(isTouch) * interfaceSize;
   const header = Math.round((isTouch ? 32 : headerHeight) * pixel);
