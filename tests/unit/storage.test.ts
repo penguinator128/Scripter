@@ -459,3 +459,16 @@ test('damaged settings go back to normal instead of stopping the app', async () 
   await preferences.change({ zoom: 1.25 });
   expect(new PreferenceFile(path).current.zoom).toBe(1.25);
 });
+
+test('settings changed in a row are written together, and nothing’s missed', async () => {
+  const path = join(folder, 'settings.json');
+  const preferences = new PreferenceFile(path);
+  const first = preferences.change({ zoom: 1.1 });
+  expect(preferences.change({ zoom: 1.25 })).toBe(first);
+  expect(preferences.change({ darkPage: true })).toBe(first);
+  // By now it's being written, so this one's written after it.
+  await new Promise(setImmediate);
+  expect(preferences.change({ theme: 'light' })).not.toBe(first);
+  await preferences.finish();
+  expect(new PreferenceFile(path).current).toEqual({ ...defaultPreferences, zoom: 1.25, darkPage: true, theme: 'light' });
+});

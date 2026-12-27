@@ -67,7 +67,7 @@ test('a goal fills up as you write, and is still there next time', async ({ open
   await change.getByLabel('Words each day').fill('');
   await change.getByRole('button', { name: 'Done' }).click();
   await expect(again.page.locator('.goals-here')).toHaveText('Goal: 2.5 pages this week');
-  expect((await savedSettings(again)).goals).toEqual([{ measure: 'pages', period: 'week', amount: 2.5 }]);
+  await expect.poll(async () => (await savedSettings(again)).goals).toEqual([{ measure: 'pages', period: 'week', amount: 2.5 }]);
 });
 
 test('charts what you’ve written, and days off are only blank', async ({ openApp }) => {

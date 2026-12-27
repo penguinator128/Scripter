@@ -202,8 +202,8 @@ test('backs up and leaves the rest to the installer, and you carry on where you 
   await newer.page.keyboard.type(' It flickers.');
   await expect(newer.page.locator('.line')).toHaveText('The lamp hums. It flickers.');
   // The backup from before it is the one that was made then, and the download's done with.
+  await expect.poll(() => [existsSync(note), existsSync(join(folder, 'Updates'))]).toEqual([false, false]);
   expect(setsIn(folder)).toEqual(sets);
-  expect([existsSync(note), existsSync(join(folder, 'Updates'))]).toEqual([false, false]);
 });
 
 test('if the installer doesn’t start, nothing’s changed', async ({ openApp, github }) => {

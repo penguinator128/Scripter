@@ -7,7 +7,9 @@ export class PreferenceFile {
   /** What was in the file when the app started, before anything changed it. Null when there wasn't one. */
   readonly asFound: string | null;
   #current: Preferences;
-  #queue: Promise<unknown> = Promise.resolve();
+  #queue: Promise<void> = Promise.resolve();
+  /** The next time they're written, when that hasn't started yet. */
+  #next: Promise<void> | null = null;
 
   constructor(readonly path: string) {
     this.asFound = this.#read();
@@ -18,12 +20,17 @@ export class PreferenceFile {
     return this.#current;
   }
 
+  /** Several changes in a row, such as dragging a slider, are written together. That way a slow disk can't fall behind. */
   change(change: Partial<Preferences>): Promise<void> {
     this.#current = { ...this.#current, ...change };
-    const contents = JSON.stringify(this.#current, null, 2);
-    const result = this.#queue.then(() => safeWrite(this.path, contents));
-    this.#queue = result.catch(() => {});
-    return result.catch(() => {});
+    if (!this.#next) {
+      this.#next = this.#queue.then(() => {
+        this.#next = null;
+        return safeWrite(this.path, JSON.stringify(this.#current, null, 2)).catch(() => {});
+      });
+      this.#queue = this.#next;
+    }
+    return this.#next;
   }
 
   /** Waits until every change so far is on the disk. */

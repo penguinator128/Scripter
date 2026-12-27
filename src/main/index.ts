@@ -175,10 +175,13 @@ function createWindow(): void {
   }
 }
 
-/** The last setting you changed and the last words you wrote might still be on their way to the disk, so they get a moment. */
+/**
+ * The last setting you changed and the last words you wrote might still be on their way to the disk.
+ * That's hardly ever more than a moment, but a slow one gets a few seconds.
+ */
 async function finishAndClose(closing: BrowserWindow): Promise<void> {
   const finished = Promise.all([preferences.finish(), writing.finish()]);
-  await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 1000))]);
+  await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 5000))]);
   close(closing);
 }
 

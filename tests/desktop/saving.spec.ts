@@ -14,9 +14,11 @@ import {
   makeProject,
   newFolder,
   newScript,
+  type OpenApp,
   press,
   projectsFolder,
   readProject,
+  savedSettings,
   startWriting,
   stopSuddenly,
   test,
@@ -25,6 +27,19 @@ import { lineTexts, script } from '../helpers/script';
 
 const film = () => script([['scene', 'INT. ROOM - DAY'], ['action', 'Rain.']]);
 const wordsIn = (path: string) => lineTexts(readProject(path)).map(([, text]) => text);
+/** Keeps the app waiting for a file, the way a very slow disk does. Gives back what lets it carry on. */
+async function holdUp({ app }: OpenApp, work: 'readFile' | 'open', name: string): Promise<() => Promise<void>> {
+  await app.evaluate((_, [work, name]) => {
+    const files = process.getBuiltinModule('node:fs/promises') as unknown as Record<string, (...all: unknown[]) => unknown>;
+    const usual = files[work]!;
+    const held = new Promise<void>((letGo) => Object.assign(globalThis, { letGo }));
+    files[work] = async (...all) => {
+      if (String(all[0]).includes(name)) await held;
+      return usual(...all);
+    };
+  }, [work, name] as const);
+  return () => app.evaluate(() => (globalThis as unknown as { letGo: () => void }).letGo());
+}
 
 test('a new script has its own file at once, and force-quitting mid-sentence loses a second at most', async ({ openApp }) => {
   const first = await openApp();
@@ -60,6 +75,66 @@ test('a new script has its own file at once, and force-quitting mid-sentence los
 test('a window that’s closed while it’s still opening just closes', async ({ openApp }) => {
   // The first time a new version's used, it takes a moment longer.
   await closeApp(await openApp({ lastVersion: '0.1.0' }));
+});
+
+test('settings you change just before closing are kept, even when the disk is slow', async ({ openApp }) => {
+  const opened = await openApp();
+  const { app, page } = opened;
+  await app.evaluate(() => {
+    const files = process.getBuiltinModule('node:fs/promises');
+    const { open } = files;
+    files.open = async (...file) => {
+      await new Promise((done) => setTimeout(done, 700));
+      return open(...file);
+    };
+  });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('navigation').getByRole('button', { name: 'Appearance' }).click();
+  await settings.getByRole('button', { name: 'Light', exact: true }).click();
+  for (const lightness of ['20', '40', '60']) await settings.getByLabel('Lightness').fill(lightness);
+  await settings.getByLabel('Interface size').selectOption('125%');
+  await closeApp(opened);
+  expect(await savedSettings(opened)).toMatchObject({ theme: 'light', lightness: 60, interfaceSize: 1.25 });
+});
+
+test('a film you start while it’s still finding the others is left alone', async ({ openApp }) => {
+  // Nothing can be saved in here, so leaving the film would ask you about it.
+  const blocked = join(newFolder(), 'not-a-folder');
+  await writeFile(blocked, '');
+  const opened = await openApp({ preferences: { projectsFolder: blocked } });
+  const { page } = opened;
+  await page.locator('.home').waitFor();
+  const letGo = await holdUp(opened, 'open', 'films.json');
+  await page.reload();
+  await newScript(opened);
+  await page.keyboard.type('int. shed - dawn');
+  await letGo();
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await linesOnPage(opened)).toEqual(['int. shed - dawn']);
+});
+
+test('what you open while your last film’s opening by itself stays open', async ({ openApp }) => {
+  const recent = ['Orchard', 'Kettle'].map((name) => makeProject(name, film()));
+  const opened = await openApp({ preferences: { openLast: true, recent } });
+  const { page } = opened;
+  await expect(page.locator('.project-name')).toHaveText('Orchard');
+  await goHome(opened);
+  for (const [last, yours, button] of [
+    ['Orchard', 'Kettle', filmCard(opened, 'Kettle')],
+    ['Kettle', 'Untitled', page.getByRole('button', { name: 'New Film' })],
+  ] as const) {
+    const letGo = await holdUp(opened, 'readFile', last);
+    await page.reload();
+    await expect(filmCard(opened, last)).toBeVisible();
+    await button.click();
+    await letGo();
+    await startWriting(opened);
+    await page.waitForTimeout(1000);
+    await expect(page.locator('.project-name')).toHaveText(yours);
+    await goHome(opened);
+  }
 });
 
 test('says so plainly when it can’t save, keeps the words safe, and lets you choose a place', async ({ openApp }) => {

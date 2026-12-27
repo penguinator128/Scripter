@@ -477,6 +477,13 @@ The desktop app and the website are the same code:
 
 GitHub then makes the Mac and Windows downloads, opens each one on a computer that didn't build it, and adds them to that page with your release notes. If any check fails, nothing is added and the page stays a pre-release.
 
+That takes about 15 minutes. If the page still says **Pre-release** long after that:
+
+1. Open [Actions](https://github.com/penguinator128/Scripter/actions) and click the newest run
+2. At the top right, choose **Re-run jobs**, then **Re-run failed jobs**
+
+GitHub can be short of Macs for a while, and trying again usually fixes it.
+
 Nobody's told about the new version until that's finished, because Scripter leaves out pre-releases when it checks for updates.
 
 If you use Git in a terminal, pushing a `v0.3.1` tag does the same job as steps 4 and 5.

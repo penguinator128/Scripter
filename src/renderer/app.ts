@@ -183,7 +183,12 @@ export class App {
   #lastMenu = '';
   #noticeTimer: ReturnType<typeof setTimeout> | undefined;
   #stopWatchingFilm = () => {};
+  /** Set until anything that opens by itself when the app starts has done so. */
+  #isStarting = true;
+  /** Set while you're opening something. */
   #isOpening = false;
+  /** Set while a new film's being made. */
+  #isCreating = false;
   /** PDFs that have been read as scripts, because a long one takes a few seconds. */
   readonly #readPdfs = new WeakMap<Uint8Array, Promise<ReadScript>>();
   /** Set while you're being asked something about the open project. */
@@ -265,11 +270,17 @@ export class App {
     const updated = await window.bridge.updates.begin().catch(() => null);
     void this.diary.look();
     await this.refreshHome();
-    await this.open({ from: 'outside' });
+    // That can take a moment, and you might have opened something yourself by now. If so, nothing else opens
+    // over it, and nothing asks about it.
+    const isByItself = true;
+    if (!this.#isYours) await this.open({ from: 'outside' }, { isByItself });
     const { interrupted } = this.info;
-    if (!this.session.value && updated?.film) await this.open({ from: 'updated' }, { view: updated.film.view, isContinuing: true });
-    else if (!this.session.value && interrupted?.isAutomatic) await this.open({ from: 'interrupted' }, { view: rememberedView() });
-    else if (!this.session.value && !interrupted && this.preferences.value.openLast) await this.open({ from: 'last' });
+    if (!this.#isYours && !this.dialog.value) {
+      if (updated?.film) await this.open({ from: 'updated' }, { view: updated.film.view, isContinuing: true, isByItself });
+      else if (interrupted?.isAutomatic) await this.open({ from: 'interrupted' }, { view: rememberedView(), isByItself });
+      else if (!interrupted && this.preferences.value.openLast) await this.open({ from: 'last' }, { isByItself });
+    }
+    this.#isStarting = false;
     if (updated) this.updates.tell(updated);
     this.#updateMenu();
   }
@@ -282,7 +293,8 @@ export class App {
 
   /** Makes a film with a blank script in it, and goes to its page. */
   async newFilm(): Promise<void> {
-    if (!(await this.canLeave())) return;
+    // Clicking it again because the disk is slow doesn't make another.
+    if (this.#isCreating || !(await this.canLeave())) return;
     await this.#create(filmWith(this.#blankScript()), 'Untitled', true);
   }
 
@@ -305,9 +317,14 @@ export class App {
 
   /** Gives a new film its own file straight away, so there's nothing to remember to save. */
   async #create(parts: Parts, name: string, isNew: boolean): Promise<void> {
-    const made = await window.bridge.createFilm(parts, name, isNew);
-    await this.#show(new Session(made.film, parts, made, this.preferences, made.result), 'film');
-    if (made.result.kind === 'problem') this.say(made.result.message);
+    this.#isCreating = true;
+    try {
+      const made = await window.bridge.createFilm(parts, name, isNew);
+      await this.#show(new Session(made.film, parts, made, this.preferences, made.result), 'film');
+      if (made.result.kind === 'problem') this.say(made.result.message);
+    } finally {
+      this.#isCreating = false;
+    }
   }
 
   /**
@@ -424,10 +441,10 @@ export class App {
     return exportNameFor(this.preferences.value.exportName, { title: this.titleFor(session), part, draft: revisions.at(-1)?.name });
   }
 
-  /** Opens a film, on its own page unless you were in the middle of writing. */
-  async open(source: OpenSource, how: { view?: 'film' | 'script'; isContinuing?: boolean } = {}): Promise<void> {
+  /** Opens a film, on its own page unless you were in the middle of writing. One that opens by itself gives way to yours. */
+  async open(source: OpenSource, how: { view?: 'film' | 'script'; isContinuing?: boolean; isByItself?: boolean } = {}): Promise<void> {
     if (this.#isOpening) return;
-    this.#isOpening = true;
+    if (!how.isByItself) this.#isOpening = true;
     try {
       if (!(await this.canLeave())) return;
       let result = await window.bridge.openFilm(source);
@@ -445,6 +462,7 @@ export class App {
       // Opening these is only a convenience, so if one's gone, the first screen is fine.
       if (result.kind === 'problem' && source.from !== 'last' && source.from !== 'updated') this.#explainOpening(result.message);
       if (result.kind !== 'opened') return;
+      if (how.isByItself && this.#isYours) return void (await window.bridge.closeFilm(result.film, false));
       const session = await this.#sessionFor(result);
       if (!session) return;
       const wasWriting = ['interrupted', 'recovery', 'last'].includes(source.from);
@@ -456,7 +474,7 @@ export class App {
       session.keepSafe();
       this.say(`${productName} stopped suddenly last time, so here’s “${result.name}” just as you left it.`);
     } finally {
-      this.#isOpening = false;
+      if (!how.isByItself) this.#isOpening = false;
       await this.refreshHome();
     }
   }
@@ -799,7 +817,12 @@ export class App {
 
   /** Whether there's nothing open, and nothing on its way. */
   get isIdle(): boolean {
-    return !this.session.value && !this.dialog.value && !this.#isOpening;
+    return !this.#isYours && !this.dialog.value && !this.#isStarting;
+  }
+
+  /** Whether you've opened or started a film, or you're about to. */
+  get #isYours(): boolean {
+    return this.session.value !== null || this.#isOpening || this.#isCreating;
   }
 
   /** Saves what's open before moving on. False means you chose to stay. */
