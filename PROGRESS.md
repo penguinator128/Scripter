@@ -124,6 +124,7 @@ Things I chose while you were asleep. Any of them can be changed.
 - Scripter keeps the last three backups from before updates, and the last two from before bringing one back.
 - **Bring Back** only offers films that are different now. A film you've deleted since can come back too.
 - The website changes over by itself when nothing's open and you're looking at something else. It makes a backup first, and **Not Now** leaves it until the next time you open the website.
+- When you publish a version, a check that trips gets one more go, because GitHub's computers can be slow. Everyday checks don't get one, so a real fault still shows.
 
 **Goals and stats**
 
