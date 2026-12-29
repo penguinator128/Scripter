@@ -1,6 +1,6 @@
 import { Fragment, type Node } from 'prosemirror-model';
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from 'prosemirror-state';
-import { eachLine, listScenes, type Scene } from '../../shared/script/scenes';
+import { eachLine, findNode, listScenes, type Scene } from '../../shared/script/scenes';
 import { lineOf, newId, newLine, type SceneInfo, schema, settingsOf } from '../../shared/script/schema';
 import { unmarked } from './plugins/revisions';
 
@@ -14,7 +14,8 @@ function contentOf(state: EditorState, scene: Scene): Fragment {
   return state.doc.slice(scene.from, scene.to).content;
 }
 
-function selectAt(tr: Transaction, pos: number): Transaction {
+/** Puts the cursor at the start of what's at this position. */
+export function selectAt(tr: Transaction, pos: number): Transaction {
   const isOmitted = tr.doc.nodeAt(pos)?.type.name === 'omitted';
   return tr.setSelection(
     isOmitted ? NodeSelection.create(tr.doc, pos) : TextSelection.near(tr.doc.resolve(pos + 1)),
@@ -127,26 +128,32 @@ export function removeRevision(state: EditorState, id: string): Transaction {
   return tr.setMeta(unmarked, true);
 }
 
-/** Puts the scenes in a new order, all at once. Anything before the first scene stays first. */
-export function reorderScenes(state: EditorState, ids: string[]): Transaction | null {
+/**
+ * Puts the scenes in a new order, all at once. Anything before the first scene stays first, and the
+ * cursor stays in the words it was in.
+ */
+export function reorderScenes(state: EditorState, ids: string[], tr = state.tr): Transaction | null {
   const scenes = listScenes(state.doc);
   const sorted = ids.map((id) => scenes.find((scene) => scene.id === id));
   if (sorted.length !== scenes.length || !sorted.every((scene) => scene !== undefined)) return null;
   if (sorted.every((scene, index) => scene === scenes[index])) return null;
   const start = scenes[0]!.from;
   const content = sorted.reduce((all, scene) => all.append(contentOf(state, scene)), Fragment.empty);
-  return selectAt(state.tr.replaceWith(start, state.doc.content.size, content), start);
+  tr.replaceWith(start, state.doc.content.size, content);
+  const { from, to } = state.selection;
+  const here = scenes.findLast((scene) => scene.from <= from);
+  if (!here) return tr.setSelection(TextSelection.near(tr.doc.resolve(from)));
+  const before = sorted.slice(0, sorted.indexOf(here)).reduce((sum, scene) => sum + scene.to - scene.from, start);
+  const moved = (pos: number) => before + Math.min(pos, here.to - 1) - here.from;
+  if (here.omitted) return selectAt(tr, before);
+  return tr.setSelection(TextSelection.between(tr.doc.resolve(moved(from)), tr.doc.resolve(moved(to))));
 }
 
 /** Replaces the words in one line, such as a scene's heading. */
 export function changeLineText(state: EditorState, id: string, text: string): Transaction | null {
-  let found = -1;
-  state.doc.descendants((node, pos) => {
-    if (node.type.name === 'line' && node.attrs.id === id) found = pos;
-    return found < 0;
-  });
-  const line = found < 0 ? null : state.doc.nodeAt(found)!;
-  if (!line || line.textContent === text) return null;
-  const { from, to } = { from: found + 1, to: found + 1 + line.content.size };
+  const found = findNode(state.doc, id);
+  if (found?.node.type.name !== 'line' || found.node.textContent === text) return null;
+  const from = found.pos + 1;
+  const to = from + found.node.content.size;
   return text ? state.tr.insertText(text, from, to) : state.tr.delete(from, to);
 }

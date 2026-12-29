@@ -8,7 +8,7 @@ import {
   voiceoverMark,
 } from './elements';
 import { cueText } from './scenes';
-import { lineOf, type LockedPage, type Paper, settingsOf, textOf } from './schema';
+import { lineOf, type LockedPage, type Paper, type ScriptSettings, settingsOf, textOf } from './schema';
 import { columns, wrap } from './wrap';
 
 /**
@@ -36,6 +36,10 @@ export const papers: Record<Paper, PaperSize> = {
 /** In points. 1.5 inches on the left and 1 inch everywhere else. */
 export const margins = { left: 108, right: 72, top: 72, bottom: 72 };
 export const rowHeight = 12;
+/** How wide every Courier Prime character is at 12 point. */
+export const characterWidth = (12 * 1228) / 2048;
+/** From the top of a row down to the line the letters sit on. */
+export const baseline = 8.64;
 export const more = '(MORE)';
 export const continued = " (CONT'D)";
 
@@ -76,6 +80,39 @@ export interface PageBreak {
   label: string;
 }
 
+/** Where some of what's said is printed. */
+export interface RowPlace {
+  page: number;
+  y: number;
+  /** The line it's in: where that is in the script, and its words. */
+  pos: number;
+  line: Node;
+  /** Which of the line's rows it is, and the part of its words that's on it. */
+  row: number;
+  from: number;
+  to: number;
+  /** Where the row starts across the page, in characters, and the edges of the speech it's in. */
+  column: number;
+  left: number;
+  right: number;
+  /** Whether the speech carries on from the page before, or over to the next one, right here. */
+  isAfterBreak: boolean;
+  isBeforeBreak: boolean;
+}
+
+/** Some words on one printed row. */
+export interface WordsOnRow {
+  page: number;
+  /** Which row of the page it is. */
+  y: number;
+  /** Where they start and end in the script. */
+  from: number;
+  to: number;
+  /** Their edges, in characters from the left margin. */
+  left: number;
+  right: number;
+}
+
 export interface SceneLength {
   page: number;
   /** In eighths of a page. */
@@ -99,6 +136,10 @@ export interface Layout {
   stacked: number[];
   pageAt(pos: number): number;
   rowsOn(page: number): Row[];
+  /** Finds the row a letter is on, for letters in a speech. */
+  rowAt(pos: number): RowPlace | null;
+  /** Finds every row that part of the script is printed on. Blank ones aren't there. */
+  wordsAt(from: number, to: number): WordsOnRow[];
 }
 
 interface Block {
@@ -161,6 +202,15 @@ function printedText(node: Node): string {
 function widthOf(type: ElementType, paper: PaperSize): number {
   const { indent, width } = elementLayouts[type];
   return Math.floor(width ?? paper.columns - indent * (elementLayouts[type].boxed ? 2 : 1));
+}
+
+/** How many rows a line's words take up on the page, with the gap above them. One that's still blank doesn't take any. */
+export function rowsOfLine(line: Node, paper: PaperSize): number {
+  const { type } = lineOf(line);
+  if (textOf(line).trim() === '') return 0;
+  const { boxed, space } = elementLayouts[type];
+  // What somebody says goes straight under their name.
+  return wrapLine(line, widthOf(type, paper)).length + (boxed ? 2 : 0) + (isSpeech(type) ? 0 : space);
 }
 
 function dualWidth(type: ElementType, paper: PaperSize): number {
@@ -390,8 +440,75 @@ export function layOut(doc: Node, options: { numbers?: Map<string, string> } = {
     ),
     stacked,
     pageAt,
-    rowsOn: (page) => drawPage(pages[page - 1]!, paper, settings.sceneNumbers),
+    rowsOn: (page) => rowsOnPage(pages[page - 1]!, paper, settings),
+    rowAt: (pos) => {
+      const page = pageAt(pos);
+      const { pieces, speaker } = pages[page - 1]!;
+      const piece = pieces.find(({ block }) => block.pos < pos && pos < block.pos + block.node.nodeSize);
+      const place = piece && rowsOf(piece, paper).findLast((row) => row.pos < pos && pos < row.pos + row.line.nodeSize && row.from <= pos - row.pos - 1);
+      if (!place) return null;
+      const last = pieces.at(-1)!;
+      const end = last.y + last.to - last.from - 1;
+      return {
+        ...place,
+        page,
+        isAfterBreak: speaker !== null && place.y === 1,
+        isBeforeBreak: Boolean(pages[page]?.speaker) && place.y === end,
+      };
+    },
+    wordsAt: (from, to) => {
+      const found: WordsOnRow[] = [];
+      for (let page = pageAt(from); page <= pageAt(to); page++) {
+        for (const piece of pages[page - 1]!.pieces) {
+          const { pos, node } = piece.block;
+          if (pos >= to || pos + node.nodeSize <= from) continue;
+          for (const row of rowsOf(piece, paper)) {
+            const [text, start] = [printedText(row.line), row.pos + 1];
+            const [first, last] = [Math.max(row.from, from - start), Math.min(row.to, to - start)];
+            const words = text.slice(first, last).trimEnd();
+            const blank = words.length - words.trimStart().length;
+            if (last <= first || !words) continue;
+            const left = row.column + columns(text.slice(row.from, first + blank));
+            found.push({
+              page, y: row.y, from: start + first + blank, to: start + first + words.length, left, right: left + columns(words.trimStart()),
+            });
+          }
+        }
+      }
+      return found;
+    },
   };
+}
+
+/** Every row of the script in part of a page. */
+function rowsOf({ block, from, to, y }: Piece, paper: PaperSize): Omit<RowPlace, 'page' | 'isAfterBreak' | 'isBeforeBreak'>[] {
+  const rowsIn = (line: Node, pos: number, starts: number[]) =>
+    starts.map((start, row) => ({ pos, line, row, from: start, to: starts[row + 1] ?? line.content.size }));
+  if (block.kind === 'line') {
+    const { indent, right: isRight } = elementLayouts[block.type!];
+    const speech = elementLayouts.dialogue;
+    const text = isRight ? printedText(block.node) : '';
+    return rowsIn(block.node, block.pos, block.starts).flatMap((found) => {
+      const row = found.row + block.pad;
+      if (row < from || row >= to) return [];
+      const column = isRight ? Math.max(0, paper.columns - columns(text.slice(found.from, found.to).trimEnd())) : indent;
+      return [{ ...found, y: y + row - from, column, left: speech.indent, right: speech.indent + speech.width! }];
+    });
+  }
+  const rows: ReturnType<typeof rowsOf> = [];
+  if (block.kind === 'omitted') return rows;
+  block.node.forEach((side, sideOffset, index) => {
+    const left = index * (paper.columns - dualColumns(paper));
+    let sideY = y;
+    side.forEach((line, offset) => {
+      const { type } = lineOf(line);
+      const column = left + (dualLayouts[type]?.indent ?? 0);
+      for (const found of rowsIn(line, block.pos + sideOffset + offset + 2, wrapLine(line, dualWidth(type, paper)))) {
+        rows.push({ ...found, y: sideY++, column, left, right: left + dualColumns(paper) });
+      }
+    });
+  });
+  return rows;
 }
 
 function positionOf(block: Block, row: number): number {
@@ -471,6 +588,9 @@ function measureScenes(
   return scenes;
 }
 
+/** How many pages are filled, counting only the part of the last one that's used. */
+export const pagesUsed = ({ pageCount, emptyRowsAtEnd, paper }: Layout): number => pageCount - emptyRowsAtEnd / paper.rows;
+
 /** "1 3/8", the way page lengths are written on set. */
 export function formatEighths(eighths: number): string {
   const whole = Math.floor(eighths / 8);
@@ -487,7 +607,40 @@ export function continuedCue(speaker: string, paper: PaperSize): string {
 
 const plain = (text: string): Span => ({ text, bold: false, italic: false, underline: false });
 
-function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolean): Row[] {
+type Printed = Pick<ScriptSettings, 'sceneNumbers' | 'boldHeadings'>;
+
+interface DrawnPage {
+  page: PageContents;
+  paper: PaperSize;
+  settings: Printed;
+  rows: Row[];
+}
+
+/** What each page had on it last time, by the first thing on it. While you type, nearly all of them are the same. */
+const drawnPages = new WeakMap<Node, DrawnPage>();
+
+function rowsOnPage(page: PageContents, paper: PaperSize, { sceneNumbers, boldHeadings }: Printed): Row[] {
+  const first = page.pieces[0]?.block.node;
+  const drawn = first && drawnPages.get(first);
+  if (drawn?.paper === paper && drawn.settings.sceneNumbers === sceneNumbers && drawn.settings.boldHeadings === boldHeadings && isSamePage(drawn.page, page)) {
+    return drawn.rows;
+  }
+  const settings = { sceneNumbers, boldHeadings };
+  const rows = drawPage(page, paper, settings);
+  if (first) drawnPages.set(first, { page, paper, settings, rows });
+  return rows;
+}
+
+const isSamePage = (one: PageContents, other: PageContents): boolean =>
+  one.speaker === other.speaker &&
+  one.moreRow === other.moreRow &&
+  one.pieces.length === other.pieces.length &&
+  one.pieces.every(({ block, from, to, y }, index) => {
+    const piece = other.pieces[index]!;
+    return block.node === piece.block.node && block.sceneNumber === piece.block.sceneNumber && from === piece.from && to === piece.to && y === piece.y;
+  });
+
+function drawPage(page: PageContents, paper: PaperSize, { sceneNumbers, boldHeadings }: Printed): Row[] {
   const rows: Row[] = [];
   const cueColumn = elementLayouts.character.indent;
   if (page.speaker) {
@@ -496,7 +649,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
   }
 
   for (const { block, from, to, y } of page.pieces) {
-    const sceneNumber = showSceneNumbers ? block.sceneNumber : undefined;
+    const sceneNumber = sceneNumbers ? block.sceneNumber : undefined;
     if (block.kind === 'omitted') {
       rows.push({ y, column: 0, spans: [plain('OMITTED')], sceneNumber });
     } else if (block.kind === 'dual') {
@@ -520,7 +673,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
       for (let row = from; row < to; row++) {
         const textRow = row - block.pad;
         if (textRow < 0 || textRow >= block.starts.length) continue;
-        const spans = spansOf(block.node, block.starts, textRow);
+        const spans = spansOf(block.node, block.starts, textRow, boldHeadings);
         const width = spans.reduce((total, { text }) => total + columns(text), 0);
         rows.push({
           y: y + row - from,
@@ -537,7 +690,7 @@ function drawPage(page: PageContents, paper: PaperSize, showSceneNumbers: boolea
 }
 
 /** The words on one wrapped row, split wherever the bold, italic or underline changes. */
-function spansOf(line: Node, starts: number[], row: number): Span[] {
+function spansOf(line: Node, starts: number[], row: number, boldHeadings = true): Span[] {
   const from = starts[row]!;
   const to = starts[row + 1] ?? Infinity;
   const { type, vo } = lineOf(line);
@@ -548,12 +701,17 @@ function spansOf(line: Node, starts: number[], row: number): Span[] {
     const text = (node.text ?? '').slice(Math.max(0, from - offset), Math.max(0, to - offset));
     if (!text) return;
     const has = (mark: string) => node.marks.some(({ type }) => type.name === mark);
-    spans.push({
+    const span: Span = {
       text: isCapitals ? capitals(text) : text,
-      bold: Boolean(bold) || has('bold'),
+      bold: Boolean(bold && boldHeadings) || has('bold'),
       italic: Boolean(italic) || has('italic'),
       underline: has('underline'),
-    });
+    };
+    // Words you've tagged are still printed as part of the words around them.
+    const last = spans.at(-1);
+    const isSame = last && last.bold === span.bold && last.italic === span.italic && last.underline === span.underline;
+    if (isSame) last.text += span.text;
+    else spans.push(span);
   });
 
   if (type === 'character' && vo) {

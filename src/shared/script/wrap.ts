@@ -15,8 +15,11 @@ const breaksAfter: Record<string, string> = {
 const closing = '!"#%&)*+,./:;=>]|}~';
 const opening = '(<[{';
 
-/** Dashes stay with the word before them, and with any punctuation straight after them. */
-export const keepTogether = /\S?—+|-[-"'”’)\]},.;:!?…>]+/gu;
+/**
+ * Dashes stay with the word before them, and with any punctuation straight after them. The slash and
+ * exclamation mark are for Firefox, which would split "A/B". The others never do.
+ */
+export const keepTogether = /\S?—+|[/!][A-Za-z]—*|-[-"'”’)\]},.;:!?…>]+/gu;
 
 const isSpace = (character: string) => character === ' ' || character === '\t';
 const isLetter = (character: string) => /\p{L}/u.test(character);

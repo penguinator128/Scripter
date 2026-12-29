@@ -7,23 +7,29 @@ import {
   Menu,
   type MenuItemConstructorOptions,
   nativeTheme,
+  powerMonitor,
   session,
   shell,
 } from 'electron';
 import { homepage, name as fixedName } from '../../package.json';
 import type { StartInfo } from '../shared/bridge';
+import { coloursFor, lookOf } from '../shared/appearance';
 import { type Command, type MenuState, startingMenu } from '../shared/commands';
+import { extension } from '../shared/film/names';
+import type { Preferences } from '../shared/preferences';
+import { shortcutsWith } from '../shared/shortcuts';
+import { answerFor } from './answer';
 import { installAdvice } from './install-advice';
 import { menuTemplate } from './menu';
 import { Projects } from './projects';
 import { PreferenceFile } from './storage/preferences';
-import { extension } from './storage/project-store';
+import { WritingFile } from './storage/writing';
+import { Updates } from './updates';
 
 const isMac = process.platform === 'darwin';
-const releasesPage = `${homepage}/releases`;
+const guidePage = `${homepage}#readme`;
 
 let window: BrowserWindow | null = null;
-let menuState: MenuState = startingMenu;
 let isQuitting = false;
 let isReadyToClose = false;
 let closingTimer: NodeJS.Timeout | undefined;
@@ -35,17 +41,44 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 }
 const dataFolder = app.getPath('userData');
 const preferences = new PreferenceFile(join(dataFolder, 'settings.json'));
-const projects = new Projects(dataFolder, preferences, () => window);
+const writing = new WritingFile(join(dataFolder, 'writing.json'));
+const projects = new Projects(dataFolder, preferences, writing, () => window);
+const updates = new Updates({
+  folder: dataFolder,
+  preferences,
+  backups: projects.updateBackups,
+  openFilm: () => projects.openNow,
+  onChange: () => projects.drive?.sync.hurry(),
+  getWindow: () => window,
+  finish: () => Promise.all([preferences.finish(), writing.finish(), projects.drive?.finish(5000)]),
+  leave: async () => {
+    await projects.forgetOpen().catch(() => {});
+    app.exit(0);
+  },
+});
+projects.beforeUpdate = () => updates.film;
+
+/** The menus while no script is open. */
+const emptyMenu = (): MenuState => ({
+  ...startingMenu,
+  recent: projects.recent(),
+  shortcuts: shortcutsWith(preferences.current.shortcuts),
+});
+let menuState = emptyMenu();
+/** False while the window's still opening. Anything you click in the menus by then waits for it. */
+let isListening = false;
+/** What the menus can do with no window open. They bring one back first. */
+const withoutWindow = new Set<string>(['new', 'open', 'import', 'settings', 'restore-backup', 'check-for-updates']);
 
 function run(command: Command): void {
   // On a Mac the menu stays when the window is closed, so New and Open bring a window back.
   if (!window) {
-    if (command !== 'new' && command !== 'open' && command !== 'import' && !command.startsWith('open-recent')) return;
+    if (!withoutWindow.has(command) && !command.startsWith('open-recent')) return;
     createWindow();
-    ipcMain.once('set-menu', () => window?.webContents.send('command', command));
-    return;
   }
-  window.webContents.send('command', command);
+  const send = () => window?.webContents.send('command', command);
+  if (isListening) send();
+  else ipcMain.once('set-menu', send);
 }
 
 function showMenu(): void {
@@ -54,21 +87,9 @@ function showMenu(): void {
     isMac,
     state: menuState,
     run,
-    checkForUpdates,
     showLicences,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
-async function checkForUpdates(): Promise<void> {
-  try {
-    await shell.openExternal(releasesPage);
-  } catch {
-    dialog.showErrorBox(
-      "Your browser didn't open",
-      `To check for a new version, go to:\n${releasesPage}`,
-    );
-  }
 }
 
 async function showLicences(): Promise<void> {
@@ -86,10 +107,14 @@ function startInfo(): StartInfo {
       isInApplicationsFolder: isMac && app.isPackaged ? app.isInApplicationsFolder() : null,
       isTranslated: app.runningUnderARM64Translation,
     }),
+    interrupted: projects.interrupted(),
+    drive: projects.drive?.state ?? null,
+    isNewVersion: updates.isFirstTime,
   };
 }
 
 function createWindow(): void {
+  isListening = false;
   const created = new BrowserWindow({
     title: app.name,
     width: 1320,
@@ -97,7 +122,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 480,
     show: false, // Shown once it's drawn, so there's no white flash.
-    backgroundColor: preferences.current.theme === 'light' ? '#e9e9e9' : '#1c1c1c',
+    backgroundColor: coloursFor(lookOf(preferences.current, nativeTheme.shouldUseDarkColors)).window,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -108,6 +133,7 @@ function createWindow(): void {
   });
   window = created;
   isReadyToClose = false;
+  isQuitting = false;
 
   created.once('ready-to-show', () => created.show());
 
@@ -119,7 +145,8 @@ function createWindow(): void {
   });
 
   created.on('close', (event) => {
-    if (isReadyToClose) return;
+    // Nothing can have changed yet in one that's still opening, and it wouldn't hear the question.
+    if (isReadyToClose || !isListening) return;
     // The window saves everything first, then answers with 'finish-closing'.
     event.preventDefault();
     created.webContents.send('close-request');
@@ -128,7 +155,7 @@ function createWindow(): void {
   });
   created.on('closed', () => {
     window = null;
-    menuState = { ...startingMenu, recent: menuState.recent };
+    menuState = emptyMenu();
     showMenu();
   });
   created.webContents.on('context-menu', (_event, { isEditable, selectionText }) => {
@@ -148,9 +175,19 @@ function createWindow(): void {
   }
 }
 
+/**
+ * The last setting you changed and the last words you wrote might still be on their way to the disk.
+ * That's hardly ever more than a moment, but a slow one gets a few seconds.
+ */
+async function finishAndClose(closing: BrowserWindow): Promise<void> {
+  const finished = Promise.all([preferences.finish(), writing.finish()]);
+  await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  close(closing);
+}
+
 function close(stuck: BrowserWindow): void {
   isReadyToClose = true;
-  stuck.close();
+  if (!stuck.isDestroyed()) stuck.close();
   if (isQuitting) app.quit();
 }
 
@@ -179,7 +216,13 @@ async function recoverWindow(crashed: BrowserWindow): Promise<void> {
     detail: 'Your work was being saved as you typed. Open the project again to carry on.',
     buttons: ['OK'],
   });
+  isListening = false;
   if (!crashed.isDestroyed()) crashed.reload();
+}
+
+/** The title bar and the computer's own menus go dark or light with the window. */
+function followTheme(theme: Preferences['theme']): void {
+  nativeTheme.themeSource = theme === 'auto' ? 'system' : theme;
 }
 
 function projectIn(commandLine: string[]): string | undefined {
@@ -190,7 +233,7 @@ function projectIn(commandLine: string[]): string | undefined {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  nativeTheme.themeSource = preferences.current.theme;
+  followTheme(preferences.current.theme);
 
   app.on('second-instance', (_event, commandLine) => {
     if (!window) createWindow();
@@ -219,20 +262,32 @@ if (!app.requestSingleInstanceLock()) {
 
     ipcMain.handle('start', startInfo);
     ipcMain.on('set-menu', (_event, state: MenuState) => {
+      isListening = true;
       menuState = state;
       showMenu();
     });
     ipcMain.on('set-title', (_event, title: string) => window?.setTitle(title));
     ipcMain.on('finish-closing', (_event, answer: 'close' | 'stay' | 'wait') => {
       clearTimeout(closingTimer);
-      if (answer === 'close' && window) close(window);
+      if (answer === 'close' && window) void finishAndClose(window);
       if (answer === 'stay') isQuitting = false;
     });
-    // The title bar and the system's own menus follow the window.
-    ipcMain.on('set-theme', (_event, theme: 'dark' | 'light') => {
-      nativeTheme.themeSource = theme === 'light' ? 'light' : 'dark';
+    ipcMain.on('set-look', (_event, look: { theme: Preferences['theme']; window: string }) => {
+      followTheme(look.theme);
+      window?.setBackgroundColor(look.window);
     });
+    ipcMain.on('show-licences', () => void showLicences());
+    ipcMain.on('show-guide', () => void shell.openExternal(guidePage).catch(() => {}));
+    ipcMain.on('edit', ({ sender }, action: string) => {
+      if (action === 'cut') sender.cut();
+      if (action === 'copy') sender.copy();
+      if (action === 'paste') sender.paste();
+      if (action === 'paste-plain') sender.pasteAndMatchStyle();
+    });
+    // Nothing opens until there's a backup from before this version, if it's a new one.
+    projects.ready = updates.begin().catch(() => {});
     projects.listen();
+    updates.listen(answerFor(() => window));
 
     showMenu();
     const path = projectIn(process.argv);
@@ -251,4 +306,19 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (!isMac) app.quit();
   });
+
+  // Your last few words are safe on this computer already. This gives them a moment to reach Google
+  // Drive as well.
+  let isFinished = false;
+  app.on('will-quit', (event) => {
+    if (isFinished || !projects.drive) return;
+    event.preventDefault();
+    void projects.drive.finish(10_000).then(() => {
+      // You might have opened it again in the meantime.
+      isFinished = !window;
+      if (isFinished) app.quit();
+    });
+  });
+  // If the whole computer's turning off, it isn't kept waiting. They go next time instead.
+  void app.whenReady().then(() => powerMonitor.on('shutdown', () => (isFinished = true)));
 }

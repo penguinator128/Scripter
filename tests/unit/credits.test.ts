@@ -1,9 +1,10 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, test } from 'vitest';
 import { type Credit, creditLines, readCredit, type RoleKey } from '../../src/shared/script/credits';
-import { decodeProject } from '../../src/main/storage/project-file';
+import { unpackFilm } from '../../src/shared/film/file';
+import { readIndex, scriptIn } from '../../src/shared/film/film';
 import { papers } from '../../src/shared/script/layout';
-import { readScript, settingsOf } from '../../src/shared/script/schema';
+import { settingsOf } from '../../src/shared/script/schema';
 import { titleSheet } from '../../src/shared/script/sheets';
 import { emptyTitlePage, hasTitlePage, upgradeTitlePage } from '../../src/shared/script/title-page';
 import { script } from '../helpers/script';
@@ -91,8 +92,8 @@ test('projects saved by the first version still open, with their title page', ()
   const doc = script([['action', 'Rain.']]).toJSON();
   const attrs = { titlePage: { title: 'My Film', credit: 'Written by', author: 'Josh', source: '', contact: 'me', date: '' }, paper: 'a4' };
   const data = { format: 'scripter-project', version: 1, id: 'one', script: { ...doc, attrs } };
-  const project = decodeProject(zipSync({ 'project.json': strToU8(JSON.stringify(data)) }));
-  const opened = readScript(project.script);
+  const parts = unpackFilm(zipSync({ 'project.json': strToU8(JSON.stringify(data)) }));
+  const opened = scriptIn(parts, readIndex(parts).open);
   expect(opened.textContent).toBe('Rain.');
   expect(settingsOf(opened).titlePage).toMatchObject({ title: 'My Film', contact: 'me' });
   expect(creditLines(settingsOf(opened).titlePage.credits)[0]!.text).toBe('Written by Josh');

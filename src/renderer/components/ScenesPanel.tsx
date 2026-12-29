@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 import type { Command } from '../../shared/commands';
 import { formatEighths, type SceneLength } from '../../shared/script/layout';
+import { type Storyline, storylineName } from '../../shared/script/plan';
 import type { Scene } from '../../shared/script/scenes';
 import { type LabelColour, labelColours, statuses } from '../../shared/script/schema';
 import type { App } from '../app';
 import { moveScene } from '../editor/scene-commands';
 import type { Session } from '../session';
-import { useStore } from '../store';
+import { usePart, useStore } from '../store';
 import { CommandButton } from './controls';
 import { formatCount } from './format';
 import { Icon } from './Icon';
-import { PopupMenu } from './PopupMenu';
+import { type MenuPlace, PopupMenu, under } from './PopupMenu';
+import { useFollowed } from './storyline-parts';
 
-const noFilters = { character: '', location: '', label: '', status: '', tag: '' };
+const noFilters = { character: '', location: '', label: '', status: '', storyline: '', tag: '' };
 type Filters = typeof noFilters;
 
 const tagsOf = ({ info, noticed }: Scene) => [...new Set([...info.tags, ...noticed])];
@@ -21,21 +23,27 @@ const capitalise = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 export function ScenesPanel({ app, session }: { app: App; session: Session }) {
   const { editor } = session;
-  const { scenes, scene: current, layout, settings } = useStore(editor.snapshot);
+  const { scenes, layout, settings } = useStore(editor.settled);
+  const here = usePart(editor.snapshot, ({ scene }) => scene?.id);
+  const current = scenes.find(({ id }) => id === here);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<Filters | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<MenuPlace | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   /** The scene the dragged one would land in front of. Null means the end. */
   const [target, setTarget] = useState<string | null | undefined>(undefined);
   const list = useRef<HTMLOListElement>(null);
+  const followed = useFollowed(session);
+  const storylines = settings.storylines.map((line, index) => ({ ...line, name: storylineName(line, index) }));
+  const storylinesOf = ({ info }: Scene) => storylines.filter(({ id }) => info.storylines.includes(id));
 
   const labelName = (label: LabelColour | null) =>
     label ? settings.labelNames[label]?.trim() || capitalise(label) : '';
 
   const isShown = (scene: Scene) => {
     const { info } = scene;
-    const text = [scene.number, scene.heading, info.synopsis, info.notes, labelName(info.label), ...tagsOf(scene), ...scene.characters];
+    const lines = storylinesOf(scene).map(({ name }) => name);
+    const text = [scene.number, scene.heading, info.synopsis, info.notes, labelName(info.label), ...tagsOf(scene), ...scene.characters, ...lines];
     if (!text.join('\n').toLowerCase().includes(search.trim().toLowerCase())) return false;
     if (!filters) return true;
     return (
@@ -43,6 +51,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
       (!filters.location || scene.location === filters.location) &&
       (!filters.label || info.label === filters.label) &&
       (!filters.status || info.status === filters.status) &&
+      (!filters.storyline || info.storylines.includes(filters.storyline)) &&
       (!filters.tag || tagsOf(scene).includes(filters.tag))
     );
   };
@@ -52,6 +61,14 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
     list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, [current?.id]);
 
+  /** Where the pointer is in the list: the scene it's in front of, or null for the end. */
+  const placeAt = ({ target: over, clientY }: DragEvent<HTMLElement>): string | null => {
+    const item = (over as Element).closest<HTMLElement>('[data-scene]');
+    if (!item) return null;
+    const { top, height } = item.getBoundingClientRect();
+    const index = scenes.findIndex(({ id }) => id === item.dataset.scene);
+    return scenes[clientY < top + height / 2 ? index : index + 1]?.id ?? null;
+  };
   const endDrag = () => {
     setDragged(null);
     setTarget(undefined);
@@ -83,16 +100,18 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <button
-          className="tool"
-          aria-label="Filter"
-          aria-pressed={filters !== null}
-          title="Show only some scenes"
-          onClick={() => setFilters(filters ? null : noFilters)}
-        >
-          <Icon name="filter" />
-        </button>
-        <CommandButton app={app} command="add-scene" name="Add" hint="Add a scene after this one" icon="add" />
+        <span className="tools">
+          <button
+            className="tool"
+            aria-label="Filter"
+            aria-pressed={filters !== null}
+            data-tip="Show only some scenes"
+            onClick={() => setFilters(filters ? null : noFilters)}
+          >
+            <Icon name="filter" />
+          </button>
+          <CommandButton app={app} command="add-scene" name="Add" hint="Add a scene after this one" icon="add" />
+        </span>
       </header>
       {filters && (
         <div className="filters">
@@ -100,6 +119,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
           {filter('location', 'Location', same(unique(scenes.map(({ location }) => location))))}
           {filter('label', 'Label', labelColours.map((label) => [label, labelName(label)]))}
           {filter('status', 'Status', same([...statuses]))}
+          {storylines.length > 0 && filter('storyline', 'Storyline', storylines.map(({ id, name }) => [id, name]))}
           {filter('tag', 'Tag', same(unique(scenes.flatMap(tagsOf))))}
           <button onClick={() => setFilters(noFilters)}>Clear</button>
         </div>
@@ -115,13 +135,13 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
         onDragOver={(event) => {
           if (!dragged) return;
           event.preventDefault();
-          if (event.target === event.currentTarget) setTarget(null);
+          setTarget(placeAt(event));
         }}
         onDrop={(event) => {
           event.preventDefault();
-          if (dragged && target !== undefined) {
-            editor.apply(moveScene(editor.state, dragged, target));
-          }
+          // Where it was let go, which can be a moment ahead of what's been drawn.
+          const moved = event.dataTransfer.getData('text/x-scene');
+          if (moved) editor.apply(moveScene(editor.state, moved, placeAt(event)));
           endDrag();
         }}
       >
@@ -132,19 +152,17 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
             length={layout.scenes.get(scene.id)}
             page={layout.labels[(layout.scenes.get(scene.id)?.page ?? 1) - 1]!}
             labelName={labelName(scene.info.label)}
+            storylines={storylinesOf(scene)}
+            isFaded={followed !== null && !scene.info.storylines.includes(followed.id)}
             isCurrent={scene.id === current?.id}
             isDragged={scene.id === dragged}
             isTarget={scene.id === target}
             onOpen={() => app.goToScene(scene.id)}
-            onMenu={(x, y) => {
+            onMenu={(place) => {
               editor.showScene(scene.id);
-              setMenu({ x, y });
+              setMenu(place);
             }}
             onDragStart={() => setDragged(scene.id)}
-            onDragOver={(isTopHalf) => {
-              const next = scenes[scenes.findIndex(({ id }) => id === scene.id) + 1];
-              setTarget(isTopHalf ? scene.id : (next?.id ?? null));
-            }}
             onDragEnd={endDrag}
           />
         ))}
@@ -157,8 +175,7 @@ export function ScenesPanel({ app, session }: { app: App; session: Session }) {
       {menu && current && (
         <PopupMenu
           label={`Scene ${current.number}`}
-          x={menu.x}
-          y={menu.y}
+          {...menu}
           onClose={() => setMenu(null)}
           choices={(
             [
@@ -184,16 +201,18 @@ function SceneItem(props: {
   length: SceneLength | undefined;
   page: string;
   labelName: string;
+  storylines: Storyline[];
+  /** It isn't in the storyline you're following. */
+  isFaded: boolean;
   isCurrent: boolean;
   isDragged: boolean;
   isTarget: boolean;
   onOpen: () => void;
-  onMenu: (x: number, y: number) => void;
+  onMenu: (place: MenuPlace) => void;
   onDragStart: () => void;
-  onDragOver: (isTopHalf: boolean) => void;
   onDragEnd: () => void;
 }) {
-  const { scene, length, labelName } = props;
+  const { scene, length, labelName, storylines } = props;
   const { info } = scene;
   return (
     <li
@@ -202,10 +221,12 @@ function SceneItem(props: {
         props.isDragged && 'dragged',
         props.isTarget && 'drop-before',
         scene.omitted && 'omitted-scene',
+        props.isFaded && 'faded',
       ]
         .filter(Boolean)
         .join(' ')}
       data-label={info.label ?? undefined}
+      data-scene={scene.id}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
@@ -213,24 +234,29 @@ function SceneItem(props: {
         event.dataTransfer.setData('text/x-scene', scene.id);
         props.onDragStart();
       }}
-      onDragOver={(event) => {
-        const { top, height } = event.currentTarget.getBoundingClientRect();
-        props.onDragOver(event.clientY < top + height / 2);
-      }}
       onDragEnd={props.onDragEnd}
       onContextMenu={(event) => {
         event.preventDefault();
-        props.onMenu(event.clientX, event.clientY);
+        props.onMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      <button aria-current={props.isCurrent || undefined} onClick={props.onOpen} title="Go to this scene">
+      <button aria-current={props.isCurrent || undefined} onClick={props.onOpen} data-tip="Go to this scene">
         <span className="number">{scene.number}</span>
         <span className="heading">{scene.heading || 'Untitled scene'}</span>
         {info.synopsis && <span className="synopsis">{info.synopsis}</span>}
-        <span className="facts">
-          {scene.omitted ? 'Omitted' : length && `Page ${props.page} · ${formatEighths(length.eighths)} pg`}
-          {info.status && ` · ${info.status}`}
+        <span className="scene-facts">
+          <span>
+            {scene.omitted ? 'Omitted' : length && `Page ${props.page} · ${formatEighths(length.eighths)} pg`}
+            {info.status && ` · ${info.status}`}
+          </span>
           {labelName && <span className="label">{labelName}</span>}
+          {storylines.length > 0 && (
+            <span className="dots" data-tip={storylines.map(({ name }) => name).join(', ')} data-tip-hint="The storylines it’s in">
+              {storylines.map(({ id, name, colour }) => (
+                <span key={id} className="dot" role="img" aria-label={name} data-label={colour ?? ''} />
+              ))}
+            </span>
+          )}
         </span>
         {tagsOf(scene).length > 0 && (
           <span className="chips">
@@ -243,15 +269,13 @@ function SceneItem(props: {
         )}
       </button>
       <button
-        className="more"
+        className="tiny more"
         aria-label={`More for scene ${scene.number}`}
-        title="Move, duplicate, omit or delete"
-        onClick={(event) => {
-          const { left, bottom } = event.currentTarget.getBoundingClientRect();
-          props.onMenu(left, bottom);
-        }}
+        aria-haspopup="menu"
+        data-tip="Move, duplicate, omit or delete"
+        onClick={(event) => props.onMenu(under(event))}
       >
-        ⋯
+        <Icon name="more" />
       </button>
     </li>
   );

@@ -1,10 +1,14 @@
+import { history, undo } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
 import { type Command, EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { describe, expect, test } from 'vitest';
+import { acceptOffer, offerIn, offers, refuseOffer } from '../../src/renderer/editor/plugins/offers';
 import {
   changeWithTab,
   elementFromTyping,
   enter,
+  enterWith,
   removeVoiceoverMark,
   setElement,
   toggleDual,
@@ -79,6 +83,46 @@ describe('noticing the element while typing', () => {
   });
 });
 
+describe('working out what a line is only when asked to', () => {
+  /** An editor that's set to Automatic, Ask Me or Off, with a way to type into it. */
+  function editor(detection: 'automatic' | 'ask' | 'off') {
+    const state = EditorState.create({ doc: script([['action', '']]), plugins: [offers(() => detection)] });
+    const view = { state, dispatch: (tr: Transaction) => void (view.state = view.state.apply(tr)) } as EditorView;
+    const write = (text: string) => {
+      for (const character of text) {
+        const { from, to } = view.state.selection;
+        if (character === '\n') enterWith(() => detection === 'automatic')(view.state, view.dispatch);
+        else {
+          const smart = elementFromTyping(view.state, from, to, character, detection === 'automatic');
+          view.dispatch(smart ?? view.state.tr.insertText(character, from, to));
+        }
+      }
+    };
+    return { view, write, lines: () => lineTexts(view.state.doc) };
+  }
+
+  test('Off leaves every line the way you typed it', () => {
+    const { view, write, lines } = editor('off');
+    write('INT. CAR\nCUT TO:\nHello');
+    expect(lines()).toEqual([['action', 'INT. CAR'], ['action', 'CUT TO:'], ['action', 'Hello']]);
+    expect(offerIn(view.state)).toBeNull();
+  });
+  test('Ask Me offers, and only changes the line when you say yes', () => {
+    const { view, write, lines } = editor('ask');
+    write('INT. CAR');
+    expect(offerIn(view.state)).toMatchObject({ type: 'scene', name: 'Scene Heading' });
+    expect(lines()).toEqual([['action', 'INT. CAR']]);
+    expect(acceptOffer(view)).toBe(true);
+    expect(lines()).toEqual([['scene', 'INT. CAR']]);
+    expect(offerIn(view.state)).toBeNull();
+  });
+  test('Automatic changes it for you', () => {
+    const { write, lines } = editor('automatic');
+    write('INT. CAR\nThey wait.');
+    expect(lines()).toEqual([['scene', 'INT. CAR'], ['action', 'They wait.']]);
+  });
+});
+
 describe('Enter', () => {
   test('in the middle of a line splits it without losing a character', () => {
     const state = run(open(script([['dialogue', 'You came back.']]), 0, 4), enter);
@@ -147,4 +191,73 @@ test('adds, swaps and removes what follows a name, from anywhere in the speech',
   state = run(state, toggleExtension('(V.O.)'));
   expect(cue()).toEqual(['Sam', true]);
   expect(toggleExtension('(O.S.)')(open(script([['action', 'Rain.']])))).toBe(false);
+});
+
+describe('offering a shot while you type', () => {
+  const editor = (detection: 'automatic' | 'ask' | 'off' = 'automatic') => {
+    let state = EditorState.create({ doc: script([['action', '']]), plugins: [offers(() => detection), history()] });
+    const view = {
+      get state() {
+        return state;
+      },
+      dispatch: (tr: Transaction) => void (state = state.apply(tr)),
+    } as EditorView;
+    const write = (text: string) => {
+      for (const character of text) view.dispatch(state.tr.insertText(character));
+    };
+    return { view, write };
+  };
+
+  test('says which boxes it would fill in, and only changes the line when you say yes', () => {
+    const { view, write } = editor();
+    write('Slow pan to the gate');
+    expect(offerIn(view.state)).toMatchObject({ kind: 'shot', details: { movement: 'Slow pan', size: '' } });
+    expect(lineTexts(view.state.doc)).toEqual([['action', 'Slow pan to the gate']]);
+    acceptOffer(view);
+    expect(lineTexts(view.state.doc)).toEqual([['shot', 'Slow pan to the gate']]);
+    // One Undo takes back the change, and leaves every word you typed.
+    undo(view.state, view.dispatch);
+    expect(lineTexts(view.state.doc)).toEqual([['action', 'Slow pan to the gate']]);
+  });
+  test('asks about “Ms” once the name’s finished, and remembers that it’s a name', () => {
+    const { view, write } = editor();
+    write('Ms Finch');
+    expect(offerIn(view.state)).toBeNull();
+    write(' waits');
+    expect(offerIn(view.state)).toMatchObject({ kind: 'title', title: 'Ms Finch' });
+    refuseOffer(view);
+    expect(offerIn(view.state)).toBeNull();
+    expect(view.state.doc.attrs.ignored).toEqual(['title:MS FINCH']);
+    write(' by the gate');
+    expect(offerIn(view.state)).toBeNull();
+  });
+  test('says nothing about ordinary words, or when detection is off', () => {
+    const { view, write } = editor();
+    write('Edie pans for gold in the wide river');
+    expect(offerIn(view.state)).toBeNull();
+    const off = editor('off');
+    off.write('Slow pan to the gate');
+    expect(offerIn(off.view.state)).toBeNull();
+  });
+});
+
+describe('brackets after somebody speaks', () => {
+  const speech = (): EditorState => open(script([['character', 'EDIE'], ['dialogue', 'Forty one.']]));
+  test('start a direction under the name', () => {
+    const typed = type(speech(), '\n(pause)');
+    expect(lineTexts(typed.doc).at(-1)).toEqual(['parenthetical', '(pause)']);
+  });
+  test('and pressing Enter twice moves it to the far left', () => {
+    expect(lineTexts(type(speech(), '\n(pause)\n\n').doc)).toEqual([
+      ['character', 'EDIE'], ['dialogue', 'Forty one.'], ['action', '(pause)'], ['action', ''],
+    ]);
+  });
+  test('unless you keep talking', () => {
+    expect(lineTexts(type(speech(), '\n(pause)\nForty two.').doc).slice(2)).toEqual([
+      ['parenthetical', '(pause)'], ['dialogue', 'Forty two.'],
+    ]);
+  });
+  test('anywhere else they’re just brackets', () => {
+    expect(lineTexts(type(open(script([['action', '']])), '(pause)').doc)).toEqual([['action', '(pause)']]);
+  });
 });

@@ -23,26 +23,54 @@
   font-style: italic;
   src: url('../../node_modules/@expo-google-fonts/courier-prime/700Bold_Italic/CourierPrime_700Bold_Italic.ttf');
 }
+/* For lists and tables. Its letters are drawn without the small adjustments that would change a row's length. */
+@font-face {
+  font-family: 'Inter';
+  src: url('../../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 700;
+  src: url('../../node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf');
+}
+.sheet .sans {
+  font-family: 'Inter';
+  font-feature-settings: 'kern' 0, 'liga' 0, 'calt' 0;
+}
 
 .pages,
 .sheet {
   --page: #fdfdfb;
   --ink: #1b1c1e;
   --quiet-ink: #6d7076;
+  --tone-ink: #777a81;
   --mark: #c9e3e0;
   --current-mark: #ffd98a;
   --note: #f3f0e2;
   --mistake: #b8433b;
+  --added: #e4f3e6;
+  --added-words: #b5dfbb;
+  --added-sign: #1d6b30;
+  --removed: #fbe6e3;
+  --removed-words: #f3bfb8;
+  --removed-sign: #a32d22;
 }
 
 .pages.dark {
-  --page: #2b2d30;
+  --page: var(--dark-page);
   --ink: #dfe0e2;
   --quiet-ink: #999ca3;
+  --tone-ink: #999ca3;
   --mark: #3c5a58;
   --current-mark: #7a5f24;
   --note: #36352d;
   --mistake: #e58880;
+  --added: #1f3a28;
+  --added-words: #2f6440;
+  --added-sign: #8fd6a1;
+  --removed: #46272a;
+  --removed-words: #7a3a3c;
+  --removed-sign: #f0a8a0;
 }
 
 .pages {
@@ -50,15 +78,23 @@
   --row: calc(12 * var(--pt));
   --indent: 0;
 
-  width: calc(var(--paper-width) * var(--pt));
-  margin: 0 auto;
+  --wide: calc(var(--paper-width) * var(--pt));
+  /* What's beside it can use the empty space round the desk too. */
+  --left-room: max(0px, var(--strip, 0px) + var(--left-notes, 0) * var(--pt) - 2rem);
+  --right-room: max(0px, var(--right-notes, 0) * var(--pt) - 2rem);
+
+  width: var(--wide);
+  /* In the middle, unless whatever's beside it needs more room than that leaves. */
+  margin: 0 auto 0 max(var(--left-room), min((100% - var(--wide)) / 2, 100% - var(--wide) - var(--right-room)));
 }
 
 .page {
+  position: relative;
   box-sizing: border-box;
   min-height: calc(var(--paper-height) * var(--pt));
   padding: calc(72 * var(--pt)) 0 calc(72 * var(--pt)) calc(108 * var(--pt));
   background: var(--page);
+  box-shadow: 0 0 0 1px var(--page-edge);
   color: var(--ink);
   cursor: text;
 }
@@ -69,6 +105,8 @@
 
 .page > .ProseMirror {
   position: relative;
+  /* Over the shot markers, so the gap between two pages covers them. */
+  z-index: 1;
   width: calc(var(--columns) * 1ch);
   outline: none;
   caret-color: var(--ink);
@@ -80,6 +118,13 @@
   white-space: pre-wrap;
 }
 
+[data-highlight] .current-line {
+  box-shadow: 0 0 0 calc(3 * var(--pt)) var(--line-light);
+  background: var(--line-light);
+}
+[data-fade] .ProseMirror > :not(.current-line) {
+  opacity: 0.35;
+}
 [data-typewriter] .page {
   padding-bottom: 60vh;
 }
@@ -110,6 +155,9 @@
   text-transform: uppercase;
 }
 
+.pages.plain-headings .line:is([data-type='scene'], [data-type='subheader']) {
+  font-weight: 400;
+}
 .line[data-type='character'] {
   --indent: 17.5;
 
@@ -220,6 +268,33 @@
   left: -1.5ch;
 }
 
+/* A tone note, such as (getting quieter), in space that's already empty. The PDF has it in the same place. */
+.tone-note {
+  color: var(--tone-ink);
+  font: 400 calc(7.5 * var(--pt)) / 1 'Courier Prime', monospace;
+  text-align: left;
+  text-transform: none;
+  white-space: pre;
+  user-select: none;
+}
+.tone-note > * {
+  position: absolute;
+  top: calc((var(--y) + var(--skipped) * 12 + var(--breaks) * 144) * var(--pt) + var(--breaks) * 20px);
+  left: calc(var(--x) * var(--pt));
+  cursor: pointer;
+}
+.continuous .tone-note > * {
+  top: calc(var(--y) * var(--pt) + var(--breaks) * 1px);
+}
+.tone-note > i {
+  width: calc(var(--wide) * var(--pt));
+  height: calc(var(--tall) * var(--pt));
+  background: currentColor;
+}
+.tone-note:hover {
+  color: var(--ink);
+}
+
 [data-number]::before,
 [data-number]::after {
   content: attr(data-number);
@@ -320,6 +395,12 @@
 }
 .page-break-gap {
   height: 20px;
+  /* Covers the lines at the sides of the page, and draws the ones above and below. */
+  box-shadow:
+    -1px 0 var(--desk),
+    1px 0 var(--desk),
+    inset 0 1px var(--page-edge),
+    inset 0 -1px var(--page-edge);
   background: var(--desk);
 }
 .page-break-top {
@@ -336,6 +417,7 @@
   height: 0;
   border-top: 1px dashed var(--quiet-ink);
   background: none;
+  box-shadow: none;
   opacity: 0.5;
 }
 
@@ -362,6 +444,17 @@
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
+/* What isn't the same in the other version. */
+.differs {
+  background: color-mix(in srgb, var(--mark) 45%, transparent);
+}
+.differs-words {
+  background: var(--mark);
+}
+.differs.current {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .match {
   background: var(--mark);
 }
@@ -369,7 +462,7 @@
   background: var(--current-mark);
 }
 .page ::selection {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--page-selection);
   color: inherit;
 }
 
@@ -379,10 +472,10 @@
   display: block;
   width: 100%;
   background: var(--page);
+  color: var(--ink);
   fill: var(--ink);
   font: 12px 'Courier Prime', monospace;
   font-kerning: none;
-  white-space: pre;
   font-variant-ligatures: none;
   text-rendering: geometricPrecision;
   white-space: pre;
@@ -395,4 +488,596 @@
   padding: 0;
   border: 0;
   border-radius: 0;
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--page-edge);
+}
+.dark .title-sheet .sheet {
+  --page: #fff;
+  --ink: #000;
+}
+
+/* Words you've tagged as something the film needs. It's only on screen, and you can switch it off. */
+[data-tags] .tagged {
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--tag) 14%, transparent);
+  box-shadow: inset 0 -1px color-mix(in srgb, var(--tag) 75%, transparent);
+}
+[data-tags] .dark .tagged {
+  background-color: color-mix(in srgb, var(--tag) 30%, transparent);
+}
+
+/* Words linked to a shot have a line under them in its colour, or one for each shot. */
+.linked {
+  background-image: var(--linked);
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size: 100% calc(var(--links) * 2px);
+}
+
+/*
+ * Acts, beats and storylines beside the page. From the left: a bar for each act, a bar for each beat,
+ * then a line for each storyline.
+ */
+.structure {
+  --small-row: 1.7rem;
+
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: var(--strip);
+  font: 1.05rem / 1.6rem 'Inter', sans-serif;
+  pointer-events: none;
+}
+.structure > button {
+  position: absolute;
+  min-height: 0.6rem;
+  padding: 0;
+  border: 0;
+  pointer-events: auto;
+}
+.structure-bar {
+  right: calc(0.9rem + var(--lines));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 1.6rem;
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 32%, var(--panel));
+  color: var(--text);
+}
+.structure[data-beats] > .structure-bar:not(.beat) {
+  right: calc(2.8rem + var(--lines));
+}
+.structure > .structure-bar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 45%, var(--panel));
+}
+.structure > .structure-bar.chosen {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+/* Up the side, and it stays in view while you're anywhere beside it. */
+.bar-name {
+  position: sticky;
+  top: 1rem;
+  overflow: hidden;
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: 0.4rem 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+.structure-bar:not(.beat) .bar-name {
+  font-weight: 600;
+}
+/* The line for how much of it's written goes beside the name. */
+.structure > .structure-bar.beat {
+  padding-right: 0.2rem;
+}
+.bar-done {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.2rem;
+  background: var(--label, var(--quiet-text));
+}
+.structure > .structure-bar.waiting {
+  overflow: hidden;
+  border: 1px dashed color-mix(in srgb, var(--label, var(--quiet-text)) 70%, var(--desk));
+  background: none;
+  color: var(--desk-text);
+  line-height: 1.2rem;
+}
+.structure > .structure-line {
+  right: calc(0.6rem + var(--lane) * var(--lane-width));
+  width: var(--lane-width);
+  border-radius: 0;
+}
+.structure > .structure-line:not(:disabled) {
+  background: linear-gradient(var(--label, var(--quiet-text)) 0 0) center / 60% 100% no-repeat;
+}
+.structure > .structure-line:is(:hover, .chosen):not(:disabled) {
+  background-size: 90% 100%;
+}
+.structure > .structure-line.waiting {
+  opacity: 0.5;
+}
+.structure-thread {
+  position: absolute;
+  right: calc(0.6rem + (var(--lane) + 0.5) * var(--lane-width));
+  width: 1px;
+  background: color-mix(in srgb, var(--label, var(--quiet-text)) 60%, transparent);
+}
+.structure > .faded {
+  opacity: 0.25;
+}
+/* Sticky notes and highlights. sticky-colours.ts has the colours. */
+
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='yellow'] {
+  --paper: var(--yellow-paper);
+  --line: var(--yellow-line);
+  --highlight: var(--yellow-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='orange'] {
+  --paper: var(--orange-paper);
+  --line: var(--orange-line);
+  --highlight: var(--orange-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='pink'] {
+  --paper: var(--pink-paper);
+  --line: var(--pink-line);
+  --highlight: var(--pink-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='purple'] {
+  --paper: var(--purple-paper);
+  --line: var(--purple-line);
+  --highlight: var(--purple-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='blue'] {
+  --paper: var(--blue-paper);
+  --line: var(--blue-line);
+  --highlight: var(--blue-highlight);
+}
+:is(mark, .sticky, .sticky-draft, .arrow)[data-colour='green'] {
+  --paper: var(--green-paper);
+  --line: var(--green-line);
+  --highlight: var(--green-highlight);
+}
+
+.ProseMirror mark {
+  background: none;
+  color: inherit;
+}
+[data-highlights] .ProseMirror mark {
+  /* As tall as its row, so two rows together don't have a gap between them. */
+  padding: calc(0.6 * var(--pt)) 0;
+  background: var(--highlight);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The empty space beside the page is for drawing notes in. */
+.desk[data-notes],
+.desk[data-notes] .pages {
+  cursor: crosshair;
+}
+
+.stickies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* So does the very edge of the page, which is where notes start. It helps when there's hardly any space beside it. */
+.note-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: calc(18 * var(--pt));
+  cursor: crosshair;
+  pointer-events: auto;
+}
+/* Keeps a little of the desk past the notes when there's more than fits. */
+.stickies::after {
+  position: absolute;
+  top: 0;
+  left: calc((var(--paper-width) + var(--right-notes, 0)) * var(--pt));
+  width: 0.4rem;
+  height: 1px;
+  content: '';
+}
+
+.sticky,
+.sticky-draft {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--y, 0) * var(--pt));
+  left: calc(var(--x, 0) * var(--pt));
+  box-sizing: border-box;
+  width: calc(var(--width) * var(--pt));
+  border-radius: calc(2.5 * var(--pt));
+}
+.sticky {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--height) * var(--pt));
+  /* When one's brought into view, there's room for its buttons. */
+  scroll-margin: 4.4rem 0.8rem 1rem;
+  padding: calc(7 * var(--pt)) calc(8 * var(--pt));
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 28%, transparent), 0 calc(2 * var(--pt)) calc(6 * var(--pt)) rgb(0 0 0 / 22%);
+  color: var(--sticky-ink);
+  cursor: default;
+  font: calc(9.5 * var(--pt)) / 1.45 'Inter', sans-serif;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sticky.picked {
+  z-index: 3;
+  box-shadow: 0 0 0 calc(1.25 * var(--pt)) var(--line), 0 calc(3 * var(--pt)) calc(10 * var(--pt)) rgb(0 0 0 / 28%);
+}
+.sticky:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 calc(2 * var(--pt)) var(--line), 0 calc(3 * var(--pt)) calc(10 * var(--pt)) rgb(0 0 0 / 28%);
+}
+.sticky.done {
+  background: color-mix(in srgb, var(--paper) 45%, var(--page));
+  color: color-mix(in srgb, var(--sticky-ink) 72%, var(--page));
+}
+.sticky-text {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sticky-text.empty {
+  opacity: 0.55;
+}
+.sticky.done .sticky-text {
+  padding-right: calc(11 * var(--pt));
+}
+.sticky-text.writing {
+  display: grid;
+  cursor: text;
+}
+.sticky-text.writing > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.sticky-text.writing > span {
+  visibility: hidden;
+}
+.sticky textarea {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sticky textarea::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+.sticky.folded .sticky-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sticky.folded {
+  padding-block: calc(3.5 * var(--pt));
+}
+.sticky-tick {
+  position: absolute;
+  top: calc(4.5 * var(--pt));
+  right: calc(5 * var(--pt));
+  color: var(--line);
+}
+.sticky.folded .sticky-tick {
+  top: calc(2.5 * var(--pt));
+}
+.sticky-tick .icon {
+  display: block;
+  width: calc(11 * var(--pt));
+  height: calc(11 * var(--pt));
+  stroke-width: 2.4;
+}
+.sticky-lost {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--pt));
+  margin-top: calc(4 * var(--pt));
+  font-size: calc(8 * var(--pt));
+  opacity: 0.75;
+}
+.sticky-lost .icon {
+  flex: none;
+  width: calc(10 * var(--pt));
+  height: calc(10 * var(--pt));
+}
+.sticky-lost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticky-grip {
+  position: absolute;
+}
+.sticky-grip:is([data-grip='e'], [data-grip='w']) {
+  top: 0;
+  bottom: 0;
+  width: 0.7rem;
+  cursor: ew-resize;
+}
+.sticky-grip[data-grip='s'] {
+  right: 0;
+  bottom: -0.3rem;
+  left: 0;
+  height: 0.7rem;
+  cursor: ns-resize;
+}
+.sticky-grip:is([data-grip='se'], [data-grip='sw']) {
+  bottom: -0.3rem;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.sticky-grip:is([data-grip='e'], [data-grip='se']) {
+  right: -0.3rem;
+}
+.sticky-grip:is([data-grip='w'], [data-grip='sw']) {
+  left: -0.3rem;
+}
+.sticky-grip[data-grip='se'] {
+  cursor: nwse-resize;
+}
+.sticky-grip[data-grip='sw'] {
+  cursor: nesw-resize;
+}
+
+/* Where arrows are drawn from, on the side that faces the page. */
+.sticky-handle {
+  position: absolute;
+  top: min(50%, 15 * var(--pt));
+  left: 0;
+  box-sizing: border-box;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--page);
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.sticky[data-side='left'] .sticky-handle {
+  right: 0;
+  left: auto;
+  transform: translate(50%, -50%);
+}
+.sticky:is(:hover, .picked) .sticky-handle {
+  opacity: 1;
+}
+.sticky-handle:hover:not(:disabled) {
+  background: var(--line);
+}
+
+.sticky-bar {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.7rem);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  padding: 0.4rem 0.5rem 0.4rem 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--panel);
+  box-shadow: 0 2px 8px var(--shadow);
+  color: var(--text);
+  font: 1.2rem / 1.4 'Inter', sans-serif;
+}
+.sticky[data-side='left'] .sticky-bar {
+  right: auto;
+  left: 0;
+}
+.sticky-bar.below {
+  top: calc(100% + 0.7rem);
+  bottom: auto;
+}
+.sticky-bar .divider {
+  width: 1px;
+  height: 1.6rem;
+  background: var(--divider);
+}
+.sticky-draft {
+  height: calc(var(--height) * var(--pt));
+  border: 1.5px dashed var(--line);
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+
+/* One unit in here is a point, like everything else on the page. */
+.arrows {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  width: calc(1 * var(--pt));
+  height: calc(1 * var(--pt));
+}
+.arrow path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.arrow .arrow-round {
+  fill: color-mix(in srgb, var(--line) 10%, transparent);
+  stroke-width: 0.8;
+}
+.arrow .arrow-head {
+  fill: var(--line);
+  stroke: none;
+}
+.arrow:is(.picked, .pointed-at) path {
+  stroke-width: 1.5;
+}
+.arrow:is(.picked, .pointed-at) .arrow-round {
+  fill: color-mix(in srgb, var(--line) 22%, transparent);
+  stroke-width: 1.1;
+}
+.arrow.done:not(.picked, .pointed-at) {
+  opacity: 0.4;
+}
+/* While you're pointing, blue shows exactly what you'll get. */
+.arrow.aim :is(.arrow-round, .arrow-bracket) {
+  fill: rgb(47 128 237 / 16%);
+  stroke: #2f80ed;
+  stroke-width: 1.5;
+}
+.arrow.aim .arrow-bracket {
+  fill: none;
+}
+.arrow-tip {
+  fill: transparent;
+  cursor: grab;
+  pointer-events: all;
+}
+.arrow-tip:hover {
+  fill: color-mix(in srgb, var(--line) 30%, transparent);
+}
+.arrow-end {
+  fill: var(--page);
+  stroke: var(--line);
+  stroke-width: 1.25;
+  cursor: ns-resize;
+  pointer-events: all;
+}
+.arrow-end:hover {
+  fill: var(--line);
+}
+
+/* Nothing's in the way of what you're holding. */
+.desk[data-holding] :is(.sticky, .arrow-tip, .arrow-end) {
+  pointer-events: none;
+}
+.desk[data-holding='note'] .sticky.picked {
+  opacity: 0.92;
+}
+.desk:is([data-holding='arrow'], [data-holding='new']) * {
+  cursor: crosshair;
+}
+.desk[data-holding='note'] * {
+  cursor: grabbing;
+}
+
+.ProseMirror > .other-storyline {
+  opacity: 0.35;
+}
+
+/*
+ * A marker beside the script for each shot, showing the lines it covers. They're drawn in the empty
+ * space at the edge of the page, so they never change a word or where a page ends.
+ */
+.shot-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.shot-band {
+  position: absolute;
+  right: calc(54 * var(--pt));
+  left: calc(54 * var(--pt));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--shot) 12%, transparent);
+}
+.dark .shot-band {
+  background: color-mix(in srgb, var(--shot) 22%, transparent);
+}
+.shot-band.landing {
+  left: calc(6 * var(--pt));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.shot-mark {
+  position: absolute;
+  left: calc(var(--left) * var(--pt));
+  width: calc(var(--width) * var(--pt));
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(var(--shot), var(--shot)) center / 3px 100% no-repeat;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.shot-mark:hover:not(:disabled),
+.shot-mark.chosen {
+  background: linear-gradient(var(--shot), var(--shot)) center / 5px 100% no-repeat;
+}
+.shot-mark:active {
+  cursor: grabbing;
+}
+.shot-mark.link-here {
+  outline: 2px solid var(--shot);
+}
+.shot-mark-number {
+  position: absolute;
+  top: min(calc(var(--step) * 11 * var(--pt)), 100% - 11 * var(--pt));
+  left: 50%;
+  box-sizing: border-box;
+  min-width: calc(11 * var(--pt));
+  padding: 0 calc(1.5 * var(--pt));
+  border-radius: calc(2.5 * var(--pt));
+  /* Dark enough for white to be easy to read on every one of them. */
+  background: color-mix(in srgb, var(--shot) 78%, black);
+  color: #fff;
+  font: 600 calc(7.5 * var(--pt)) / calc(11 * var(--pt)) 'Inter', sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  translate: -50%;
+}
+.shot-mark-end {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: min(35%, 9px);
+  cursor: ns-resize;
+}
+.shot-mark-end[data-end='first'] {
+  top: -6px;
+}
+.shot-mark-end[data-end='last'] {
+  bottom: -6px;
+}
+/* A small handle at each end, once you're pointing at it. */
+.shot-mark:is(:hover, :focus-visible, .chosen) .shot-mark-end::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--shot);
+  box-shadow: 0 0 0 1px var(--page);
+  translate: -50%;
+}
+.shot-mark:is(:hover, :focus-visible, .chosen) .shot-mark-end[data-end='first']::after {
+  top: 0;
+  bottom: auto;
 }

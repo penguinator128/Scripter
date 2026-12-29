@@ -6,9 +6,11 @@ import { titleSheet } from '../../shared/script/sheets';
 import { creditLinesOf, type TitleFont, type TitlePage } from '../../shared/script/title-page';
 import type { Session } from '../session';
 import { drawTitle, installedFonts, readLogo } from '../title-art';
+import { usePreviewSwitch } from './controls';
 import { Dialog } from './Dialog';
 import { formatDate } from './format';
 import { Icon } from './Icon';
+import { Segments } from './people-parts';
 import { SheetView } from './SheetView';
 
 const inch = 72;
@@ -17,6 +19,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
   const settings = settingsOf(session.editor.doc);
   const [page, setPage] = useState(settings.titlePage);
   const paper = papers[settings.paper];
+  const preview = usePreviewSwitch();
   const change = (part: Partial<TitlePage>) => setPage((now) => ({ ...now, ...part }));
 
   const save = (event: FormEvent) => {
@@ -40,7 +43,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
 
   return (
     <Dialog title="Title Page" className="wide" onClose={onClose}>
-      <form className="with-preview" onSubmit={save}>
+      <form className={preview.look} onSubmit={save}>
         <div className="options">
           <TitleOptions page={page} change={change} widest={paper.width - 2 * inch} />
           <CreditOptions page={page} change={change} />
@@ -55,7 +58,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
                 type="date"
                 className="picker"
                 aria-label="Pick a date"
-                title="Pick a date"
+                data-tip="Pick a date"
                 onChange={({ target }) => {
                   if (target.valueAsNumber) change({ date: formatDate(new Date(`${target.value}T12:00`)) });
                 }}
@@ -73,6 +76,7 @@ export function TitlePageDialog({ session, onClose }: { session: Session; onClos
           <SheetView sheet={titleSheet(page, paper)} paper={paper} label="Title page preview" />
         </div>
         <footer>
+          {preview.button}
           <button type="button" onClick={onClose}>
             Cancel
           </button>
@@ -108,13 +112,12 @@ function TitleOptions({ page, change, widest }: PartProps & { widest: number }) 
         Title
         <textarea rows={2} value={title} onChange={(event) => redraw({ title: event.target.value })} />
       </label>
-      <div className="group" role="group" aria-label="Title style">
-        {([['plain', 'Plain Courier'], ['font', 'Your fonts'], ['logo', 'Logo']] as const).map(([key, name]) => (
-          <button type="button" key={key} aria-pressed={style === key} onClick={() => change({ style: key })}>
-            {name}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label="Title style"
+        value={style}
+        choices={{ plain: 'Plain Courier', font: 'Your Fonts', logo: 'Logo' }}
+        onChange={(style) => change({ style })}
+      />
       {style === 'font' && (
         <>
           <label>
@@ -240,7 +243,7 @@ function CreditOptions({ page, change }: PartProps) {
                 type="button"
                 className="tiny"
                 aria-label={`Remove ${label || name}`}
-                title="Remove this credit"
+                data-tip="Remove this credit"
                 onClick={() => change({ credits: credits.filter((credit) => credit.id !== id) })}
               >
                 <Icon name="close" />
@@ -266,7 +269,7 @@ function CreditOptions({ page, change }: PartProps) {
                   setAdded(id);
                 }}
               >
-                + Another name
+                <Icon name="add" /> Another name
               </button>
             )}
           </div>

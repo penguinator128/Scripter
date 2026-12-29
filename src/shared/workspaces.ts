@@ -21,8 +21,17 @@ export const builtInWorkspaces: Workspace[] = [
     dock: split(
       'row',
       [split('column', [group('left', 'scenes'), 0.6], [group('left-2', 'details', 'tracker'), 0.4]), 0.27],
-      [split('column', [group('main', 'script'), 0.5], [group('bottom', 'board', 'shots'), 0.5]), 0.53],
+      [split('column', [group('main', 'script'), 0.5], [group('bottom', 'board', 'shots', 'storyboard', 'characters', 'elements'), 0.5]), 0.53],
       [group('right', 'notes'), 0.2],
+    ),
+  },
+  {
+    name: 'Outline',
+    dock: split(
+      'row',
+      [group('left', 'scenes'), 0.165],
+      [split('column', [group('top', 'outline'), 0.3], [group('main', 'script'), 0.7]), 0.635],
+      [group('right', 'details', 'notes'), 0.2],
     ),
   },
   {
@@ -32,6 +41,10 @@ export const builtInWorkspaces: Workspace[] = [
       [group('main', 'script'), 0.72],
       [split('column', [group('right', 'checks', 'revisions'), 0.5], [group('right-2', 'notes', 'details'), 0.5]), 0.28],
     ),
+  },
+  {
+    name: 'Side by Side',
+    dock: split('row', [group('main', 'script'), 0.5], [group('beside', 'beside'), 0.5]),
   },
 ];
 

@@ -1,4 +1,6 @@
 import { useId, useState } from 'react';
+import { afterPress } from '../press';
+import { Icon } from './Icon';
 
 export const startingTags = ['VO', 'Flashback', 'Dream', 'Montage', 'Location', 'Stunt', 'Night shoot', 'Extras'];
 
@@ -16,12 +18,12 @@ export function TagBox(props: { tags: string[]; noticed: string[]; known: string
   return (
     <div className="tag-box">
       {tags.map((tag) => (
-        <button key={tag} className="chip" aria-label={`Remove tag ${tag}`} title="Remove this tag" onClick={() => onChange(tags.filter((one) => one !== tag))}>
-          {tag} ×
+        <button key={tag} className="chip" aria-label={`Remove tag ${tag}`} data-tip="Remove this tag" onClick={() => onChange(tags.filter((one) => one !== tag))}>
+          {tag} <Icon name="close" />
         </button>
       ))}
       {noticed.filter((tag) => !has(tag)).map((tag) => (
-        <span key={tag} className="chip faint" title="Noticed in the script">
+        <span key={tag} className="chip faint" data-tip="Noticed in the script">
           {tag}
         </span>
       ))}
@@ -42,7 +44,7 @@ export function TagBox(props: { tags: string[]; noticed: string[]; known: string
           event.preventDefault();
           add(text);
         }}
-        onBlur={() => add(text)}
+        onBlur={() => afterPress(() => add(text))}
       />
       <datalist id={id}>
         {known.filter((tag) => !has(tag)).map((tag) => (

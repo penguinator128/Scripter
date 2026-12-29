@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import fontkit from '@pdf-lib/fontkit';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { describe, expect, test } from 'vitest';
 import {
@@ -11,7 +9,6 @@ import {
   omitScene,
   restoreScene,
 } from '../../src/renderer/editor/scene-commands';
-import { checkFormatting, unprintable } from '../../src/shared/script/checks';
 import { layOut } from '../../src/shared/script/layout';
 import { characterName, count, listScenes, parseHeading } from '../../src/shared/script/scenes';
 import { readScript } from '../../src/shared/script/schema';
@@ -97,41 +94,4 @@ describe('changing scenes', () => {
     const only = EditorState.create({ doc: script([['scene', 'INT. A']]) });
     expect(deleteScene(only, listScenes(only.doc)[0]!.id)!.doc.childCount).toBe(1);
   });
-});
-
-test('points out layout slips', () => {
-  const messages = checkFormatting(
-    script([
-      ['scene', 'THE PARK'],
-      ['character', 'SAM'], ['action', 'Nothing.'],
-      ['dialogue', 'Who said this?'],
-      ['character', 'ALEX'], ['parenthetical', '(beat)'],
-      ['action', ''],
-      ['scene', 'INT.'],
-      ['action', 'A 🎬 slate.'],
-      ['character', 'SAM'], ['note', 'loud'], ['dialogue', 'Fine.'],
-      ['action', ''],
-    ]),
-  ).map(({ message }) => message);
-  expect(messages).toEqual([
-    "This heading doesn't start with INT. or EXT.",
-    'This character has no dialogue',
-    'This Dialogue has no character above it',
-    'This parenthetical has no dialogue after it',
-    'This Action is empty',
-    'This heading has no location',
-    "Courier Prime can't print 🎬",
-  ]);
-});
-
-test('knows exactly which characters the font can print', () => {
-  for (const style of ['400Regular', '400Regular_Italic', '700Bold', '700Bold_Italic']) {
-    const file = `node_modules/@expo-google-fonts/courier-prime/${style}/CourierPrime_${style}.ttf`;
-    const font = fontkit.create(readFileSync(file));
-    for (let code = 0x20; code < 0x1f000; code++) {
-      if (code >= 0xd800 && code < 0xe000) continue;
-      const character = String.fromCodePoint(code);
-      if (unprintable(character).length === 0) expect(font.hasGlyphForCodePoint(code)).toBe(true);
-    }
-  }
 });

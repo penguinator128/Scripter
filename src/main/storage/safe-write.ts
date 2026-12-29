@@ -18,7 +18,7 @@ export async function safeWrite(path: string, contents: Uint8Array | string): Pr
     } finally {
       await file.close();
     }
-    await replace(temporary, path);
+    await renameWhenFree(temporary, path);
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => {});
     throw error;
@@ -26,7 +26,7 @@ export async function safeWrite(path: string, contents: Uint8Array | string): Pr
 }
 
 /** Windows refuses for a moment when something else, such as a virus scanner, is reading the file. */
-async function replace(from: string, to: string): Promise<void> {
+export async function renameWhenFree(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await rename(from, to);

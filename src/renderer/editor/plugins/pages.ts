@@ -1,11 +1,12 @@
 import type { Node } from 'prosemirror-model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { unnamedSpeakers } from '../../../shared/checks/missing';
 import { elementChoices, choiceFor } from '../../../shared/script/elements';
-import { continuedCue, type Layout, layOut, more, type PageBreak } from '../../../shared/script/layout';
-import { unnamedSpeakers } from '../../../shared/script/needs-info';
+import { characterWidth, continuedCue, type Layout, layOut, margins, more, type PageBreak, rowHeight } from '../../../shared/script/layout';
 import { eachLine } from '../../../shared/script/scenes';
 import { lineOf, type RevisionColour, settingsOf, textOf } from '../../../shared/script/schema';
+import { type PlacedTone, placeTones, tickSize, toneRise } from '../../../shared/script/tones';
 import { keepTogether } from '../../../shared/script/wrap';
 import { highlightAll, type Highlight, updateHighlights } from './line-decorations';
 
@@ -13,12 +14,16 @@ const key = new PluginKey<PagesState>('pages');
 
 interface PagesState {
   layout: Layout;
+  tones: PlacedTone[];
   decorations: DecorationSet;
 }
 
 export function layoutOf(state: EditorState): Layout {
   return key.getState(state)!.layout;
 }
+
+/** Where every tone note is printed. */
+export const tonesOf = (state: EditorState): PlacedTone[] => key.getState(state)!.tones;
 
 /** Draws the page breaks the layout engine chose. The editor never works out its own. */
 export function pages(): Plugin[] {
@@ -38,8 +43,8 @@ export function pages(): Plugin[] {
     }),
     new Plugin<DecorationSet>({
       state: {
-        init: (_config, { doc }) => highlightAll(doc, findDashes),
-        apply: (tr, dashes) => updateHighlights(dashes, tr, findDashes),
+        init: (_config, { doc }) => highlightAll(doc, findJoins),
+        apply: (tr, joins) => updateHighlights(joins, tr, findJoins),
       },
       props: {
         decorations(state) {
@@ -47,9 +52,11 @@ export function pages(): Plugin[] {
         },
       },
     }),
-    new Plugin({ props: { decorations: emptyLineHint } }),
   ];
 }
+
+/** Names the element on the empty line you're on, so you know what you're about to type. */
+export const emptyLineHints = () => new Plugin({ props: { decorations: emptyLineHint } });
 
 /**
  * From the very first character of a page, the browser's own Up key skips a row when the break is
@@ -69,10 +76,10 @@ function moveUpOverBreak(view: EditorView, { shiftKey, altKey, ctrlKey, metaKey 
   return true;
 }
 
-/** Stops the browser splitting a dash from its word, the same way the layout engine does. */
-function findDashes(line: Node): Highlight[] {
+/** Stops the browser splitting words where the layout engine doesn't, such as a dash from its word. */
+function findJoins(line: Node): Highlight[] {
   const text = textOf(line);
-  if (!text.includes('-') && !text.includes('—')) return [];
+  if (!/[-—/!]/.test(text)) return [];
   return Array.from(text.matchAll(keepTogether), ({ index, 0: match }) => ({
     from: index,
     to: index + match.length,
@@ -98,6 +105,8 @@ function drawPages(doc: Node): PagesState {
       if (colour) decorations.push(drawMark(pos + 1, colour));
     });
   }
+  const tones = placeTones(doc, layout);
+  for (const tone of tones) decorations.push(drawTone(tone, layout));
   const unnamed = new Set(unnamedSpeakers(doc).map(({ id }) => id));
   if (unnamed.size > 0) {
     eachLine(doc, (line, pos) => {
@@ -109,7 +118,7 @@ function drawPages(doc: Node): PagesState {
     const size = doc.nodeAt(pos)!.nodeSize;
     decorations.push(Decoration.node(pos, pos + size, { class: 'dual-stacked' }));
   }
-  return { layout, decorations: DecorationSet.create(doc, decorations) };
+  return { layout, tones, decorations: DecorationSet.create(doc, decorations) };
 }
 
 /** The star in the margin beside a line that's changed. */
@@ -124,6 +133,52 @@ function drawMark(pos: number, colour: RevisionColour): Decoration {
       return mark;
     },
     { side: -2, marks: [], ignoreSelection: true, key: `revision|${colour}` },
+  );
+}
+
+/**
+ * A tone note, exactly where the PDF has it. It's measured from the top of the line it's about, so any
+ * page breaks between the two are added on.
+ */
+function drawTone({ id, side, at, rows, tick }: PlacedTone, { breaks }: Layout): Decoration {
+  const above = breaks.filter(({ pos, inside }) => inside && pos > at.pos && pos <= at.pos + 1 + at.from);
+  const skipped = above.reduce((total, one) => total + one.emptyRows + Number(one.hasMore) + Number(one.speaker !== null), 0);
+  const left = margins.left + at.column * characterWidth;
+  const top = margins.top + (at.y - at.row) * rowHeight;
+  const place = ({ style }: HTMLElement, x: number, y: number) => {
+    style.setProperty('--x', (x - left).toFixed(2));
+    style.setProperty('--y', (y - top).toFixed(2));
+  };
+  return Decoration.widget(
+    at.pos + 1,
+    () => {
+      const note = document.createElement('span');
+      note.className = 'tone-note';
+      note.dataset.note = id;
+      note.dataset.side = side;
+      note.style.setProperty('--breaks', String(above.length));
+      note.style.setProperty('--skipped', String(skipped));
+      for (const { text, x, y } of rows) {
+        const row = document.createElement('span');
+        row.textContent = text;
+        place(row, x, y - toneRise);
+        note.append(row);
+      }
+      if (tick) {
+        const mark = document.createElement('i');
+        mark.style.setProperty('--wide', String(tickSize.width));
+        mark.style.setProperty('--tall', String(tickSize.height));
+        place(mark, tick.x, tick.y);
+        note.append(mark);
+      }
+      return note;
+    },
+    {
+      side: -2,
+      marks: [],
+      ignoreSelection: true,
+      key: JSON.stringify([id, side, left, top, above.length, skipped, rows, tick]),
+    },
   );
 }
 
@@ -156,7 +211,6 @@ function drawBreak(pageBreak: PageBreak, { paper }: Layout): Decoration {
   );
 }
 
-/** Names the element on an empty line, so you know what you're about to type. */
 function emptyLineHint({ selection, doc }: EditorState): DecorationSet | null {
   const { $head } = selection;
   if ($head.parent.type.name !== 'line' || $head.parent.content.size > 0) return null;

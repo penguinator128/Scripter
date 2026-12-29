@@ -1,4 +1,6 @@
+import { readDataAddress } from '../shared/film/parts';
 import type { Art, TitleFont } from '../shared/script/title-page';
+import { keepPicture, pictureUrl } from './pictures';
 
 interface LocalFont {
   family: string;
@@ -21,14 +23,27 @@ export async function installedFonts(): Promise<string[]> {
   }
 }
 
+/** What to say about a picture that won't open. */
+export const unreadable = 'That picture couldn’t be read. Try a JPEG or a PNG.';
+
 /** Dots for each point, which is 432 to an inch: sharper than most printers. */
 const sharpness = 6;
 
-function canvasOf(width: number, height: number) {
+export function canvasOf(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width);
   canvas.height = Math.ceil(height);
   return { canvas, pen: canvas.getContext('2d')! };
+}
+
+/**
+ * Keeps what's been drawn as one of the film's pictures, and gives back its name, or null if it's
+ * too big. It's done straight away. `toBlob` would wait for a quiet moment, which can be seconds
+ * later on a busy computer.
+ */
+export function keepCanvas(canvas: HTMLCanvasElement, type: 'image/png' | 'image/jpeg'): string | null {
+  const drawn = readDataAddress(canvas.toDataURL(type, 0.85));
+  return drawn ? keepPicture(drawn.bytes, drawn.type) : null;
 }
 
 /** Draws the title in one of your fonts. It gets smaller only if it wouldn't fit across the page. */
@@ -62,10 +77,11 @@ export function drawTitle(title: string, font: TitleFont, widest: number): Art |
     const ink = measured[index]!;
     pen.fillText(row, (width - inkWidth(ink)) / 2 + ink.actualBoundingBoxLeft, top + step * index);
   });
-  return { data: canvas.toDataURL('image/png'), width: width / sharpness, height: height / sharpness };
+  const data = keepCanvas(canvas, 'image/png');
+  return data ? { data, width: width / sharpness, height: height / sharpness } : null;
 }
 
-/** Reads a photo or drawing, and makes it small enough to keep inside the project. */
+/** Reads a photo or drawing, makes it small enough to keep in the project, and gives back its name. */
 export async function readPicture(file: File, widest: number): Promise<string | null> {
   const address = URL.createObjectURL(file);
   try {
@@ -77,7 +93,7 @@ export async function readPicture(file: File, widest: number): Promise<string | 
     pen.fillStyle = '#fff';
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85);
+    return keepCanvas(canvas, 'image/jpeg');
   } catch {
     return null;
   } finally {
@@ -101,10 +117,26 @@ export async function readLogo(file: File, startingWidth: number): Promise<Art |
     const dots = isDrawing ? biggest : Math.min(biggest, width || biggest);
     const { canvas, pen } = canvasOf(dots, dots * shape);
     pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return { data: canvas.toDataURL('image/png'), width: startingWidth, height: startingWidth * shape };
+    const data = keepCanvas(canvas, 'image/png');
+    return data ? { data, width: startingWidth, height: startingWidth * shape } : null;
   } catch {
     return null;
   } finally {
     URL.revokeObjectURL(address);
+  }
+}
+
+/** A smaller copy of a logo, written out as text so it can be kept with your settings instead of in a film. */
+export async function logoAsText(picture: string, widest = 700): Promise<string | null> {
+  try {
+    const image = new Image();
+    image.src = pictureUrl(picture);
+    await image.decode();
+    const scale = Math.min(1, widest / image.naturalWidth);
+    const { canvas, pen } = canvasOf(image.naturalWidth * scale, image.naturalHeight * scale);
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
   }
 }

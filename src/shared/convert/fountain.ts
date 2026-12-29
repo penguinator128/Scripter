@@ -4,7 +4,7 @@ import { voiceoverMark } from '../script/elements';
 import { headingPrefix, listScenes } from '../script/scenes';
 import { emptySceneInfo, lineOf, newId, schema, settingsOf, textOf } from '../script/schema';
 import { emptyTitlePage, type TitlePage } from '../script/title-page';
-import { cueFrom, lineFrom, plainRun, type Run, runsOf, textOfRuns, trimRuns } from './inline';
+import { cueFrom, lineFrom, plainRun, printedRunsOf, type Run, textOfRuns, trimRuns } from './inline';
 
 // Fountain is plain text that other screenwriting apps can read. See https://fountain.io/syntax
 
@@ -36,7 +36,7 @@ export function toFountain(doc: Node): string {
 
   const addLine = (line: Node, isSecond = false) => {
     const { id, type, vo } = lineOf(line);
-    const runs = runsOf(line);
+    const runs = printedRunsOf(line);
     const text = write(runs);
     const words = textOfRuns(runs).trim();
     if (!words) return;

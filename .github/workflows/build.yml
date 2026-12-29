@@ -1,6 +1,6 @@
-# Every push:    checks the code, makes the Mac download, and opens it on an Apple silicon Mac
-#                that didn't build it.
-# A version tag: does the same, then publishes the download on the Releases page.
+# Every push:    checks the code, tests the website in the engines inside Chrome and Safari, makes the
+#                Mac and Windows downloads, and opens each one on a computer that didn't build it.
+# A version tag: does the same, then publishes the downloads on the Releases page.
 name: Build
 
 on:
@@ -30,12 +30,19 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
           test -f "release-notes/$GITHUB_REF_NAME.md"
 
-  package:
-    name: Make the Mac download
-    needs: check
-    # An Intel Mac can make the Apple silicon download, and GitHub has more of those free. The
-    # download is still opened on an Apple silicon Mac.
-    runs-on: macos-26-intel
+  website:
+    name: Test the website in ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: Chrome
+            project: chrome
+          - browser: Safari
+            project: safari
+    runs-on: ubuntu-24.04
+    # Has the browsers inside already. Its version has to match @playwright/test in package.json.
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -44,7 +51,44 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run package
+      - run: npm run build:website
+      # And one with a pretend Google to sign in to.
+      - run: npm run build:website -- --mode tests
+      - run: npx playwright test --config playwright.website.config.ts --project=${{ matrix.project }}
+      - name: Show what was on the screen when something went wrong
+        if: failure()
+        run: awk 'FNR == 1 { on = 1 } /^# Test source/ { on = 0 } on' test-results/website/*/error-context.md
+      - name: Keep the details of anything that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: website-${{ matrix.project }}
+          path: test-results
+
+  package:
+    name: Make ${{ matrix.download }}
+    needs: check
+    strategy:
+      matrix:
+        include:
+          # An Intel Mac can make the Apple silicon download, and GitHub has more of those free. The
+          # download is still opened on an Apple silicon Mac.
+          - download: mac-apple-silicon
+            runner: macos-26-intel
+          - download: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Make the Mac download
+        if: runner.os == 'macOS'
+        run: npm run package -- ${{ matrix.download }}
         env:
           # These are blank for now, so the Mac app gets an ad-hoc signature.
           # After joining the Apple Developer Program, add them on GitHub under
@@ -54,16 +98,36 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # What Google knows the desktop app by. Until both are added, the app has nothing about Google
+          # Drive in it. GOOGLE-SETUP.md says how to make them and where they go.
+          GOOGLE_DESKTOP_ID: ${{ secrets.GOOGLE_DESKTOP_ID }}
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
+      - name: Make the Windows download
+        if: runner.os == 'Windows'
+        run: npm run package -- ${{ matrix.download }}
+        env:
+          GOOGLE_DESKTOP_ID: ${{ secrets.GOOGLE_DESKTOP_ID }}
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
       - uses: actions/upload-artifact@v7
         with:
-          name: download-mac-apple-silicon
-          path: dist/*.dmg
+          name: download-${{ matrix.download }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
           if-no-files-found: error
 
   open:
-    name: Open it on an Apple silicon Mac
+    name: Open ${{ matrix.download }} on ${{ matrix.runner }}
     needs: package
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - download: mac-apple-silicon
+            runner: macos-26
+          - download: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -74,12 +138,12 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
-          name: download-mac-apple-silicon
+          name: download-${{ matrix.download }}
           path: download
-      - name: Install it
+      - name: Install it on this Mac
+        if: runner.os == 'macOS'
         run: |
           sw_vers
-          uname -m
           name=$(node -p "require('./package.json').productName")
           hdiutil attach download/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/disk"
           cp -R "$RUNNER_TEMP/disk/$name.app" /Applications/
@@ -88,19 +152,51 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "/Applications/$name.app"
           plutil -extract CFBundleDocumentTypes.0.CFBundleTypeExtensions.0 raw "/Applications/$name.app/Contents/Info.plist" | grep -x scripter
           echo "APP_PATH=/Applications/$name.app/Contents/MacOS/$name" >> "$GITHUB_ENV"
+      # Version 0.2.1 can't update itself, so people put this one in over the top. That's tried here too,
+      # but not while publishing, so a release only needs its own files.
+      - name: Start with 0.2.1 on this PC
+        if: runner.os == 'Windows' && github.ref_type != 'tag'
+        run: |
+          gh release download v0.2.1 --pattern "*-Windows-Setup.exe" --dir before
+          Start-Process (Get-Item before/*.exe) -ArgumentList /S -Wait
+          New-Item "$env:APPDATA/scripter/settings.json" -Value "{}" -Force
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install it on this PC
+        if: runner.os == 'Windows'
+        run: |
+          $name = node -p "require('./package.json').productName"
+          $version = node -p "require('./package.json').version"
+          Start-Process (Get-Item download/*.exe) -ArgumentList /S -Wait
+          $app = Get-Item "$env:LOCALAPPDATA/Programs/*/$name.exe"
+          "APP_PATH=$($app.FullName)" >> $env:GITHUB_ENV
+          $apps = Get-ChildItem "HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall" | Where-Object { "$($_.GetValue('DisplayName'))".StartsWith($name) }
+          $installed = $apps | ForEach-Object { $_.GetValue("DisplayVersion") }
+          "Installed: $installed"
+          if ("$installed" -ne $version) { throw "Windows lists $name $installed" }
+          if ((Test-Path before) -and -not (Test-Path "$env:APPDATA/scripter/settings.json")) { throw "The settings went with the old version" }
+          $kind = (Get-Item "HKCU:/Software/Classes/.scripter").GetValue("")
+          $opensWith = (Get-Item "HKCU:/Software/Classes/$kind/shell/open/command").GetValue("")
+          if (-not $opensWith.Contains($app.FullName)) { throw "Projects open with $opensWith" }
       - name: Open it and check it works
         run: npx playwright test
+      - name: Show what was on the screen when something went wrong
+        if: failure()
+        shell: bash
+        run: awk 'FNR == 1 { on = 1 } /^# Test source/ { on = 0 } on' test-results/details/*/error-context.md
       - name: Keep a picture of the window
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: window
-          path: test-results/*.png
+          name: window-${{ matrix.download }}-${{ matrix.runner }}
+          path: |
+            test-results/*.png
+            test-results/details
 
   release:
     name: Publish the release
     if: github.ref_type == 'tag'
-    needs: open
+    needs: [open, website]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -112,7 +208,7 @@ jobs:
           pattern: download-*
           merge-multiple: true
           path: download
-      - name: Put the download on the Releases page
+      - name: Put the downloads on the Releases page
         run: |
           title="$(node -p "require('./package.json').productName") ${GITHUB_REF_NAME#v}"
           notes="release-notes/$GITHUB_REF_NAME.md"

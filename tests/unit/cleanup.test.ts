@@ -20,6 +20,7 @@ describe('one line at a time', () => {
   test.each([
     ['INT. HOUSE - DAY', ['sure', 'scene: INT. HOUSE - DAY']],
     ['ext. park', ['sure', 'scene: ext. park']],
+    ['int kitchen - night', ['likely', 'scene: int kitchen - night']],
     ['VO - I kept waiting.', ['sure', 'character vo: ', 'dialogue: I kept waiting.']],
     ['V.O.: I waited', ['sure', 'character vo: ', 'dialogue: I waited']],
     ['voiceover – I waited', ['sure', 'character vo: ', 'dialogue: I waited']],
@@ -145,7 +146,7 @@ test('never adds, changes or reorders a word, whatever the notes look like', () 
 
 test('reads only the shot details you wrote', () => {
   expect(readShot('quote, gold text on black')).toEqual({ size: '', angle: '', movement: '' });
-  expect(readShot('Low angle, medium close-up. Slow pan to the door.')).toEqual({ size: 'medium close-up', angle: 'Low angle', movement: 'Slow pan' });
+  expect(readShot('Low angle, medium close-up. Slow pan to the door.')).toEqual({ size: 'MCU', angle: 'Low angle', movement: 'Slow pan' });
   expect(readShot('Wide eyes, a frying pan, his close friend')).toEqual({ size: '', angle: '', movement: '' });
   expect(readShot('CU phone, handheld')).toEqual({ size: 'CU', angle: '', movement: 'handheld' });
   expect(readShot('POV from the car')).toEqual({ size: '', angle: 'POV', movement: '' });
